@@ -1,0 +1,118 @@
+-- V3: Sample development data (optional - can be applied manually)
+-- This migration is for reference only. The DevDataSeeder component handles dev data automatically.
+-- To use this SQL instead, rename to V3__sample_data.sql and disable DevDataSeeder
+
+-- Beauty Salon Tenant
+INSERT INTO tenants (id, company_name, greeting_message, voice_id, custom_system_prompt, pricing_plan, monthly_minutes_used, faq_entries, calendar_config, escalation_policy, created_at, updated_at)
+VALUES (
+    '550e8400-e29b-41d4-a716-446655440001',
+    'Salon Piękności Afrodyta',
+    'Dzień dobry! Tu salon piękności Afrodyta. W czym mogę pomóc?',
+    'ElevenLabs_voice_id_1',
+    'Jesteś uprzejmą recepcjonistką w salonie piękności. Mów ciepło i profesjonalnie.',
+    'BUSINESS',
+    0,
+    '{
+        "Jakie są godziny otwarcia?": "Jesteśmy otwarci od poniedziałku do piątku w godzinach 9:00-18:00, w soboty 10:00-15:00. Niedziele mamy zamknięte.",
+        "Czy robicie paznokcie hybrydowe?": "Tak, oferujemy manicure hybrydowy. To jedna z naszych najpopularniejszych usług.",
+        "Jak mogę się umówić?": "Może Pani zarezerwować wizytę telefonicznie lub przez naszą stronę internetową."
+    }'::jsonb,
+    '{"provider":"NONE","enabled":false}'::jsonb,
+    '{"strategy":"IMMEDIATE_HANGUP","enabled":false}'::jsonb,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+);
+
+-- Beauty Salon Business Hours
+INSERT INTO business_hours (id, tenant_id, day_of_week, open_time, close_time, is_closed) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'MONDAY', '09:00', '18:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'TUESDAY', '09:00', '18:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'WEDNESDAY', '09:00', '18:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'THURSDAY', '09:00', '18:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'FRIDAY', '09:00', '18:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'SATURDAY', '10:00', '15:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'SUNDAY', NULL, NULL, true);
+
+-- Beauty Salon Services
+INSERT INTO services (id, tenant_id, name, description, duration_minutes, price, is_active) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'Strzyżenie damskie', 'Profesjonalne strzyżenie włosów damskich z modelowaniem', 45, 80.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'Manicure hybrydowy', 'Manicure z lakierem hybrydowym', 60, 120.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440001', 'Koloryzacja', 'Koloryzacja włosów z pielęgnacją', 120, 250.00, true);
+
+-- Dental Clinic Tenant
+INSERT INTO tenants (id, company_name, greeting_message, voice_id, custom_system_prompt, pricing_plan, monthly_minutes_used, faq_entries, calendar_config, escalation_policy, created_at, updated_at)
+VALUES (
+    '550e8400-e29b-41d4-a716-446655440002',
+    'Klinika Stomatologiczna Dental Care',
+    'Dzień dobry, klinika Dental Care. W czym mogę pomóc?',
+    'ElevenLabs_voice_id_2',
+    'Jesteś asystentem w klinice stomatologicznej. Bądź spokojny i budujący zaufanie.',
+    'PRO',
+    0,
+    '{
+        "Jakie są godziny przyjęć?": "Przyjmujemy pacjentów od poniedziałku do piątku w godzinach 8:00-20:00, w soboty 9:00-14:00.",
+        "Czy przyjmujecie NFZ?": "Tak, mamy umowę z NFZ. Prowadzimy również leczenie prywatne.",
+        "Czy jest parking?": "Tak, dla pacjentów dostępny jest bezpłatny parking przed budynkiem."
+    }'::jsonb,
+    '{"provider":"NONE","enabled":false}'::jsonb,
+    '{"strategy":"IMMEDIATE_HANGUP","enabled":false}'::jsonb,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+);
+
+-- Dental Clinic Business Hours
+INSERT INTO business_hours (id, tenant_id, day_of_week, open_time, close_time, is_closed) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'MONDAY', '08:00', '20:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'TUESDAY', '08:00', '20:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'WEDNESDAY', '08:00', '20:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'THURSDAY', '08:00', '20:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'FRIDAY', '08:00', '20:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'SATURDAY', '09:00', '14:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'SUNDAY', NULL, NULL, true);
+
+-- Dental Clinic Services
+INSERT INTO services (id, tenant_id, name, description, duration_minutes, price, is_active) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'Konsultacja stomatologiczna', 'Pierwsza wizyta z badaniem i planem leczenia', 30, 150.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'Leczenie kanałowe', 'Endodoncja - leczenie kanałowe zęba', 90, 600.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'Higienizacja', 'Profesjonalne czyszczenie zębów i usuwanie kamienia', 45, 200.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440002', 'Wybielanie zębów', 'Wybielanie metodą nakładkową', 60, 800.00, true);
+
+-- Legal Office Tenant
+INSERT INTO tenants (id, company_name, greeting_message, voice_id, custom_system_prompt, pricing_plan, monthly_minutes_used, faq_entries, calendar_config, escalation_policy, created_at, updated_at)
+VALUES (
+    '550e8400-e29b-41d4-a716-446655440003',
+    'Kancelaria Prawna Kowalski & Wspólnicy',
+    'Dzień dobry, kancelaria prawna Kowalski & Wspólnicy. Słucham?',
+    'ElevenLabs_voice_id_3',
+    'Jesteś asystentem w kancelarii prawnej. Mów formalnie i precyzyjnie.',
+    'STARTER',
+    0,
+    '{
+        "Jakie sprawy prowadzicie?": "Specjalizujemy się w prawie cywilnym, rodzinnym i gospodarczym. Prowadzimy również reprezentację w sądach.",
+        "Ile kosztuje konsultacja?": "Pierwsza konsultacja kosztuje 300 zł i trwa do godziny.",
+        "Czy można umówić się online?": "Tak, oferujemy również konsultacje zdalne przez videokonferencję."
+    }'::jsonb,
+    '{"provider":"NONE","enabled":false}'::jsonb,
+    '{"strategy":"IMMEDIATE_HANGUP","enabled":false}'::jsonb,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+);
+
+-- Legal Office Business Hours
+INSERT INTO business_hours (id, tenant_id, day_of_week, open_time, close_time, is_closed) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'MONDAY', '09:00', '17:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'TUESDAY', '09:00', '17:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'WEDNESDAY', '09:00', '17:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'THURSDAY', '09:00', '17:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'FRIDAY', '09:00', '17:00', false),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'SATURDAY', NULL, NULL, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'SUNDAY', NULL, NULL, true);
+
+-- Legal Office Services
+INSERT INTO services (id, tenant_id, name, description, duration_minutes, price, is_active) VALUES
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'Konsultacja prawna', 'Pierwsza konsultacja z radcą prawnym', 60, 300.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'Sporządzenie pozwu', 'Przygotowanie dokumentacji procesowej', 90, 500.00, true),
+    (uuid_generate_v4(), '550e8400-e29b-41d4-a716-446655440003', 'Reprezentacja w sądzie', 'Reprezentacja klienta w postępowaniu sądowym', 120, NULL, true);
+
+-- Comments
+COMMENT ON COLUMN services.price IS 'Price in PLN. NULL means price is determined individually';

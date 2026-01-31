@@ -1,10 +1,14 @@
 package com.worksphere.secretary.tenant.domain;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.worksphere.secretary.domain.core.ValueObject;
 
 /**
  * Value Object representing escalation policy configuration.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public final class EscalationPolicy implements ValueObject {
 
     public enum Strategy {
@@ -19,7 +23,12 @@ public final class EscalationPolicy implements ValueObject {
     private final String voicemailGreeting;
     private final boolean enabled;
 
-    public EscalationPolicy(Strategy strategy, String transferNumber, String voicemailGreeting, boolean enabled) {
+    @JsonCreator
+    public EscalationPolicy(
+            @JsonProperty("strategy") Strategy strategy,
+            @JsonProperty("transferNumber") String transferNumber,
+            @JsonProperty("voicemailGreeting") String voicemailGreeting,
+            @JsonProperty("enabled") boolean enabled) {
         this.strategy = strategy;
         this.transferNumber = transferNumber;
         this.voicemailGreeting = voicemailGreeting;

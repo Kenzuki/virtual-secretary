@@ -1,10 +1,15 @@
 package com.worksphere.secretary.tenant.domain;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.worksphere.secretary.domain.core.ValueObject;
 
 /**
  * Value Object representing calendar integration configuration.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public final class CalendarIntegration implements ValueObject {
 
     public enum Provider {
@@ -18,7 +23,12 @@ public final class CalendarIntegration implements ValueObject {
     private final String refreshToken;
     private final boolean enabled;
 
-    public CalendarIntegration(Provider provider, String calendarId, String refreshToken, boolean enabled) {
+    @JsonCreator
+    public CalendarIntegration(
+            @JsonProperty("provider") Provider provider,
+            @JsonProperty("calendarId") String calendarId,
+            @JsonProperty("refreshToken") String refreshToken,
+            @JsonProperty("enabled") boolean enabled) {
         this.provider = provider;
         this.calendarId = calendarId;
         this.refreshToken = refreshToken;
@@ -53,6 +63,7 @@ public final class CalendarIntegration implements ValueObject {
         return enabled;
     }
 
+    @JsonIgnore
     public boolean isConfigured() {
         return enabled && provider != Provider.NONE && calendarId != null;
     }
