@@ -3,9 +3,12 @@ package com.worksphere.secretary.tenant.domain;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Aggregate Root for Tenant Configuration.
@@ -18,11 +21,47 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
     @Column(name = "company_name", nullable = false)
     private String companyName;
 
+    @Column(name = "greeting_message")
+    private String greetingMessage;
+
+    @Column(name = "voice_id")
+    private String voiceId;
+
+    @Column(name = "custom_system_prompt", columnDefinition = "TEXT")
+    private String customSystemPrompt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "faq_entries", columnDefinition = "jsonb")
+    private Map<String, String> faqEntries = new HashMap<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "calendar_config", columnDefinition = "jsonb")
+    private CalendarIntegration calendarConfig;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "escalation_policy", columnDefinition = "jsonb")
+    private EscalationPolicy escalationPolicy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pricing_plan", nullable = false)
+    private PricingPlan plan = PricingPlan.STARTER;
+
+    @Column(name = "monthly_minutes_used", nullable = false)
+    private int monthlyMinutesUsed = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "tenant_id")
+    private List<BusinessHours> businessHours = new ArrayList<>();
+
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "tenant_id")
+    private List<ServiceDefinition> services = new ArrayList<>();
 
     protected TenantConfiguration() {
         super();
@@ -33,15 +72,107 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
         this.companyName = companyName;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
+        this.calendarConfig = CalendarIntegration.none();
+        this.escalationPolicy = EscalationPolicy.disabled();
     }
 
     public TenantId getTenantId() {
         return TenantId.of(getId());
     }
 
+    // Business identity
     public void updateCompanyName(String newCompanyName) {
         this.companyName = newCompanyName;
         this.updatedAt = Instant.now();
+    }
+
+    public void setGreetingMessage(String greetingMessage) {
+        this.greetingMessage = greetingMessage;
+        this.updatedAt = Instant.now();
+    }
+
+    public void setVoiceId(String voiceId) {
+        this.voiceId = voiceId;
+        this.updatedAt = Instant.now();
+    }
+
+    // AI customization
+    public void setCustomSystemPrompt(String customSystemPrompt) {
+        this.customSystemPrompt = customSystemPrompt;
+        this.updatedAt = Instant.now();
+    }
+
+    // FAQ management
+    public void addFaqEntry(String question, String answer) {
+        this.faqEntries.put(question, answer);
+        this.updatedAt = Instant.now();
+    }
+
+    public void removeFaqEntry(String question) {
+        this.faqEntries.remove(question);
+        this.updatedAt = Instant.now();
+    }
+
+    // Business hours management
+    public void setBusinessHours(DayOfWeek day, BusinessHours hours) {
+        this.businessHours.removeIf(h -> h.getDayOfWeek() == day);
+        this.businessHours.add(hours);
+        this.updatedAt = Instant.now();
+    }
+
+    public Optional<BusinessHours> getBusinessHoursFor(DayOfWeek day) {
+        return businessHours.stream()
+                .filter(h -> h.getDayOfWeek() == day)
+                .findFirst();
+    }
+
+    // Services management
+    public void addService(ServiceDefinition service) {
+        this.services.add(service);
+        this.updatedAt = Instant.now();
+    }
+
+    public void removeService(UUID serviceId) {
+        this.services.removeIf(s -> s.getId().equals(serviceId));
+        this.updatedAt = Instant.now();
+    }
+
+    public List<ServiceDefinition> getActiveServices() {
+        return services.stream()
+                .filter(ServiceDefinition::isActive)
+                .toList();
+    }
+
+    // Calendar integration
+    public void setCalendarConfig(CalendarIntegration calendarConfig) {
+        this.calendarConfig = calendarConfig;
+        this.updatedAt = Instant.now();
+    }
+
+    // Escalation policy
+    public void setEscalationPolicy(EscalationPolicy escalationPolicy) {
+        this.escalationPolicy = escalationPolicy;
+        this.updatedAt = Instant.now();
+    }
+
+    // Billing
+    public void setPlan(PricingPlan plan) {
+        this.plan = plan;
+        this.updatedAt = Instant.now();
+    }
+
+    public void addMinutesUsed(int minutes) {
+        this.monthlyMinutesUsed += minutes;
+        this.updatedAt = Instant.now();
+    }
+
+    public void resetMonthlyUsage() {
+        this.monthlyMinutesUsed = 0;
+        this.updatedAt = Instant.now();
+    }
+
+    public boolean isWithinPlanLimit() {
+        return plan.isWithinLimit(monthlyMinutesUsed);
     }
 
     @PrePersist
@@ -55,6 +186,12 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
         if (updatedAt == null) {
             updatedAt = Instant.now();
         }
+        if (calendarConfig == null) {
+            calendarConfig = CalendarIntegration.none();
+        }
+        if (escalationPolicy == null) {
+            escalationPolicy = EscalationPolicy.disabled();
+        }
     }
 
     @PreUpdate
@@ -62,8 +199,49 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
         updatedAt = Instant.now();
     }
 
+    // Getters
     public String getCompanyName() {
         return companyName;
+    }
+
+    public String getGreetingMessage() {
+        return greetingMessage;
+    }
+
+    public String getVoiceId() {
+        return voiceId;
+    }
+
+    public String getCustomSystemPrompt() {
+        return customSystemPrompt;
+    }
+
+    public Map<String, String> getFaqEntries() {
+        return Collections.unmodifiableMap(faqEntries);
+    }
+
+    public CalendarIntegration getCalendarConfig() {
+        return calendarConfig;
+    }
+
+    public EscalationPolicy getEscalationPolicy() {
+        return escalationPolicy;
+    }
+
+    public PricingPlan getPlan() {
+        return plan;
+    }
+
+    public int getMonthlyMinutesUsed() {
+        return monthlyMinutesUsed;
+    }
+
+    public List<BusinessHours> getBusinessHours() {
+        return Collections.unmodifiableList(businessHours);
+    }
+
+    public List<ServiceDefinition> getServices() {
+        return Collections.unmodifiableList(services);
     }
 
     public Instant getCreatedAt() {

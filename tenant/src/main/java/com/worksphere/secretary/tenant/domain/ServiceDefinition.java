@@ -1,28 +1,81 @@
 package com.worksphere.secretary.tenant.domain;
 
 import com.worksphere.secretary.domain.core.Entity;
+import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
  * Entity representing a service offered by a tenant.
  */
+@jakarta.persistence.Entity
+@Table(name = "services")
 public class ServiceDefinition extends Entity<UUID> {
-    private final String name;
-    private final String description;
-    private final int durationMinutes;
-    private final boolean active;
 
-    public ServiceDefinition(UUID id, String name, String description, int durationMinutes, boolean active) {
-        super(id);
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "name", nullable = false)
+    private String name;
+
+    @Column(name = "description")
+    private String description;
+
+    @Column(name = "duration_minutes", nullable = false)
+    private int durationMinutes;
+
+    @Column(name = "price", precision = 10, scale = 2)
+    private BigDecimal price;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active;
+
+    protected ServiceDefinition() {
+        super();
+    }
+
+    public ServiceDefinition(UUID tenantId, String name, String description, int durationMinutes, BigDecimal price, boolean active) {
+        super(UUID.randomUUID());
+        this.tenantId = tenantId;
         this.name = name;
         this.description = description;
         this.durationMinutes = durationMinutes;
+        this.price = price;
         this.active = active;
+        validateService();
     }
 
-    public static ServiceDefinition create(String name, String description, int durationMinutes) {
-        return new ServiceDefinition(UUID.randomUUID(), name, description, durationMinutes, true);
+    public static ServiceDefinition create(UUID tenantId, String name, String description, int durationMinutes) {
+        return new ServiceDefinition(tenantId, name, description, durationMinutes, null, true);
+    }
+
+    public static ServiceDefinition create(UUID tenantId, String name, String description, int durationMinutes, BigDecimal price) {
+        return new ServiceDefinition(tenantId, name, description, durationMinutes, price, true);
+    }
+
+    private void validateService() {
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Service name cannot be empty");
+        }
+        if (durationMinutes <= 0) {
+            throw new IllegalArgumentException("Duration must be positive");
+        }
+        if (price != null && price.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Price cannot be negative");
+        }
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
     }
 
     public String getName() {
@@ -35,6 +88,10 @@ public class ServiceDefinition extends Entity<UUID> {
 
     public int getDurationMinutes() {
         return durationMinutes;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
     }
 
     public boolean isActive() {

@@ -1,0 +1,63 @@
+package com.worksphere.secretary.tenant.domain;
+
+import com.worksphere.secretary.domain.core.ValueObject;
+
+/**
+ * Value Object representing escalation policy configuration.
+ */
+public final class EscalationPolicy implements ValueObject {
+
+    public enum Strategy {
+        TRANSFER_TO_NUMBER,
+        VOICEMAIL,
+        TAKE_MESSAGE,
+        IMMEDIATE_HANGUP
+    }
+
+    private final Strategy strategy;
+    private final String transferNumber;
+    private final String voicemailGreeting;
+    private final boolean enabled;
+
+    public EscalationPolicy(Strategy strategy, String transferNumber, String voicemailGreeting, boolean enabled) {
+        this.strategy = strategy;
+        this.transferNumber = transferNumber;
+        this.voicemailGreeting = voicemailGreeting;
+        this.enabled = enabled;
+    }
+
+    public static EscalationPolicy transferToNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
+            throw new IllegalArgumentException("Phone number cannot be empty for transfer strategy");
+        }
+        return new EscalationPolicy(Strategy.TRANSFER_TO_NUMBER, phoneNumber, null, true);
+    }
+
+    public static EscalationPolicy voicemail(String greeting) {
+        return new EscalationPolicy(Strategy.VOICEMAIL, null, greeting, true);
+    }
+
+    public static EscalationPolicy takeMessage() {
+        return new EscalationPolicy(Strategy.TAKE_MESSAGE, null, null, true);
+    }
+
+    public static EscalationPolicy disabled() {
+        return new EscalationPolicy(Strategy.IMMEDIATE_HANGUP, null, null, false);
+    }
+
+    public Strategy getStrategy() {
+        return strategy;
+    }
+
+    public String getTransferNumber() {
+        return transferNumber;
+    }
+
+    public String getVoicemailGreeting() {
+        return voicemailGreeting;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+}

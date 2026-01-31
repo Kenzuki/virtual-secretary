@@ -1,18 +1,74 @@
 package com.worksphere.secretary.tenant.domain;
 
-import com.worksphere.secretary.domain.core.ValueObject;
+import com.worksphere.secretary.domain.core.Entity;
+import jakarta.persistence.*;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.UUID;
 
 /**
- * Value Object representing business operating hours for a specific day.
+ * Entity representing business operating hours for a specific day.
  */
-public final class BusinessHours implements ValueObject {
-    private final DayOfWeek dayOfWeek;
-    private final LocalTime openTime;
-    private final LocalTime closeTime;
-    private final boolean closed;
+@jakarta.persistence.Entity
+@Table(name = "business_hours")
+public class BusinessHours extends Entity<UUID> {
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "day_of_week", nullable = false)
+    private DayOfWeek dayOfWeek;
+
+    @Column(name = "open_time")
+    private LocalTime openTime;
+
+    @Column(name = "close_time")
+    private LocalTime closeTime;
+
+    @Column(name = "is_closed", nullable = false)
+    private boolean closed;
+
+    protected BusinessHours() {
+        super();
+    }
+
+    public BusinessHours(UUID tenantId, DayOfWeek dayOfWeek, LocalTime openTime, LocalTime closeTime) {
+        super(UUID.randomUUID());
+        this.tenantId = tenantId;
+        this.dayOfWeek = dayOfWeek;
+        this.openTime = openTime;
+        this.closeTime = closeTime;
+        this.closed = false;
+        validateHours();
+    }
+
+    public static BusinessHours closed(UUID tenantId, DayOfWeek dayOfWeek) {
+        return new BusinessHours(tenantId, dayOfWeek, null, null, true);
+    }
+
+    private BusinessHours(UUID tenantId, DayOfWeek dayOfWeek, LocalTime openTime, LocalTime closeTime, boolean closed) {
+        super(UUID.randomUUID());
+        this.tenantId = tenantId;
+        this.dayOfWeek = dayOfWeek;
+        this.openTime = openTime;
+        this.closeTime = closeTime;
+        this.closed = closed;
+    }
+
+    private void validateHours() {
+        if (!closed && (openTime == null || closeTime == null)) {
+            throw new IllegalArgumentException("Open and close times must be set for non-closed days");
+        }
+        if (!closed && !closeTime.isAfter(openTime)) {
+            throw new IllegalArgumentException("Close time must be after open time");
+        }
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
 
     public DayOfWeek getDayOfWeek() {
         return dayOfWeek;
@@ -28,24 +84,6 @@ public final class BusinessHours implements ValueObject {
 
     public boolean isClosed() {
         return closed;
-    }
-
-    public BusinessHours(DayOfWeek dayOfWeek, LocalTime openTime, LocalTime closeTime) {
-        this.dayOfWeek = dayOfWeek;
-        this.openTime = openTime;
-        this.closeTime = closeTime;
-        this.closed = false;
-    }
-
-    public static BusinessHours closed(DayOfWeek dayOfWeek) {
-        return new BusinessHours(dayOfWeek, null, null, true);
-    }
-
-    private BusinessHours(DayOfWeek dayOfWeek, LocalTime openTime, LocalTime closeTime, boolean closed) {
-        this.dayOfWeek = dayOfWeek;
-        this.openTime = openTime;
-        this.closeTime = closeTime;
-        this.closed = closed;
     }
 
     public boolean isOpen() {
