@@ -16,6 +16,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static com.worksphere.secretary.infrastructure.security.XssProtectionUtil.sanitize;
+import static com.worksphere.secretary.infrastructure.security.XssProtectionUtil.sanitizeObject;
+
 /**
  * Global exception handler for REST API.
  * Provides consistent error responses across all endpoints.
@@ -35,8 +38,8 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Validation Error",
-                ex.getMessage(),
-                request.getRequestURI()
+                sanitize(ex.getMessage()),
+                sanitize(request.getRequestURI())
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
@@ -52,8 +55,8 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.UNPROCESSABLE_CONTENT.value(),
                 "Business Rule Violation",
-                ex.getMessage(),
-                request.getRequestURI()
+                sanitize(ex.getMessage()),
+                sanitize(request.getRequestURI())
         );
 
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(errorResponse);
@@ -76,7 +79,7 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 "Validation Failed",
                 "Request validation failed",
-                request.getRequestURI(),
+                sanitize(request.getRequestURI()),
                 validationErrors
         );
 
@@ -90,7 +93,7 @@ public class GlobalExceptionHandler {
     ) {
         String message = String.format(
                 "Parameter '%s' should be of type %s",
-                ex.getName(),
+                sanitize(ex.getName()),
                 ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown"
         );
 
@@ -100,7 +103,7 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 "Type Mismatch",
                 message,
-                request.getRequestURI()
+                sanitize(request.getRequestURI())
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
@@ -116,8 +119,8 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Invalid Argument",
-                ex.getMessage(),
-                request.getRequestURI()
+                sanitize(ex.getMessage()),
+                sanitize(request.getRequestURI())
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
@@ -134,7 +137,7 @@ public class GlobalExceptionHandler {
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Internal Server Error",
                 "An unexpected error occurred. Please try again later.",
-                request.getRequestURI()
+                sanitize(request.getRequestURI())
         );
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
@@ -142,9 +145,9 @@ public class GlobalExceptionHandler {
 
     private ErrorResponse.ValidationError mapFieldError(FieldError fieldError) {
         return new ErrorResponse.ValidationError(
-                fieldError.getField(),
-                fieldError.getDefaultMessage(),
-                fieldError.getRejectedValue()
+                sanitize(fieldError.getField()),
+                sanitize(fieldError.getDefaultMessage()),
+                sanitizeObject(fieldError.getRejectedValue())
         );
     }
 }
