@@ -1,0 +1,27 @@
+plugins {
+    id("org.springframework.boot")  // Only api-gateway has Spring Boot plugin!
+}
+
+dependencies {
+    // All module dependencies
+    implementation(project(":domain-core"))
+    implementation(project(":tenant"))
+    implementation(project(":telephony"))
+    implementation(project(":conversation"))
+    implementation(project(":booking"))
+    implementation(project(":knowledge"))
+    implementation(project(":integration"))
+
+    // Spring Boot starters
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+
+    // Database
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    runtimeOnly("org.postgresql:postgresql")
+    implementation("org.flywaydb:flyway-database-postgresql")
+
+    // Redis
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+}

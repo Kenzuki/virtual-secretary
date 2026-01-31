@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="GradleMigrationSettings" migrationVersion="1" />
+  <component name="GradleSettings">
+    <option name="linkedExternalProjectsSettings">
+      <GradleProjectSettings>
+        <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="gradleHome" value="" />
+        <option name="modules">
+          <set>
+            <option value="$PROJECT_DIR$" />
+            <option value="$PROJECT_DIR$/api-gateway" />
+            <option value="$PROJECT_DIR$/booking" />
+            <option value="$PROJECT_DIR$/conversation" />
+            <option value="$PROJECT_DIR$/domain-core" />
+            <option value="$PROJECT_DIR$/integration" />
+            <option value="$PROJECT_DIR$/knowledge" />
+            <option value="$PROJECT_DIR$/telephony" />
+            <option value="$PROJECT_DIR$/tenant" />
+          </set>
+        </option>
+      </GradleProjectSettings>
+    </option>
+  </component>
+</project>
