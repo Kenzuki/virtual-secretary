@@ -15,6 +15,8 @@ dependencies {
     // Spring Boot starters
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
 
     // Database
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -24,4 +26,8 @@ dependencies {
 
     // Redis
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
+
+    // Structured logging
+    implementation("net.logstash.logback:logstash-logback-encoder:8.0")
+
 }

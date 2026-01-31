@@ -1,0 +1,69 @@
+package com.worksphere.secretary.infrastructure.security;
+
+import com.worksphere.secretary.infrastructure.config.ApiProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+/**
+ * Security configuration for the application.
+ * Configures API key authentication and endpoint access rules.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfiguration {
+
+    private final ApiKeyAuthenticationService authenticationService;
+    private final ApiProperties apiProperties;
+
+    public SecurityConfiguration(
+            ApiKeyAuthenticationService authenticationService,
+            ApiProperties apiProperties
+    ) {
+        this.authenticationService = authenticationService;
+        this.apiProperties = apiProperties;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+        http
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .authorizeHttpRequests(auth -> {
+                    // Public endpoints
+                    auth.requestMatchers(
+                            "/actuator/health",
+                            "/actuator/info",
+                            "/error"
+                    ).permitAll();
+
+                    // Twilio webhooks (will be protected by signature validation)
+                    auth.requestMatchers("/api/telephony/webhooks/**").permitAll();
+
+                    // All other endpoints require API key if enabled
+                    if (apiProperties.security().requireApiKey()) {
+                        auth.anyRequest().authenticated();
+                    } else {
+                        auth.anyRequest().permitAll();
+                    }
+                })
+                .addFilterBefore(
+                        apiKeyAuthenticationFilter(),
+                        UsernamePasswordAuthenticationFilter.class
+                );
+
+        return http.build();
+    }
+
+    @Bean
+    public ApiKeyAuthenticationFilter apiKeyAuthenticationFilter() {
+        return new ApiKeyAuthenticationFilter(authenticationService, apiProperties);
+    }
+}

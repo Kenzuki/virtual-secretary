@@ -1,0 +1,36 @@
+package com.worksphere.secretary.infrastructure.web;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Standardized error response format for REST API.
+ * Provides consistent error structure across all endpoints.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record ErrorResponse(
+        Instant timestamp,
+        int status,
+        String error,
+        String message,
+        String path,
+        List<ValidationError> validationErrors
+) {
+
+    public ErrorResponse(int status, String error, String message, String path) {
+        this(Instant.now(), status, error, message, path, null);
+    }
+
+    public ErrorResponse(int status, String error, String message, String path, List<ValidationError> validationErrors) {
+        this(Instant.now(), status, error, message, path, validationErrors);
+    }
+
+    public record ValidationError(
+            String field,
+            String message,
+            Object rejectedValue
+    ) {
+    }
+}
