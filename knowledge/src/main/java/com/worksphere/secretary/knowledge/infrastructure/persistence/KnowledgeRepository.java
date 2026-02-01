@@ -1,6 +1,8 @@
 package com.worksphere.secretary.knowledge.infrastructure.persistence;
 
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -115,4 +117,13 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, UUID>
      * @return list of active entries in the category
      */
     List<KnowledgeEntry> findByTenantIdAndCategoryAndIsActiveTrue(UUID tenantId, String category);
+
+    /**
+     * Find all entries for a tenant with pagination (Spring Data method).
+     *
+     * @param tenantId the tenant to search within
+     * @param pageable pagination parameters
+     * @return page of entries for the tenant
+     */
+    Page<KnowledgeEntry> findByTenantId(UUID tenantId, Pageable pageable);
 }
