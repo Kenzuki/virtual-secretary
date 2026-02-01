@@ -4,6 +4,7 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.exception.ValidationException;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Array;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -40,8 +41,9 @@ public class KnowledgeEntry extends AggregateRoot<UUID> {
      * Vector embedding for semantic search.
      * Stored as pgvector type in PostgreSQL.
      */
-    @Column(name = "embedding", columnDefinition = "vector(1536)")
+    @Column(name = "embedding")
     @JdbcTypeCode(SqlTypes.VECTOR)
+    @Array(length = 1536)
     private float[] embeddingVector;
 
     @Column(name = "is_active", nullable = false)

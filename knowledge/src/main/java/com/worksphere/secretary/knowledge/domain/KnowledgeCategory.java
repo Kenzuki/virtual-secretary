@@ -30,7 +30,7 @@ public record KnowledgeCategory(String value) implements ValueObject {
     }
 
     public static KnowledgeCategory general() {
-        return new KnowledgeCategory("general");
+        return new KnowledgeCategory("GENERAL");
     }
 
     @Override

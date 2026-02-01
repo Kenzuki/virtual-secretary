@@ -26,7 +26,7 @@ class KnowledgeCategoryTest {
         KnowledgeCategory category = KnowledgeCategory.general();
 
         // Then
-        assertEquals("general", category.value());
+        assertEquals("GENERAL", category.value());
     }
 
     @Test
