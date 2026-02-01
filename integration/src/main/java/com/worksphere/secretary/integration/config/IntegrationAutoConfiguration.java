@@ -1,0 +1,20 @@
+package com.worksphere.secretary.integration.config;
+
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+
+/**
+ * Auto-configuration for the integration module.
+ * Enables JPA repositories, component scanning, and OAuth2 client support.
+ */
+@Configuration
+@ComponentScan(basePackages = "com.worksphere.secretary.integration")
+@EntityScan(basePackages = {
+    "com.worksphere.secretary.integration.domain",
+    "com.worksphere.secretary.domain.common"
+})
+@EnableJpaRepositories(basePackages = "com.worksphere.secretary.integration.infrastructure.persistence")
+public class IntegrationAutoConfiguration {
+}

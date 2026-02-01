@@ -4,6 +4,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V1__init_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/knowledge/src/main/java/com/worksphere/secretary/knowledge/infrastructure/persistence/KnowledgeRepository.java" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/resources/db/migration/V1__test_init.sql" dialect="PostgreSQL" />
     <file url="PROJECT" dialect="PostgreSQL" />
