@@ -1,4 +1,4 @@
-package com.worksphere.secretary.integration.infrastructure.web;
+package com.worksphere.secretary.api.integration;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
@@ -23,7 +23,7 @@ import java.util.List;
  * Provides endpoints for managing calendar events and checking availability.
  */
 @RestController
-@RequestMapping("/api/v1/integration/calendar")
+@RequestMapping("/api/integration/calendar")
 public class CalendarController {
 
     private static final Logger logger = LoggerFactory.getLogger(CalendarController.class);

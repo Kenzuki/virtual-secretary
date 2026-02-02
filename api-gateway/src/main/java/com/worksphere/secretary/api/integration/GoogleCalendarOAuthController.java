@@ -1,4 +1,4 @@
-package com.worksphere.secretary.integration.infrastructure.web;
+package com.worksphere.secretary.api.integration;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
  * REST controller for Google Calendar OAuth 2.0 flow.
  */
 @RestController
-@RequestMapping("/api/v1/integration/google-calendar/oauth")
+@RequestMapping("/api/integration/google-calendar/oauth")
 public class GoogleCalendarOAuthController {
 
     private static final Logger logger = LoggerFactory.getLogger(GoogleCalendarOAuthController.class);
