@@ -2,6 +2,8 @@ package com.worksphere.secretary.booking.domain.model;
 
 import com.worksphere.secretary.domain.core.ValueObject;
 import com.worksphere.secretary.domain.exception.ValidationException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -11,15 +13,29 @@ import java.util.Objects;
  * Value Object representing a time slot with start time and duration.
  * Immutable and validated with business logic for time slot operations.
  */
-public record TimeSlot(LocalDateTime start, Duration duration) implements ValueObject {
+@Embeddable
+public class TimeSlot implements ValueObject {
 
-    public TimeSlot {
+    @Column(name = "start_time", nullable = false)
+    private LocalDateTime start;
+
+    @Column(name = "duration", nullable = false)
+    private long durationMinutes;
+
+    protected TimeSlot() {
+        // For JPA
+    }
+
+    private TimeSlot(LocalDateTime start, Duration duration) {
         Objects.requireNonNull(start, "Start time cannot be null");
         Objects.requireNonNull(duration, "Duration cannot be null");
 
         if (duration.isNegative() || duration.isZero()) {
             throw new ValidationException("Duration must be positive");
         }
+
+        this.start = start;
+        this.durationMinutes = duration.toMinutes();
     }
 
     public static TimeSlot of(LocalDateTime start, Duration duration) {
@@ -30,8 +46,16 @@ public record TimeSlot(LocalDateTime start, Duration duration) implements ValueO
         return new TimeSlot(start, Duration.ofMinutes(durationMinutes));
     }
 
+    public LocalDateTime start() {
+        return start;
+    }
+
+    public Duration duration() {
+        return Duration.ofMinutes(durationMinutes);
+    }
+
     public LocalDateTime end() {
-        return start.plus(duration);
+        return start.plus(duration());
     }
 
     public boolean overlapsWith(TimeSlot other) {
@@ -55,6 +79,24 @@ public record TimeSlot(LocalDateTime start, Duration duration) implements ValueO
     }
 
     public int getDurationMinutes() {
-        return (int) duration.toMinutes();
+        return (int) durationMinutes;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TimeSlot timeSlot = (TimeSlot) o;
+        return durationMinutes == timeSlot.durationMinutes && Objects.equals(start, timeSlot.start);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(start, durationMinutes);
+    }
+
+    @Override
+    public String toString() {
+        return "TimeSlot{start=" + start + ", duration=" + duration() + "}";
     }
 }

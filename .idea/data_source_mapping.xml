@@ -6,6 +6,9 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V5__add_timezone_and_slot_interval.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V6__create_appointments_table.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V7__create_domain_events_table.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V9__alter_appointments_id_columns.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/java/com/worksphere/secretary/knowledge/infrastructure/persistence/KnowledgeRepositoryIntegrationTest.java" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/resources/db/migration/V1__test_init.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
   </component>

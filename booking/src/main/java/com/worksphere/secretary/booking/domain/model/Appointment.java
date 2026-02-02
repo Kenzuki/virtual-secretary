@@ -1,13 +1,18 @@
 package com.worksphere.secretary.booking.domain.model;
 
 import com.worksphere.secretary.booking.domain.event.*;
-import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Aggregate Root for Appointment entity.
@@ -15,28 +20,18 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "appointments")
-public class Appointment extends AggregateRoot<AppointmentId> {
+public class Appointment extends AggregateRoot<UUID> {
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "customer_id", nullable = false)
+    private UUID customerId;
 
     @Embedded
-    @AttributeOverride(name = "value", column = @Column(name = "tenant_id", nullable = false))
-    private TenantId tenantId;
-
-    @Embedded
-    @AttributeOverride(name = "value", column = @Column(name = "customer_id", nullable = false))
-    private CustomerId customerId;
-
-    @Embedded
-    @AttributeOverrides({
-            @AttributeOverride(name = "name", column = @Column(name = "service_name", nullable = false)),
-            @AttributeOverride(name = "duration", column = @Column(name = "service_duration", nullable = false))
-    })
     private ServiceType serviceType;
 
     @Embedded
-    @AttributeOverrides({
-            @AttributeOverride(name = "start", column = @Column(name = "start_time", nullable = false)),
-            @AttributeOverride(name = "duration", column = @Column(name = "duration", nullable = false))
-    })
     private TimeSlot timeSlot;
 
     @Enumerated(EnumType.STRING)
@@ -75,9 +70,9 @@ public class Appointment extends AggregateRoot<AppointmentId> {
     }
 
     private Appointment(
-            AppointmentId id,
-            TenantId tenantId,
-            CustomerId customerId,
+            UUID id,
+            UUID tenantId,
+            UUID customerId,
             ServiceType serviceType,
             TimeSlot timeSlot,
             String customerName,
@@ -101,8 +96,8 @@ public class Appointment extends AggregateRoot<AppointmentId> {
     }
 
     public static Appointment create(
-            TenantId tenantId,
-            CustomerId customerId,
+            UUID tenantId,
+            UUID customerId,
             ServiceType serviceType,
             TimeSlot timeSlot,
             String customerName,
@@ -110,7 +105,7 @@ public class Appointment extends AggregateRoot<AppointmentId> {
             String customerEmail,
             String sourceCallId) {
         return new Appointment(
-                AppointmentId.generate(),
+                UUID.randomUUID(),
                 tenantId,
                 customerId,
                 serviceType,
@@ -251,11 +246,11 @@ public class Appointment extends AggregateRoot<AppointmentId> {
     }
 
     // Getters
-    public TenantId getTenantId() {
+    public UUID getTenantId() {
         return tenantId;
     }
 
-    public CustomerId getCustomerId() {
+    public UUID getCustomerId() {
         return customerId;
     }
 
@@ -306,4 +301,5 @@ public class Appointment extends AggregateRoot<AppointmentId> {
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
+
 }

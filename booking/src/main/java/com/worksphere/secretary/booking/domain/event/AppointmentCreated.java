@@ -1,26 +1,25 @@
 package com.worksphere.secretary.booking.domain.event;
 
-import com.worksphere.secretary.booking.domain.model.AppointmentId;
-import com.worksphere.secretary.booking.domain.model.CustomerId;
 import com.worksphere.secretary.booking.domain.model.ServiceType;
 import com.worksphere.secretary.booking.domain.model.TimeSlot;
-import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.DomainEvent;
+
+import java.util.UUID;
 
 /**
  * Domain event raised when a new appointment is created.
  */
 public class AppointmentCreated extends DomainEvent {
-    private final AppointmentId appointmentId;
-    private final TenantId tenantId;
-    private final CustomerId customerId;
+    private final UUID appointmentId;
+    private final UUID tenantId;
+    private final UUID customerId;
     private final ServiceType serviceType;
     private final TimeSlot timeSlot;
 
     public AppointmentCreated(
-            AppointmentId appointmentId,
-            TenantId tenantId,
-            CustomerId customerId,
+            UUID appointmentId,
+            UUID tenantId,
+            UUID customerId,
             ServiceType serviceType,
             TimeSlot timeSlot) {
         super();
@@ -31,15 +30,15 @@ public class AppointmentCreated extends DomainEvent {
         this.timeSlot = timeSlot;
     }
 
-    public AppointmentId getAppointmentId() {
+    public UUID getAppointmentId() {
         return appointmentId;
     }
 
-    public TenantId getTenantId() {
+    public UUID getTenantId() {
         return tenantId;
     }
 
-    public CustomerId getCustomerId() {
+    public UUID getCustomerId() {
         return customerId;
     }
 

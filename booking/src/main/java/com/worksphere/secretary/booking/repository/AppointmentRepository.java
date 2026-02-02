@@ -1,0 +1,114 @@
+package com.worksphere.secretary.booking.repository;
+
+import com.worksphere.secretary.booking.domain.model.Appointment;
+import com.worksphere.secretary.booking.domain.model.AppointmentId;
+import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
+import com.worksphere.secretary.domain.common.TenantId;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Repository for Appointment aggregate root.
+ * Provides data access methods with multi-tenancy support.
+ */
+@Repository
+public interface AppointmentRepository extends JpaRepository<Appointment, AppointmentId> {
+
+    /**
+     * Find appointment by ID and tenant ID for tenant isolation.
+     */
+    Optional<Appointment> findByIdAndTenantId(AppointmentId id, TenantId tenantId);
+
+    /**
+     * Find all appointments for a specific tenant.
+     */
+    List<Appointment> findByTenantId(TenantId tenantId);
+
+    /**
+     * Find appointments by tenant and status.
+     */
+    List<Appointment> findByTenantIdAndStatus(TenantId tenantId, AppointmentStatus status);
+
+    /**
+     * Find active appointments (scheduled, confirmed, rescheduled) for a tenant.
+     */
+    @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.tenantId = :tenantId
+        AND a.status IN ('SCHEDULED', 'CONFIRMED', 'RESCHEDULED')
+        ORDER BY a.timeSlot.start ASC
+        """)
+    List<Appointment> findActiveAppointmentsByTenantId(@Param("tenantId") TenantId tenantId);
+
+    /**
+     * Find upcoming appointments for a tenant within a date range.
+     */
+    @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.tenantId = :tenantId
+        AND a.timeSlot.start >= :startDate
+        AND a.timeSlot.start < :endDate
+        AND a.status IN ('SCHEDULED', 'CONFIRMED', 'RESCHEDULED')
+        ORDER BY a.timeSlot.start ASC
+        """)
+    List<Appointment> findUpcomingAppointments(
+            @Param("tenantId") TenantId tenantId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    /**
+     * Find appointments by customer phone number for a tenant.
+     */
+    List<Appointment> findByTenantIdAndCustomerPhone(TenantId tenantId, String customerPhone);
+
+    /**
+     * Find appointments by calendar event ID.
+     */
+    Optional<Appointment> findByTenantIdAndCalendarEventId(TenantId tenantId, String calendarEventId);
+
+    /**
+     * Check if a time slot has any conflicting appointments.
+     */
+    @Query("""
+        SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END
+        FROM Appointment a
+        WHERE a.tenantId = :tenantId
+        AND a.status IN ('SCHEDULED', 'CONFIRMED', 'RESCHEDULED')
+        AND (
+            (a.timeSlot.start < :endTime AND a.timeSlot.start >= :startTime)
+            OR (:startTime < a.timeSlot.start AND :startTime >= a.timeSlot.start)
+        )
+        """)
+    boolean hasConflictingAppointment(
+            @Param("tenantId") TenantId tenantId,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    /**
+     * Count appointments by tenant and status.
+     */
+    long countByTenantIdAndStatus(TenantId tenantId, AppointmentStatus status);
+
+    /**
+     * Find appointments that should be marked as no-show
+     * (past appointments that are still in SCHEDULED or CONFIRMED status).
+     */
+    @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.tenantId = :tenantId
+        AND a.timeSlot.start < :currentTime
+        AND a.status IN ('SCHEDULED', 'CONFIRMED')
+        """)
+    List<Appointment> findPotentialNoShows(
+            @Param("tenantId") TenantId tenantId,
+            @Param("currentTime") LocalDateTime currentTime
+    );
+}

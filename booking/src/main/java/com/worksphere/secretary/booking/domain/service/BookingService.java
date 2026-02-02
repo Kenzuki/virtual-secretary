@@ -1,12 +1,12 @@
 package com.worksphere.secretary.booking.domain.service;
 
 import com.worksphere.secretary.booking.domain.model.*;
-import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Domain service orchestrating the booking process.
@@ -38,8 +38,8 @@ public class BookingService {
      * @return Result containing the created appointment or failure reason
      */
     public Result<Appointment> createAppointment(
-            TenantId tenantId,
-            CustomerId customerId,
+            UUID tenantId,
+            UUID customerId,
             ServiceType serviceType,
             TimeSlot timeSlot,
             String customerName,
@@ -110,7 +110,7 @@ public class BookingService {
      * @return List of available time slots
      */
     public List<TimeSlot> findAvailableSlots(
-            TenantId tenantId,
+            UUID tenantId,
             LocalDate date,
             ServiceType serviceType) {
 

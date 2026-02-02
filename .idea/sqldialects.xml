@@ -6,6 +6,9 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V5__add_timezone_and_slot_interval.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V6__create_appointments_table.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V7__create_domain_events_table.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V9__alter_appointments_id_columns.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/knowledge/src/main/java/com/worksphere/secretary/knowledge/infrastructure/persistence/KnowledgeRepository.java" dialect="GenericSQL" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/resources/db/migration/V1__test_init.sql" dialect="PostgreSQL" />
     <file url="PROJECT" dialect="PostgreSQL" />
