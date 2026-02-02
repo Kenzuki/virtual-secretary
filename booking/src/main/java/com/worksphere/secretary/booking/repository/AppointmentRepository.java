@@ -4,6 +4,8 @@ import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.AppointmentId;
 import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
 import com.worksphere.secretary.domain.common.TenantId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,28 +14,86 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Repository for Appointment aggregate root.
  * Provides data access methods with multi-tenancy support.
  */
 @Repository
-public interface AppointmentRepository extends JpaRepository<Appointment, AppointmentId> {
+public interface AppointmentRepository extends JpaRepository<Appointment, UUID> {
 
     /**
      * Find appointment by ID and tenant ID for tenant isolation.
      */
-    Optional<Appointment> findByIdAndTenantId(AppointmentId id, TenantId tenantId);
+    Optional<Appointment> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
      * Find all appointments for a specific tenant.
      */
-    List<Appointment> findByTenantId(TenantId tenantId);
+    List<Appointment> findByTenantId(UUID tenantId);
+
+    /**
+     * Find all appointments for a specific tenant with pagination.
+     */
+    Page<Appointment> findByTenantId(UUID tenantId, Pageable pageable);
 
     /**
      * Find appointments by tenant and status.
      */
-    List<Appointment> findByTenantIdAndStatus(TenantId tenantId, AppointmentStatus status);
+    List<Appointment> findByTenantIdAndStatus(UUID tenantId, AppointmentStatus status);
+
+    /**
+     * Find appointments by tenant and status with pagination.
+     */
+    Page<Appointment> findByTenantIdAndStatus(UUID tenantId, AppointmentStatus status, Pageable pageable);
+
+    /**
+     * Find appointments by customer ID with pagination.
+     */
+    Page<Appointment> findByCustomerId(UUID customerId, Pageable pageable);
+
+    /**
+     * Find appointments by tenant and multiple statuses with pagination.
+     */
+    Page<Appointment> findByTenantIdAndStatusIn(UUID tenantId, List<AppointmentStatus> statuses, Pageable pageable);
+
+    /**
+     * Find appointments by tenant after a specific time with pagination.
+     */
+    Page<Appointment> findByTenantIdAndTimeSlotStartAfter(UUID tenantId, LocalDateTime after, Pageable pageable);
+
+    /**
+     * Find appointments by tenant within a time range with pagination.
+     */
+    @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.tenantId = :tenantId
+        AND a.timeSlot.start >= :from
+        AND a.timeSlot.start < :to
+        ORDER BY a.timeSlot.start ASC
+        """)
+    Page<Appointment> findByTenantIdAndTimeSlotStartBetween(
+            @Param("tenantId") UUID tenantId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            Pageable pageable
+    );
+
+    /**
+     * Count total appointments for a tenant.
+     */
+    long countByTenantId(UUID tenantId);
+
+    /**
+     * Find appointments by source call ID.
+     */
+    List<Appointment> findBySourceCallId(String sourceCallId);
+
+    /**
+     * Find appointment by calendar event ID.
+     */
+    Optional<Appointment> findByCalendarEventId(String calendarEventId);
 
     /**
      * Find active appointments (scheduled, confirmed, rescheduled) for a tenant.
@@ -44,7 +104,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
         AND a.status IN ('SCHEDULED', 'CONFIRMED', 'RESCHEDULED')
         ORDER BY a.timeSlot.start ASC
         """)
-    List<Appointment> findActiveAppointmentsByTenantId(@Param("tenantId") TenantId tenantId);
+    List<Appointment> findActiveAppointmentsByTenantId(@Param("tenantId") UUID tenantId);
 
     /**
      * Find upcoming appointments for a tenant within a date range.
@@ -58,7 +118,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
         ORDER BY a.timeSlot.start ASC
         """)
     List<Appointment> findUpcomingAppointments(
-            @Param("tenantId") TenantId tenantId,
+            @Param("tenantId") UUID tenantId,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
@@ -66,12 +126,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
     /**
      * Find appointments by customer phone number for a tenant.
      */
-    List<Appointment> findByTenantIdAndCustomerPhone(TenantId tenantId, String customerPhone);
+    List<Appointment> findByTenantIdAndCustomerPhone(UUID tenantId, String customerPhone);
 
     /**
-     * Find appointments by calendar event ID.
+     * Find appointments by calendar event ID for a tenant.
      */
-    Optional<Appointment> findByTenantIdAndCalendarEventId(TenantId tenantId, String calendarEventId);
+    Optional<Appointment> findByTenantIdAndCalendarEventId(UUID tenantId, String calendarEventId);
 
     /**
      * Check if a time slot has any conflicting appointments.
@@ -87,7 +147,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
         )
         """)
     boolean hasConflictingAppointment(
-            @Param("tenantId") TenantId tenantId,
+            @Param("tenantId") UUID tenantId,
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
@@ -95,7 +155,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
     /**
      * Count appointments by tenant and status.
      */
-    long countByTenantIdAndStatus(TenantId tenantId, AppointmentStatus status);
+    long countByTenantIdAndStatus(UUID tenantId, AppointmentStatus status);
 
     /**
      * Find appointments that should be marked as no-show
@@ -108,7 +168,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Appoin
         AND a.status IN ('SCHEDULED', 'CONFIRMED')
         """)
     List<Appointment> findPotentialNoShows(
-            @Param("tenantId") TenantId tenantId,
+            @Param("tenantId") UUID tenantId,
             @Param("currentTime") LocalDateTime currentTime
     );
 }
