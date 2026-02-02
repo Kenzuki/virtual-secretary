@@ -7,6 +7,8 @@ import com.worksphere.secretary.integration.api.mapper.CalendarDtoMapper;
 import com.worksphere.secretary.integration.application.CalendarApplicationService;
 import com.worksphere.secretary.integration.domain.CalendarProvider;
 import com.worksphere.secretary.integration.domain.calendar.*;
+import com.worksphere.secretary.tenant.application.TenantService;
+import com.worksphere.secretary.tenant.domain.ServiceDefinition;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +19,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * REST controller for calendar operations.
@@ -30,13 +35,16 @@ public class CalendarController {
 
     private final CalendarApplicationService calendarService;
     private final CalendarDtoMapper mapper;
+    private final TenantService tenantService;
 
     public CalendarController(
             CalendarApplicationService calendarService,
-            CalendarDtoMapper mapper
+            CalendarDtoMapper mapper,
+            TenantService tenantService
     ) {
         this.calendarService = calendarService;
         this.mapper = mapper;
+        this.tenantService = tenantService;
     }
 
     /**
@@ -69,6 +77,75 @@ public class CalendarController {
         AvailabilityResult availabilityResult = result.getValue()
             .orElseThrow(() -> new IllegalStateException("Success result has no value"));
         AvailabilityResponse response = mapper.toAvailabilityResponse(availabilityResult);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Get available booking slots for a service.
+     * <p>
+     * GET /api/v1/integration/calendar/availability/slots?tenantId=xxx&provider=GOOGLE_CALENDAR&startTime=...&endTime=...&serviceId=xxx
+     * or
+     * GET /api/v1/integration/calendar/availability/slots?tenantId=xxx&provider=GOOGLE_CALENDAR&startTime=...&endTime=...&durationMinutes=60&slotIntervalMinutes=30
+     */
+    @GetMapping("/availability/slots")
+    public ResponseEntity<AvailabilityResponse> getAvailableSlots(
+            @RequestParam String tenantId,
+            @RequestParam CalendarProvider provider,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startTime,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endTime,
+            @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) Integer durationMinutes,
+            @RequestParam(required = false) Integer slotIntervalMinutes
+    ) {
+        TenantId tid = TenantId.of(tenantId);
+
+        logger.info("Getting available slots for tenant={}, provider={}, startTime={}, endTime={}, serviceId={}, durationMinutes={}, slotIntervalMinutes={}",
+            tenantId, provider, startTime, endTime, serviceId, durationMinutes, slotIntervalMinutes);
+
+        // Determine service duration
+        int serviceDuration;
+        // Default duration
+        if (serviceId != null) {
+            Optional<ServiceDefinition> serviceOpt = tenantService.findServiceById(tid, serviceId);
+            if (serviceOpt.isEmpty()) {
+                logger.error("Service not found: {}", serviceId);
+                return ResponseEntity.badRequest().build();
+            }
+            serviceDuration = serviceOpt.get().getDurationMinutes();
+        } else serviceDuration = Objects.requireNonNullElse(durationMinutes, 30);
+
+        // Create availability query
+        AvailabilityQuery query = slotIntervalMinutes != null
+            ? AvailabilityQuery.withInterval(startTime, endTime, serviceDuration, slotIntervalMinutes)
+            : AvailabilityQuery.of(startTime, endTime, serviceDuration);
+
+        // Get available slots
+        Result<List<TimeSlot>> slotsResult = calendarService.findAvailableSlots(tid, provider, query);
+
+        if (slotsResult.isFailure()) {
+            logger.error("Failed to get available slots: {}", slotsResult.getError().orElse("Unknown error"));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+
+        // Also get availability result for context (busy/free slots)
+        Result<AvailabilityResult> availabilityResult = calendarService.checkAvailability(
+            tid,
+            provider,
+            startTime,
+            endTime
+        );
+
+        if (availabilityResult.isFailure()) {
+            logger.error("Failed to check availability: {}", availabilityResult.getError().orElse("Unknown error"));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+
+        List<TimeSlot> availableSlots = slotsResult.getValue()
+            .orElseThrow(() -> new IllegalStateException("Success result has no value"));
+        AvailabilityResult availability = availabilityResult.getValue()
+            .orElseThrow(() -> new IllegalStateException("Success result has no value"));
+
+        AvailabilityResponse response = mapper.toAvailabilityResponseWithSlots(availability, availableSlots);
         return ResponseEntity.ok(response);
     }
 

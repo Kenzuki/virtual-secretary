@@ -42,6 +42,15 @@ public class TenantService {
         return tenantRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
+    public Optional<ServiceDefinition> findServiceById(TenantId tenantId, UUID serviceId) {
+        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
+        return tenantOpt.flatMap(tenantConfiguration -> tenantConfiguration.getServices()
+                .stream()
+                .filter(s -> s.getId().equals(serviceId))
+                .findFirst());
+    }
+
     @Transactional
     public Result<TenantConfiguration> updateTenant(TenantId tenantId, TenantConfiguration updates) {
         Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());

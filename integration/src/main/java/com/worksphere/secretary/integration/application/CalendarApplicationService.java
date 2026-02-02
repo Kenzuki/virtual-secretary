@@ -4,13 +4,17 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.integration.domain.CalendarProvider;
 import com.worksphere.secretary.integration.domain.calendar.*;
+import com.worksphere.secretary.tenant.application.TenantService;
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -25,12 +29,15 @@ public class CalendarApplicationService {
 
     private final Map<CalendarProvider, CalendarIntegration> integrations;
     private final OAuthTokenService tokenService;
+    private final TenantService tenantService;
 
     public CalendarApplicationService(
             List<CalendarIntegration> integrationList,
-            OAuthTokenService tokenService
+            OAuthTokenService tokenService,
+            TenantService tenantService
     ) {
         this.tokenService = tokenService;
+        this.tenantService = tenantService;
         // Auto-detect available providers via Spring injection
         this.integrations = detectProviders(integrationList);
 
@@ -99,6 +106,69 @@ public class CalendarApplicationService {
         return withProvider(tenantId, provider, integration ->
             integration.listEvents(tenantId, startTime, endTime)
         );
+    }
+
+    /**
+     * Finds available booking slots for a specific service duration.
+     * Considers business hours, busy calendar slots, and tenant timezone.
+     *
+     * @param tenantId the tenant identifier
+     * @param provider the calendar provider
+     * @param query the availability query with time range and service duration
+     * @return Result containing list of available TimeSlots
+     */
+    public Result<List<TimeSlot>> findAvailableSlots(
+            TenantId tenantId,
+            CalendarProvider provider,
+            AvailabilityQuery query
+    ) {
+        // Fetch tenant configuration
+        Optional<TenantConfiguration> tenantOpt = tenantService.findById(tenantId);
+        if (tenantOpt.isEmpty()) {
+            logger.error("Tenant not found: {}", tenantId);
+            return Result.failure("Tenant not found");
+        }
+
+        TenantConfiguration tenant = tenantOpt.get();
+
+        // Check availability from calendar
+        Result<AvailabilityResult> availabilityResult = checkAvailability(
+            tenantId,
+            provider,
+            query.startTime(),
+            query.endTime()
+        );
+
+        if (availabilityResult.isFailure()) {
+            return Result.failure(availabilityResult.getError().orElse("Failed to check availability"));
+        }
+
+        AvailabilityResult availability = availabilityResult.getValue()
+            .orElseThrow(() -> new IllegalStateException("Success result has no value"));
+
+        // Determine slot interval (use query value or tenant default)
+        int slotIntervalMinutes = query.slotIntervalMinutes() != null
+            ? query.slotIntervalMinutes()
+            : tenant.getDefaultSlotIntervalMinutes();
+
+        // Get tenant timezone
+        ZoneId timezone = tenant.getTimezone();
+
+        // Generate available slots using domain service
+        List<TimeSlot> availableSlots = AvailabilityChecker.findAvailableSlots(
+            availability,
+            tenant.getBusinessHours(),
+            query.serviceDurationMinutes(),
+            slotIntervalMinutes,
+            query.startTime(),
+            query.endTime(),
+            timezone
+        );
+
+        logger.info("Found {} available slots for tenant={}, provider={}, duration={}min",
+            availableSlots.size(), tenantId, provider, query.serviceDurationMinutes());
+
+        return Result.success(availableSlots);
     }
 
     /**

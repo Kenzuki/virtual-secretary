@@ -8,6 +8,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -48,6 +49,12 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     @Column(name = "monthly_minutes_used", nullable = false)
     private int monthlyMinutesUsed = 0;
+
+    @Column(name = "timezone", nullable = false)
+    private String timezone = "Europe/Warsaw";
+
+    @Column(name = "default_slot_interval_minutes", nullable = false)
+    private int defaultSlotIntervalMinutes = 30;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -173,6 +180,29 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     public boolean isWithinPlanLimit() {
         return plan.isWithinLimit(monthlyMinutesUsed);
+    }
+
+    // Timezone and slot interval
+    public ZoneId getTimezone() {
+        return ZoneId.of(timezone);
+    }
+
+    public void setTimezone(String timezone) {
+        ZoneId.of(timezone); // Validation
+        this.timezone = timezone;
+        this.updatedAt = Instant.now();
+    }
+
+    public int getDefaultSlotIntervalMinutes() {
+        return defaultSlotIntervalMinutes;
+    }
+
+    public void setDefaultSlotIntervalMinutes(int minutes) {
+        if (minutes <= 0) {
+            throw new IllegalArgumentException("Slot interval must be positive");
+        }
+        this.defaultSlotIntervalMinutes = minutes;
+        this.updatedAt = Instant.now();
     }
 
     @PrePersist

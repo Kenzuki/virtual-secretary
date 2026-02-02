@@ -51,7 +51,33 @@ public interface CalendarDtoMapper {
     @Mapping(target = "responseStatus", source = "responseStatus")
     AttendeeDto toAttendeeDto(Attendee attendee);
 
-    AvailabilityResponse toAvailabilityResponse(AvailabilityResult result);
+    default AvailabilityResponse toAvailabilityResponse(AvailabilityResult result) {
+        List<TimeSlotDto> busySlots = result.busySlots().stream()
+            .map(this::toTimeSlotDto)
+            .collect(Collectors.toList());
+        List<TimeSlotDto> freeSlots = result.freeSlots().stream()
+            .map(this::toTimeSlotDto)
+            .collect(Collectors.toList());
+
+        return new AvailabilityResponse(busySlots, freeSlots, null);
+    }
+
+    default AvailabilityResponse toAvailabilityResponseWithSlots(
+        AvailabilityResult result,
+        List<TimeSlot> availableSlots
+    ) {
+        List<TimeSlotDto> busySlots = result.busySlots().stream()
+            .map(this::toTimeSlotDto)
+            .collect(Collectors.toList());
+        List<TimeSlotDto> freeSlots = result.freeSlots().stream()
+            .map(this::toTimeSlotDto)
+            .collect(Collectors.toList());
+        List<TimeSlotDto> availableSlotDtos = availableSlots.stream()
+            .map(this::toTimeSlotDto)
+            .collect(Collectors.toList());
+
+        return new AvailabilityResponse(busySlots, freeSlots, availableSlotDtos);
+    }
 
     List<CalendarEventResponse> toEventResponses(List<CalendarEvent> events);
 

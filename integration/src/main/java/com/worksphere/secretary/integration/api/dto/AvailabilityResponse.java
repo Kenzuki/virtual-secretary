@@ -4,5 +4,6 @@ import java.util.List;
 
 public record AvailabilityResponse(
     List<TimeSlotDto> busySlots,
-    List<TimeSlotDto> freeSlots
+    List<TimeSlotDto> freeSlots,
+    List<TimeSlotDto> availableSlots
 ) {}
