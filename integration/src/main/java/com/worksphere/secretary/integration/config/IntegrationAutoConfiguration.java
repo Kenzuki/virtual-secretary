@@ -1,5 +1,6 @@
 package com.worksphere.secretary.integration.config;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -16,5 +17,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     "com.worksphere.secretary.domain.common"
 })
 @EnableJpaRepositories(basePackages = "com.worksphere.secretary.integration.infrastructure.persistence")
+@EnableConfigurationProperties({
+    GoogleOAuthProperties.class,
+    GoogleCalendarProperties.class
+})
 public class IntegrationAutoConfiguration {
 }
