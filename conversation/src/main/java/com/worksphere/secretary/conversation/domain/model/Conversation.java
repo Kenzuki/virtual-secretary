@@ -3,12 +3,14 @@ package com.worksphere.secretary.conversation.domain.model;
 import com.worksphere.secretary.conversation.domain.event.ConversationEnded;
 import com.worksphere.secretary.conversation.domain.event.ConversationStarted;
 import com.worksphere.secretary.conversation.domain.event.StateTransitioned;
+import com.worksphere.secretary.conversation.domain.event.TurnAdded;
+import com.worksphere.secretary.conversation.infrastructure.persistence.SlotMapConverter;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Aggregate root representing a conversation between the system and a caller.
@@ -36,6 +38,24 @@ public class Conversation extends AggregateRoot<UUID> {
 
     @Column(name = "ended_at")
     private LocalDateTime endedAt;
+
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "conversation_id", nullable = false)
+    @OrderBy("sequenceNumber ASC")
+    private List<Turn> turns = new ArrayList<>();
+
+    @Column(name = "accumulated_slots", columnDefinition = "jsonb")
+    @Convert(converter = SlotMapConverter.class)
+    private Map<String, String> accumulatedSlots = new HashMap<>();
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "type", column = @Column(name = "current_intent_type")),
+            @AttributeOverride(name = "description", column = @Column(name = "current_intent_description"))
+    })
+    private Intent currentIntent;
+
+    private int turnSequence = 0;
 
     protected Conversation() {
         super();
@@ -143,5 +163,163 @@ public class Conversation extends AggregateRoot<UUID> {
 
     public boolean isActive() {
         return !state.isTerminal() && endedAt == null;
+    }
+
+    /**
+     * Adds a user turn to the conversation.
+     *
+     * @param transcript the user's utterance
+     * @param intent the detected intent
+     * @param extractedSlots the slots extracted from this turn
+     * @param confidence the intent confidence
+     * @return Result with this conversation if successful
+     */
+    public Result<Conversation> addUserTurn(
+            String transcript,
+            Intent intent,
+            Map<String, String> extractedSlots,
+            Confidence confidence
+    ) {
+        if (transcript == null || transcript.isBlank()) {
+            return Result.failure("Transcript cannot be null or blank");
+        }
+        if (!isActive()) {
+            return Result.failure("Cannot add turns to inactive conversation");
+        }
+
+        Turn turn = Turn.user(
+                this.getId(),
+                this.tenantId,
+                turnSequence++,
+                transcript,
+                intent,
+                extractedSlots,
+                confidence
+        );
+
+        turns.add(turn);
+
+        // Update current intent if provided
+        if (intent != null) {
+            this.currentIntent = intent;
+        }
+
+        // Merge extracted slots into accumulated slots
+        if (extractedSlots != null && !extractedSlots.isEmpty()) {
+            accumulatedSlots.putAll(extractedSlots);
+        }
+
+        this.updatedAt = LocalDateTime.now();
+
+        registerEvent(new TurnAdded(
+                this.getId(),
+                this.tenantId,
+                turn.getSequenceNumber(),
+                TurnRole.USER,
+                transcript,
+                turn.getTimestamp()
+        ));
+
+        return Result.success(this);
+    }
+
+    /**
+     * Adds an assistant turn to the conversation.
+     *
+     * @param response the assistant's response
+     * @return Result with this conversation if successful
+     */
+    public Result<Conversation> addAssistantTurn(String response) {
+        if (response == null || response.isBlank()) {
+            return Result.failure("Response cannot be null or blank");
+        }
+        if (!isActive()) {
+            return Result.failure("Cannot add turns to inactive conversation");
+        }
+
+        Turn turn = Turn.assistant(
+                this.getId(),
+                this.tenantId,
+                turnSequence++,
+                response
+        );
+
+        turns.add(turn);
+        this.updatedAt = LocalDateTime.now();
+
+        registerEvent(new TurnAdded(
+                this.getId(),
+                this.tenantId,
+                turn.getSequenceNumber(),
+                TurnRole.ASSISTANT,
+                response,
+                turn.getTimestamp()
+        ));
+
+        return Result.success(this);
+    }
+
+    /**
+     * Gets the accumulated slots as a ConversationSlot value object.
+     *
+     * @return the accumulated slots
+     */
+    public ConversationSlot getAccumulatedSlots() {
+        return ConversationSlot.of(new HashMap<>(accumulatedSlots));
+    }
+
+    /**
+     * Gets the most recent N turns.
+     *
+     * @param count the number of recent turns to retrieve
+     * @return list of recent turns (may be fewer than count if conversation is short)
+     */
+    public List<Turn> getRecentTurns(int count) {
+        if (count <= 0) {
+            return Collections.emptyList();
+        }
+        int start = Math.max(0, turns.size() - count);
+        return new ArrayList<>(turns.subList(start, turns.size()));
+    }
+
+    /**
+     * Gets the conversation context for LLM processing.
+     *
+     * @param recentTurnCount the number of recent turns to include
+     * @return the conversation context
+     */
+    public ConversationContext getContext(int recentTurnCount) {
+        return ConversationContext.of(
+                getRecentTurns(recentTurnCount),
+                getAccumulatedSlots(),
+                currentIntent
+        );
+    }
+
+    /**
+     * Gets the current conversation intent.
+     *
+     * @return the current intent (may be null)
+     */
+    public Intent getCurrentIntent() {
+        return currentIntent;
+    }
+
+    /**
+     * Gets the total number of turns in this conversation.
+     *
+     * @return the turn count
+     */
+    public int getTurnCount() {
+        return turns.size();
+    }
+
+    /**
+     * Gets all turns in this conversation.
+     *
+     * @return immutable list of all turns
+     */
+    public List<Turn> getTurns() {
+        return Collections.unmodifiableList(turns);
     }
 }

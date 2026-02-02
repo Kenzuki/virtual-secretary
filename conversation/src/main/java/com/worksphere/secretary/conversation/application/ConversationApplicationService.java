@@ -1,8 +1,7 @@
 package com.worksphere.secretary.conversation.application;
 
-import com.worksphere.secretary.conversation.domain.model.CallerId;
-import com.worksphere.secretary.conversation.domain.model.Conversation;
-import com.worksphere.secretary.conversation.domain.model.ConversationState;
+import com.worksphere.secretary.conversation.domain.model.*;
+import com.worksphere.secretary.conversation.domain.service.SlotValidator;
 import com.worksphere.secretary.conversation.infrastructure.cache.RedisConversationCache;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.Result;
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,10 +29,16 @@ public class ConversationApplicationService {
 
     private final ConversationRepository repository;
     private final RedisConversationCache cache;
+    private final SlotValidator slotValidator;
 
-    public ConversationApplicationService(ConversationRepository repository, RedisConversationCache cache) {
+    public ConversationApplicationService(
+            ConversationRepository repository,
+            RedisConversationCache cache,
+            SlotValidator slotValidator
+    ) {
         this.repository = repository;
         this.cache = cache;
+        this.slotValidator = slotValidator;
     }
 
     /**
@@ -178,5 +184,153 @@ public class ConversationApplicationService {
     @Transactional(readOnly = true)
     public long countActiveConversations(UUID tenantId) {
         return repository.countActiveConversations(tenantId);
+    }
+
+    /**
+     * Processes a user utterance by adding a user turn to the conversation.
+     * Merges extracted slots and updates the conversation state if needed.
+     *
+     * @param tenantId the tenant identifier
+     * @param conversationId the conversation identifier
+     * @param transcript the user's utterance
+     * @param intent the detected intent
+     * @param extractedSlots the slots extracted from this turn
+     * @param confidence the intent confidence
+     * @return Result with the updated conversation if successful
+     */
+    @Transactional
+    public Result<Conversation> processUserUtterance(
+            UUID tenantId,
+            UUID conversationId,
+            String transcript,
+            Intent intent,
+            Map<String, String> extractedSlots,
+            Confidence confidence
+    ) {
+        logger.info("Processing user utterance for conversation {} of tenant {}", conversationId, tenantId);
+
+        // Load conversation from cache or repository
+        Optional<Conversation> cached = cache.get(tenantId, conversationId);
+        Conversation conversation = cached.orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
+
+        // Add user turn
+        Result<Conversation> result = conversation.addUserTurn(transcript, intent, extractedSlots, confidence);
+
+        if (result.isFailure()) {
+            logger.warn("Failed to add user turn to conversation {}: {}",
+                    conversationId, result.getError().orElse("Unknown error"));
+            return result;
+        }
+
+        // Save to database
+        conversation = repository.save(conversation);
+        logger.debug("Saved conversation {} with new user turn to database", conversationId);
+
+        // Update cache
+        cache.put(tenantId, conversation);
+
+        // Clear domain events (TODO: publish them)
+        conversation.clearDomainEvents();
+
+        logger.info("Processed user utterance for conversation {}", conversationId);
+        return Result.success(conversation);
+    }
+
+    /**
+     * Adds an assistant response to the conversation.
+     *
+     * @param tenantId the tenant identifier
+     * @param conversationId the conversation identifier
+     * @param response the assistant's response
+     * @return Result with the updated conversation if successful
+     */
+    @Transactional
+    public Result<Conversation> addAssistantResponse(UUID tenantId, UUID conversationId, String response) {
+        logger.info("Adding assistant response to conversation {} of tenant {}", conversationId, tenantId);
+
+        // Load conversation from cache or repository
+        Optional<Conversation> cached = cache.get(tenantId, conversationId);
+        Conversation conversation = cached.orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
+
+        // Add assistant turn
+        Result<Conversation> result = conversation.addAssistantTurn(response);
+
+        if (result.isFailure()) {
+            logger.warn("Failed to add assistant turn to conversation {}: {}",
+                    conversationId, result.getError().orElse("Unknown error"));
+            return result;
+        }
+
+        // Save to database
+        conversation = repository.save(conversation);
+        logger.debug("Saved conversation {} with new assistant turn to database", conversationId);
+
+        // Update cache
+        cache.put(tenantId, conversation);
+
+        // Clear domain events (TODO: publish them)
+        conversation.clearDomainEvents();
+
+        logger.info("Added assistant response to conversation {}", conversationId);
+        return Result.success(conversation);
+    }
+
+    /**
+     * Gets the conversation context for LLM processing.
+     *
+     * @param tenantId the tenant identifier
+     * @param conversationId the conversation identifier
+     * @return the conversation context with recent turns and accumulated slots
+     */
+    @Transactional(readOnly = true)
+    public ConversationContext getConversationContext(UUID tenantId, UUID conversationId) {
+        logger.debug("Getting conversation context for conversation {} of tenant {}", conversationId, tenantId);
+
+        // Cache-first read
+        Optional<Conversation> cached = cache.get(tenantId, conversationId);
+        Conversation conversation = cached.orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
+
+        return conversation.getContext(3);  // Last 3 turns by default
+    }
+
+    /**
+     * Validates the accumulated slots for the current conversation intent.
+     *
+     * @param tenantId the tenant identifier
+     * @param conversationId the conversation identifier
+     * @return Result with validated slots or error
+     */
+    @Transactional(readOnly = true)
+    public Result<ConversationSlot> validateSlots(UUID tenantId, UUID conversationId) {
+        logger.debug("Validating slots for conversation {} of tenant {}", conversationId, tenantId);
+
+        // Load conversation
+        Optional<Conversation> cached = cache.get(tenantId, conversationId);
+        Conversation conversation = cached.orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
+
+        Intent currentIntent = conversation.getCurrentIntent();
+        ConversationSlot accumulatedSlots = conversation.getAccumulatedSlots();
+
+        return slotValidator.validateSlots(tenantId, currentIntent, accumulatedSlots);
     }
 }
