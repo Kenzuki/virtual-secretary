@@ -5,8 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.conversation.domain.model.Confidence;
 import com.worksphere.secretary.conversation.domain.model.Intent;
 import com.worksphere.secretary.conversation.domain.model.IntentType;
+import com.worksphere.secretary.conversation.domain.model.SuggestedAction;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
 import com.worksphere.secretary.conversation.infrastructure.nlu.claude.dto.ClaudeNLUResponse;
+import com.worksphere.secretary.conversation.infrastructure.nlu.claude.dto.EnhancedClaudeNLUResponse;
+import com.worksphere.secretary.conversation.infrastructure.nlu.claude.metrics.ParsingMetrics;
 import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,25 +17,44 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Parses Claude API responses into NLUResult domain objects.
- * Handles JSON extraction, validation, and error recovery.
+ * <p>
+ * Implements a 4-level fallback strategy:
+ * <ol>
+ *   <li>Enhanced parsing - new format with all fields</li>
+ *   <li>Legacy parsing - old format for backward compatibility</li>
+ *   <li>Partial extraction - regex-based field extraction</li>
+ *   <li>Complete fallback - return safe default response</li>
+ * </ol>
  */
 @Component
 public class ClaudeResponseParser {
 
     private static final Logger logger = LoggerFactory.getLogger(ClaudeResponseParser.class);
 
-    private final ObjectMapper objectMapper;
+    private static final Pattern INTENT_PATTERN = Pattern.compile("\"intent\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern CONFIDENCE_PATTERN = Pattern.compile("\"confidence\"\\s*:\\s*([0-9.]+)");
 
-    public ClaudeResponseParser(ObjectMapper objectMapper) {
+    private final ObjectMapper objectMapper;
+    private final ParsingMetrics metrics;
+
+    public ClaudeResponseParser(ObjectMapper objectMapper, ParsingMetrics metrics) {
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
     }
 
     /**
      * Parses a ChatResponse from Claude API into an NLUResult.
+     * <p>
+     * Uses a 4-level fallback strategy to handle various response formats
+     * and gracefully degrade when parsing fails.
      *
      * @param response the Claude API response
      * @return Result containing NLUResult or error
@@ -40,12 +62,200 @@ public class ClaudeResponseParser {
     public Result<NLUResult> parse(ChatResponse response) {
         try {
             String content = extractContent(response);
-            ClaudeNLUResponse claudeResponse = parseJson(content);
-            return Result.success(mapToNLUResult(claudeResponse));
+
+            // Level 1: Try full enhanced parsing
+            Optional<NLUResult> enhancedResult = tryEnhancedParsing(content);
+            if (enhancedResult.isPresent()) {
+                metrics.recordEnhancedSuccess();
+                return Result.success(enhancedResult.get());
+            }
+
+            // Level 2: Try legacy parsing
+            Optional<NLUResult> legacyResult = tryLegacyParsing(content);
+            if (legacyResult.isPresent()) {
+                logger.info("Fell back to legacy parsing");
+                metrics.recordLegacySuccess();
+                return Result.success(legacyResult.get());
+            }
+
+            // Level 3: Try partial field extraction (last resort)
+            Optional<NLUResult> partialResult = tryPartialExtraction(content);
+            if (partialResult.isPresent()) {
+                logger.warn("Fell back to partial extraction");
+                metrics.recordPartialSuccess();
+                return Result.success(partialResult.get());
+            }
+
+            // Level 4: Complete fallback - return UNKNOWN intent
+            logger.error("All parsing strategies failed, returning fallback");
+            metrics.recordFallback();
+            return Result.success(createFallbackResult(content));
+
         } catch (Exception e) {
-            logger.error("Failed to parse Claude response: {}", e.getMessage(), e);
+            logger.error("Catastrophic parsing failure: {}", e.getMessage(), e);
+            metrics.recordFallback();
             return Result.failure("Failed to parse Claude response: " + e.getMessage());
         }
+    }
+
+    /**
+     * Attempts to parse response using enhanced format with all new fields.
+     *
+     * @param content raw response content
+     * @return Optional containing NLUResult if parsing succeeded
+     */
+    private Optional<NLUResult> tryEnhancedParsing(String content) {
+        try {
+            String jsonContent = extractJsonFromContent(content);
+            EnhancedClaudeNLUResponse response =
+                objectMapper.readValue(jsonContent, EnhancedClaudeNLUResponse.class);
+
+            // Validate essential fields
+            if (response.intent() == null || response.intent().isBlank()) {
+                logger.warn("Enhanced parsing: missing intent field");
+                return Optional.empty();
+            }
+
+            NLUResult result = mapEnhancedToNLUResult(response);
+            return Optional.of(result);
+
+        } catch (JsonProcessingException e) {
+            logger.debug("Enhanced parsing failed: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Attempts to parse response using legacy format (backward compatibility).
+     *
+     * @param content raw response content
+     * @return Optional containing NLUResult if parsing succeeded
+     */
+    private Optional<NLUResult> tryLegacyParsing(String content) {
+        try {
+            String jsonContent = extractJsonFromContent(content);
+            ClaudeNLUResponse response =
+                objectMapper.readValue(jsonContent, ClaudeNLUResponse.class);
+
+            if (response.intent() == null || response.intent().isBlank()) {
+                logger.warn("Legacy parsing: missing intent field");
+                return Optional.empty();
+            }
+
+            NLUResult result = mapLegacyToNLUResult(response);
+            return Optional.of(result);
+
+        } catch (JsonProcessingException e) {
+            logger.debug("Legacy parsing failed: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Attempts to extract fields using regex patterns (last resort).
+     *
+     * @param content raw response content
+     * @return Optional containing NLUResult if extraction succeeded
+     */
+    private Optional<NLUResult> tryPartialExtraction(String content) {
+        try {
+            // Extract fields using regex patterns
+            String intent = extractFieldWithRegex(content, INTENT_PATTERN);
+            String confidenceStr = extractFieldWithRegex(content, CONFIDENCE_PATTERN);
+
+            if (intent == null) {
+                return Optional.empty();
+            }
+
+            double confidence = confidenceStr != null ?
+                Double.parseDouble(confidenceStr) : 0.3;
+
+            // Build minimal result
+            Intent mappedIntent = mapIntent(intent);
+            Confidence conf = mapConfidence(confidence);
+
+            return Optional.of(NLUResult.of(
+                mappedIntent,
+                Collections.emptyMap(),
+                conf
+            ));
+
+        } catch (Exception e) {
+            logger.debug("Partial extraction failed: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Creates a complete fallback result when all parsing strategies fail.
+     *
+     * @param content the original content (for logging)
+     * @return a safe default NLUResult
+     */
+    private NLUResult createFallbackResult(String content) {
+        logger.error("Using complete fallback for content: {}",
+            content.length() > 100 ? content.substring(0, 100) + "..." : content);
+
+        return NLUResult.complete(
+            Intent.unknown(),
+            Collections.emptyMap(),
+            Confidence.of(0.1),
+            "Przepraszam, nie zrozumiałem. Czy mógłby Pan/Pani powtórzyć?",
+            SuggestedAction.TRANSFER_HUMAN,
+            List.of("user_intent")
+        );
+    }
+
+    /**
+     * Extracts a field value using a regex pattern.
+     *
+     * @param content the content to search
+     * @param pattern the regex pattern
+     * @return extracted value or null if not found
+     */
+    private String extractFieldWithRegex(String content, Pattern pattern) {
+        Matcher matcher = pattern.matcher(content);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return null;
+    }
+
+    /**
+     * Maps EnhancedClaudeNLUResponse to NLUResult.
+     *
+     * @param response the enhanced DTO
+     * @return domain NLUResult
+     */
+    private NLUResult mapEnhancedToNLUResult(EnhancedClaudeNLUResponse response) {
+        Intent intent = mapIntent(response.intent());
+        Map<String, String> slots = response.getSlots();
+        Confidence confidence = mapConfidence(response.confidence());
+        String replyText = response.getReplyText();
+        SuggestedAction action = SuggestedAction.fromString(response.getActionOrDefault());
+        List<String> clarifications = response.getClarificationsOrEmpty();
+
+        return NLUResult.complete(intent, slots, confidence, replyText, action, clarifications);
+    }
+
+    /**
+     * Maps legacy ClaudeNLUResponse to NLUResult (backward compatible).
+     *
+     * @param response the legacy DTO
+     * @return domain NLUResult
+     */
+    private NLUResult mapLegacyToNLUResult(ClaudeNLUResponse response) {
+        Intent intent = mapIntent(response.intent());
+        Map<String, String> slots = response.extractedSlots() != null ?
+            response.extractedSlots() : Collections.emptyMap();
+        Confidence confidence = mapConfidence(response.confidence());
+        String suggestedResponse = response.suggestedResponse();
+
+        return NLUResult.complete(
+            intent, slots, confidence, suggestedResponse,
+            SuggestedAction.NONE,  // Default for legacy
+            Collections.emptyList()
+        );
     }
 
     /**
@@ -64,21 +274,6 @@ public class ClaudeResponseParser {
         }
 
         return content.trim();
-    }
-
-    /**
-     * Parses JSON content into ClaudeNLUResponse DTO.
-     * Handles JSON wrapped in markdown code blocks (```json ... ```).
-     */
-    private ClaudeNLUResponse parseJson(String content) throws JsonProcessingException {
-        String jsonContent = extractJsonFromContent(content);
-
-        try {
-            return objectMapper.readValue(jsonContent, ClaudeNLUResponse.class);
-        } catch (JsonProcessingException e) {
-            logger.warn("Failed to parse Claude response as JSON: {}", content);
-            throw e;
-        }
     }
 
     /**
@@ -109,20 +304,6 @@ public class ClaudeResponseParser {
         }
 
         return content;
-    }
-
-    /**
-     * Maps ClaudeNLUResponse DTO to domain NLUResult.
-     */
-    private NLUResult mapToNLUResult(ClaudeNLUResponse response) {
-        Intent intent = mapIntent(response.intent());
-        Map<String, String> slots = response.extractedSlots() != null
-                ? response.extractedSlots()
-                : Collections.emptyMap();
-        Confidence confidence = mapConfidence(response.confidence());
-        String suggestedResponse = response.suggestedResponse();
-
-        return NLUResult.withResponse(intent, slots, confidence, suggestedResponse);
     }
 
     /**

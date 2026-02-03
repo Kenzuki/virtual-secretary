@@ -51,8 +51,19 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         Intent intent = nluResult.intent();
         Confidence confidence = nluResult.confidence();
         Map<String, String> extractedSlots = nluResult.extractedSlots();
+        SuggestedAction suggestedAction = nluResult.suggestedAction();
+        List<String> needsClarification = nluResult.needsClarification();
 
-        // Step 1: Check confidence level
+        // Step 1: Consider LLM's suggested action
+        if (suggestedAction == SuggestedAction.TRANSFER_HUMAN) {
+            return Result.success(OrchestrationResult.escalate(
+                nluResult.suggestedResponse() != null
+                    ? nluResult.suggestedResponse()
+                    : "I'll connect you with one of our team members now."
+            ));
+        }
+
+        // Step 2: Check confidence level
         if (confidence.asDouble() < VERY_LOW_CONFIDENCE_THRESHOLD) {
             return Result.success(OrchestrationResult.escalate(
                 "I'm having difficulty understanding. "
@@ -60,6 +71,17 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         }
 
         if (confidence.asDouble() < LOW_CONFIDENCE_THRESHOLD) {
+            // If LLM provided specific slots needing clarification, use those
+            if (!needsClarification.isEmpty()) {
+                String firstSlot = needsClarification.getFirst();
+                ClarificationPrompt prompt = clarificationStrategy.generateSlotClarification(
+                    firstSlot,
+                    intent,
+                    conversation.getContext(3)
+                );
+                return Result.success(OrchestrationResult.clarification(prompt));
+            }
+
             ClarificationPrompt prompt = clarificationStrategy.generateIntentClarification(
                 List.of(intent),
                 confidence

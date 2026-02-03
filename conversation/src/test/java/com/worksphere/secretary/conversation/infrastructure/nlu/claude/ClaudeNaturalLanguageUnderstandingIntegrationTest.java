@@ -3,6 +3,7 @@ package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
+import com.worksphere.secretary.conversation.infrastructure.nlu.claude.metrics.ParsingMetrics;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.tenant.domain.BusinessHours;
@@ -45,7 +46,8 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
     void setUp() {
         ObjectMapper objectMapper = new ObjectMapper();
         ClaudePromptBuilder promptBuilder = new ClaudePromptBuilder(objectMapper);
-        ClaudeResponseParser responseParser = new ClaudeResponseParser(objectMapper);
+        ParsingMetrics metrics = new ParsingMetrics();
+        ClaudeResponseParser responseParser = new ClaudeResponseParser(objectMapper, metrics);
         nluService = new ClaudeNaturalLanguageUnderstanding(
                 chatModel,
                 promptBuilder,
@@ -261,7 +263,12 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
                 TenantId.of(testTenantId)
         );
 
-        assertTrue(result.isFailure(), "Analysis should fail with malformed response");
+        // New behavior: graceful degradation with fallback instead of failure
+        assertTrue(result.isSuccess(), "Analysis should succeed with fallback");
+        NLUResult nlu = result.getValue().orElseThrow();
+        assertEquals(IntentType.UNKNOWN, nlu.intent().getType());
+        assertEquals(SuggestedAction.TRANSFER_HUMAN, nlu.suggestedAction());
+        assertEquals(0.1, nlu.confidence().asDouble(), 0.001);
     }
 
     @Test
