@@ -33,6 +33,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.owasp.encoder:encoder:1.2.3")
 
+    // Twilio SDK (needed for controller TwiML generation)
+    implementation("com.twilio.sdk:twilio:11.3.2")
+
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")

@@ -113,3 +113,15 @@ integration:
       default-calendar-id: primary
       max-results-per-page: 250
       request-timeout-seconds: 30
+
+# Telephony Module Configuration (Stage 7.1)
+telephony:
+  twilio:
+    account-sid: ${TWILIO_ACCOUNT_SID:changeme}
+    auth-token: ${TWILIO_AUTH_TOKEN:changeme}
+    phone-number: ${TWILIO_PHONE_NUMBER:changeme}
+    webhook-base-url: ${TWILIO_WEBHOOK_BASE_URL:http://localhost:8080}
+    enable-signature-validation: ${TWILIO_ENABLE_SIGNATURE_VALIDATION:true}
+    recording:
+      enabled: ${TWILIO_RECORDING_ENABLED:true}
+      max-duration-seconds: ${TWILIO_RECORDING_MAX_DURATION:3600}

@@ -6,6 +6,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V12__add_current_intent_description.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V13__add_turn_sequence.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V14__add_token_usage_tracking.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V15__create_calls_table.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V1__init_schema.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
