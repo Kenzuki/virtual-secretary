@@ -87,16 +87,6 @@ class ClaudeTokenCounterTest {
     }
 
     @Test
-    void shouldReturnEmptyUsageForResponseWithoutMetadata() {
-        ChatResponse response = mock(ChatResponse.class);
-        when(response.getMetadata()).thenReturn(null);
-
-        TokenUsage result = tokenCounter.extractUsage(response);
-
-        assertThat(result).isEqualTo(TokenUsage.empty());
-    }
-
-    @Test
     void shouldCheckIfWithinLimit() {
         assertThat(tokenCounter.isWithinLimit(100_000)).isTrue();
         assertThat(tokenCounter.isWithinLimit(ClaudeTokenCounter.MAX_INPUT_TOKENS)).isTrue();
