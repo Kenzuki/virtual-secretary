@@ -1,9 +1,16 @@
 package com.worksphere.secretary.conversation.application;
 
+import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.*;
+import com.worksphere.secretary.conversation.domain.service.ConversationOrchestrator;
+import com.worksphere.secretary.conversation.domain.service.OrchestrationResult;
+import com.worksphere.secretary.conversation.domain.service.SlotFillingEngine;
 import com.worksphere.secretary.conversation.domain.service.SlotValidator;
+import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
+import com.worksphere.secretary.conversation.domain.service.nlu.NaturalLanguageUnderstanding;
 import com.worksphere.secretary.conversation.infrastructure.cache.RedisConversationCache;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
+import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,15 +37,24 @@ public class ConversationApplicationService {
     private final ConversationRepository repository;
     private final RedisConversationCache cache;
     private final SlotValidator slotValidator;
+    private final ConversationOrchestrator orchestrator;
+    private final NaturalLanguageUnderstanding nlu;
+    private final SlotFillingEngine slotFillingEngine;
 
     public ConversationApplicationService(
             ConversationRepository repository,
             RedisConversationCache cache,
-            SlotValidator slotValidator
+            SlotValidator slotValidator,
+            ConversationOrchestrator orchestrator,
+            NaturalLanguageUnderstanding nlu,
+            SlotFillingEngine slotFillingEngine
     ) {
         this.repository = repository;
         this.cache = cache;
         this.slotValidator = slotValidator;
+        this.orchestrator = orchestrator;
+        this.nlu = nlu;
+        this.slotFillingEngine = slotFillingEngine;
     }
 
     /**
@@ -332,5 +348,139 @@ public class ConversationApplicationService {
         ConversationSlot accumulatedSlots = conversation.getAccumulatedSlots();
 
         return slotValidator.validateSlots(tenantId, currentIntent, accumulatedSlots);
+    }
+
+    /**
+     * Processes a user utterance with full orchestration flow.
+     * <p>
+     * This method:
+     * 1. Analyzes the utterance with NLU
+     * 2. Orchestrates the conversation flow
+     * 3. Adds user and assistant turns
+     * 4. Transitions state as needed
+     * 5. Persists and caches the conversation
+     *
+     * @param tenantId the tenant identifier
+     * @param conversationId the conversation identifier
+     * @param transcript the user's utterance
+     * @return Result with ConversationResponse or error
+     */
+    @Transactional
+    public Result<ConversationResponse> processUtteranceWithOrchestration(
+            UUID tenantId,
+            UUID conversationId,
+            String transcript
+    ) {
+        logger.info("Processing utterance with orchestration for conversation {} of tenant {}",
+                conversationId, tenantId);
+
+        // 1. Load conversation (cache-first)
+        Optional<Conversation> cached = cache.get(tenantId, conversationId);
+        Conversation conversation = cached.orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
+
+        // 2. Analyze utterance with NLU
+        Result<NLUResult> nluResult = nlu.analyze(
+                transcript,
+                conversation.getContext(3),
+                TenantId.of(tenantId)
+        );
+
+        if (nluResult.isFailure()) {
+            logger.error("NLU analysis failed: {}", nluResult.getError().orElse("Unknown error"));
+            return Result.failure("Failed to analyze utterance: " + nluResult.getError().orElse("Unknown error"));
+        }
+
+        NLUResult nlu = nluResult.getValue().orElseThrow();
+
+        // 3. Orchestrate conversation flow
+        Result<OrchestrationResult> orchestrationResult = orchestrator.processUtterance(
+                conversation,
+                transcript,
+                nlu
+        );
+
+        if (orchestrationResult.isFailure()) {
+            logger.error("Orchestration failed: {}", orchestrationResult.getError().orElse("Unknown error"));
+            return Result.failure("Failed to orchestrate conversation: " +
+                    orchestrationResult.getError().orElse("Unknown error"));
+        }
+
+        OrchestrationResult result = orchestrationResult.getValue().orElseThrow();
+
+        // 4. Add user turn to conversation
+        Result<Conversation> userTurnResult = conversation.addUserTurn(
+                transcript,
+                nlu.intent(),
+                nlu.extractedSlots(),
+                nlu.confidence()
+        );
+
+        if (userTurnResult.isFailure()) {
+            logger.error("Failed to add user turn: {}", userTurnResult.getError().orElse("Unknown error"));
+            return Result.failure("Failed to add user turn: " + userTurnResult.getError().orElse("Unknown error"));
+        }
+
+        // 5. Add assistant response
+        Result<Conversation> assistantTurnResult = conversation.addAssistantTurn(result.responseText());
+
+        if (assistantTurnResult.isFailure()) {
+            logger.error("Failed to add assistant turn: {}",
+                    assistantTurnResult.getError().orElse("Unknown error"));
+            return Result.failure("Failed to add assistant turn: " +
+                    assistantTurnResult.getError().orElse("Unknown error"));
+        }
+
+        // 6. Transition state if suggested
+        if (result.suggestedState() != null) {
+            Result<Conversation> transitionResult = conversation.transitionTo(result.suggestedState());
+
+            if (transitionResult.isFailure()) {
+                logger.warn("Failed to transition state: {}", transitionResult.getError().orElse("Unknown error"));
+                // Continue anyway - state transition failure is not critical
+            }
+        }
+
+        // 7. Persist to database and cache
+        conversation = repository.save(conversation);
+        logger.debug("Saved conversation {} with orchestration results to database", conversationId);
+
+        if (conversation.getState().isTerminal()) {
+            cache.evict(tenantId, conversationId);
+            logger.debug("Evicted ended conversation {} from cache", conversationId);
+        } else {
+            cache.put(tenantId, conversation);
+        }
+
+        // Clear domain events (TODO: publish them in Stage 5.2)
+        conversation.clearDomainEvents();
+
+        // 8. Calculate completion percentage
+        double completionPercentage = 0.0;
+        Intent currentIntent = conversation.getCurrentIntent();
+        if (currentIntent != null && currentIntent.requiresSlotFilling()) {
+            completionPercentage = slotFillingEngine.calculateCompletionPercentage(
+                    currentIntent,
+                    conversation.getAccumulatedSlots()
+            );
+        }
+
+        // 9. Build and return response
+        ConversationResponse response = ConversationResponse.of(
+                conversation.getId(),
+                result.responseText(),
+                result.action(),
+                conversation.getState(),
+                result.requiresClarification(),
+                conversation.getAccumulatedSlots().asMap(),
+                completionPercentage
+        );
+
+        logger.info("Processed utterance with orchestration for conversation {}", conversationId);
+        return Result.success(response);
     }
 }
