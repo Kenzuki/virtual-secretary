@@ -105,8 +105,52 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     // AI customization
     public void setCustomSystemPrompt(String customSystemPrompt) {
+        validateCustomSystemPrompt(customSystemPrompt);
         this.customSystemPrompt = customSystemPrompt;
         this.updatedAt = Instant.now();
+    }
+
+    /**
+     * Validates custom system prompt for length and potential security issues.
+     * Logs warnings but doesn't block (allows flexibility while monitoring).
+     */
+    private void validateCustomSystemPrompt(String prompt) {
+        if (prompt == null || prompt.isBlank()) {
+            return; // Null/blank is allowed (means use default)
+        }
+
+        // Check max length
+        if (prompt.length() > 10_000) {
+            throw new IllegalArgumentException("Custom system prompt exceeds maximum length of 10,000 characters");
+        }
+
+        // Warn about potential prompt injection patterns (non-blocking)
+        if (containsPromptInjectionPattern(prompt)) {
+            // Note: We log but don't block, as some legitimate customizations might trigger false positives
+            // The default template is always included, which maintains core business rules
+            org.slf4j.LoggerFactory.getLogger(TenantConfiguration.class)
+                    .warn("Custom system prompt for tenant {} contains potential prompt injection patterns. Review recommended.",
+                            getId());
+        }
+    }
+
+    /**
+     * Checks for common prompt injection patterns.
+     * Returns true if suspicious patterns are detected.
+     */
+    private boolean containsPromptInjectionPattern(String prompt) {
+        String lower = prompt.toLowerCase();
+
+        // Check for attempts to override system instructions
+        return lower.contains("ignore previous instructions") ||
+               lower.contains("disregard all") ||
+               lower.contains("forget everything") ||
+               lower.contains("new instructions:") ||
+               lower.contains("system:") ||
+               lower.contains("assistant:") ||
+               lower.contains("</system>") ||
+               lower.contains("<|im_end|>") ||
+               lower.contains("---end of system prompt---");
     }
 
     // FAQ management

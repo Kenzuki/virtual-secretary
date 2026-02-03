@@ -89,6 +89,13 @@ ai:
     max-tokens: 2048
     timeout: 30s
 
+    # Context Management
+    context:
+      max-input-tokens: 191808      # 200k context window - 8k output buffer
+      safety-margin: 0.8             # Use 80% of available tokens before truncation
+      enable-truncation: true        # Enable automatic context truncation
+      enable-tracking: true          # Persist token usage to database
+
 # Integration Module Configuration
 integration:
   google:

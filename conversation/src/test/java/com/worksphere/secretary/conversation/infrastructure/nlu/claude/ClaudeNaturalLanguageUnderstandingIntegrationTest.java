@@ -36,6 +36,8 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
     private ChatModel chatModel;
     @Mock
     private TenantRepository tenantRepository;
+    @Mock
+    private com.worksphere.secretary.conversation.application.TokenUsageService tokenUsageService;
 
     private TenantConfiguration testTenant;
     private UUID testTenantId;
@@ -48,11 +50,20 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
         ClaudePromptBuilder promptBuilder = new ClaudePromptBuilder(objectMapper);
         ParsingMetrics metrics = new ParsingMetrics();
         ClaudeResponseParser responseParser = new ClaudeResponseParser(objectMapper, metrics);
+        ClaudeTokenCounter tokenCounter = new ClaudeTokenCounter();
+        com.worksphere.secretary.conversation.config.ContextManagementProperties properties =
+                new com.worksphere.secretary.conversation.config.ContextManagementProperties();
+        ClaudeContextTruncator truncator = new ClaudeContextTruncator(properties, tokenCounter);
+
         nluService = new ClaudeNaturalLanguageUnderstanding(
                 chatModel,
                 promptBuilder,
                 responseParser,
-                tenantRepository
+                tenantRepository,
+                tokenCounter,
+                truncator,
+                tokenUsageService,
+                properties
         );
 
         testTenantId = UUID.randomUUID();

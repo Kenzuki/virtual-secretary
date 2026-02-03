@@ -12,6 +12,9 @@ dependencies {
     // Spring AI for Anthropic Claude
     implementation("org.springframework.ai:spring-ai-anthropic")
 
+    // Token counting for Claude
+    implementation("com.knuddels:jtokkit:1.0.0")
+
     // JSON processing
     implementation("com.fasterxml.jackson.core:jackson-databind")
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")

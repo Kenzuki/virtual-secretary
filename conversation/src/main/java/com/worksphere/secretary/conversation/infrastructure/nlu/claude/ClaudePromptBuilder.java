@@ -66,17 +66,67 @@ public class ClaudePromptBuilder {
 
     /**
      * Builds the system message with tenant-specific context.
+     * Supports custom system prompts with {default_template} placeholder.
      */
     private Message buildSystemMessage(TenantConfiguration tenant) {
-        String template = loadTemplate(SYSTEM_PROMPT_PATH);
+        String defaultTemplate = loadTemplate(SYSTEM_PROMPT_PATH);
+        String customPrompt = tenant.getCustomSystemPrompt();
 
-        String prompt = template
+        // Determine base template
+        String baseTemplate;
+        if (customPrompt != null && !customPrompt.isBlank()) {
+            // Handle {default_template} placeholder
+            if (customPrompt.contains("{default_template}")) {
+                // Populate default template first, then replace placeholder
+                String populatedDefault = substituteVariables(defaultTemplate, tenant);
+                baseTemplate = customPrompt.replace("{default_template}", populatedDefault);
+            } else {
+                // Prepend custom to default
+                baseTemplate = customPrompt + "\n\n" + defaultTemplate;
+            }
+        } else {
+            // No custom prompt, use default only
+            baseTemplate = defaultTemplate;
+        }
+
+        // Substitute all variables
+        String finalPrompt = substituteVariables(baseTemplate, tenant);
+        return new SystemMessage(finalPrompt);
+    }
+
+    /**
+     * Builds just the system prompt text (without Message wrapper).
+     * Useful for token counting before building the full prompt.
+     */
+    public String buildSystemPromptText(TenantConfiguration tenant) {
+        String defaultTemplate = loadTemplate(SYSTEM_PROMPT_PATH);
+        String customPrompt = tenant.getCustomSystemPrompt();
+
+        // Determine base template (same logic as buildSystemMessage)
+        String baseTemplate;
+        if (customPrompt != null && !customPrompt.isBlank()) {
+            if (customPrompt.contains("{default_template}")) {
+                String populatedDefault = substituteVariables(defaultTemplate, tenant);
+                baseTemplate = customPrompt.replace("{default_template}", populatedDefault);
+            } else {
+                baseTemplate = customPrompt + "\n\n" + defaultTemplate;
+            }
+        } else {
+            baseTemplate = defaultTemplate;
+        }
+
+        return substituteVariables(baseTemplate, tenant);
+    }
+
+    /**
+     * Substitutes all variables in the template with tenant-specific values.
+     */
+    private String substituteVariables(String template, TenantConfiguration tenant) {
+        return template
                 .replace("{company_name}", tenant.getCompanyName())
                 .replace("{business_hours}", formatBusinessHours(tenant.getBusinessHours()))
                 .replace("{services}", formatServices(tenant.getActiveServices()))
                 .replace("{faq_entries}", formatFaqEntries(tenant.getFaqEntries()));
-
-        return new SystemMessage(prompt);
     }
 
     /**

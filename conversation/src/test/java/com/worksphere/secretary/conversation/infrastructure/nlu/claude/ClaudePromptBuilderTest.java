@@ -285,6 +285,87 @@ class ClaudePromptBuilderTest {
                 "Prompt should contain exactly 2 messages (system + user)");
     }
 
+    @Test
+    void buildSystemPromptText_shouldUseDefaultWhenNoCustomPrompt() {
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should include company name from default template");
+    }
+
+    @Test
+    void buildSystemPromptText_shouldPrependCustomPromptWithoutPlaceholder() {
+        testTenant.setCustomSystemPrompt("You are a medical receptionist. Be professional.");
+
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("You are a medical receptionist"),
+                "Should include custom prompt");
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should still include default template content");
+    }
+
+    @Test
+    void buildSystemPromptText_shouldReplacePlaceholderWithDefaultTemplate() {
+        testTenant.setCustomSystemPrompt("CUSTOM START\n\n{default_template}\n\nCUSTOM END");
+
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("CUSTOM START"),
+                "Should include custom prefix");
+        assertTrue(systemPromptText.contains("CUSTOM END"),
+                "Should include custom suffix");
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should include populated default template");
+        assertFalse(systemPromptText.contains("{default_template}"),
+                "Should not contain literal placeholder");
+    }
+
+    @Test
+    void buildSystemPromptText_shouldSubstituteAllVariablesInCustomPrompt() {
+        testTenant.addFaqEntry("Test question?", "Test answer");
+        testTenant.setCustomSystemPrompt(
+                "Company: {company_name}, Hours: {business_hours}, Services: {services}, FAQ: {faq_entries}"
+        );
+
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should substitute company_name");
+        assertTrue(systemPromptText.contains("Test Service"),
+                "Should substitute services");
+        assertFalse(systemPromptText.contains("{company_name}"),
+                "Should not contain variable placeholders");
+        assertFalse(systemPromptText.contains("{services}"),
+                "Should not contain variable placeholders");
+    }
+
+    @Test
+    void buildSystemPromptText_shouldHandleNullCustomPrompt() {
+        testTenant.setCustomSystemPrompt(null);
+
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should use default template");
+    }
+
+    @Test
+    void buildSystemPromptText_shouldHandleBlankCustomPrompt() {
+        testTenant.setCustomSystemPrompt("   ");
+
+        String systemPromptText = promptBuilder.buildSystemPromptText(testTenant);
+
+        assertNotNull(systemPromptText);
+        assertTrue(systemPromptText.contains("Test Company"),
+                "Should use default template for blank custom prompt");
+    }
+
     private TenantConfiguration createTestTenant() {
         TenantConfiguration tenant = new TenantConfiguration(
                 TenantId.of(UUID.randomUUID()),
