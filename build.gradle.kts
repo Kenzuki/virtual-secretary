@@ -33,6 +33,7 @@ subprojects {
         imports {
             mavenBom("org.springframework.boot:spring-boot-dependencies:4.0.2")
             mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.1.1")
+            mavenBom("org.springframework.ai:spring-ai-bom:2.0.0-M2")
         }
     }
 

@@ -24,6 +24,28 @@ spring:
       include-message: always
       include-binding-errors: always
 
+  ai:
+    anthropic:
+      api-key: ${CLAUDE_API_KEY:changeme}
+      chat:
+        options:
+          model: claude-3-5-sonnet-20241022
+          temperature: 0.7
+          max-tokens: 2048
+  deepgram:
+    api-key: ${DEEPGRAM_API_KEY:changeme}
+    model: nova-2
+    language: pl
+    punctuate: true
+    timeout: 10s
+  eleven-labs:
+    api-key: ${ELEVENLABS_API_KEY:changeme}
+    default-voice-id: ${ELEVENLABS_VOICE_ID:}
+    model: eleven_multilingual_v2
+    stability: 0.5
+    similarity-boost: 0.75
+    timeout: 15s
+
 server:
   port: 8080
 
@@ -60,24 +82,12 @@ api:
 # AI Services Configuration (use environment variables for keys)
 ai:
   claude:
+    enabled: ${CLAUDE_ENABLED:false}
     api-key: ${CLAUDE_API_KEY:changeme}
     model: claude-3-5-sonnet-20241022
     temperature: 0.7
     max-tokens: 2048
     timeout: 30s
-  deepgram:
-    api-key: ${DEEPGRAM_API_KEY:changeme}
-    model: nova-2
-    language: pl
-    punctuate: true
-    timeout: 10s
-  eleven-labs:
-    api-key: ${ELEVENLABS_API_KEY:changeme}
-    default-voice-id: ${ELEVENLABS_VOICE_ID:}
-    model: eleven_multilingual_v2
-    stability: 0.5
-    similarity-boost: 0.75
-    timeout: 15s
 
 # Integration Module Configuration
 integration:

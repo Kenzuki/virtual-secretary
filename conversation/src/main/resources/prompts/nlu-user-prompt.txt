@@ -1,0 +1,12 @@
+CONVERSATION HISTORY:
+{conversation_history}
+
+ACCUMULATED SLOTS:
+{accumulated_slots}
+
+CURRENT INTENT: {current_intent}
+
+USER UTTERANCE:
+"{transcript}"
+
+Analyze this utterance and respond with JSON only.
