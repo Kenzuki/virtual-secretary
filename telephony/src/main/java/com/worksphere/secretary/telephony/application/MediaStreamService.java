@@ -1,10 +1,13 @@
 package com.worksphere.secretary.telephony.application;
 
+import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.AudioChunk;
+import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.StreamMetadata;
 import com.worksphere.secretary.telephony.domain.model.StreamStatus;
+import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,15 +36,21 @@ public class MediaStreamService {
     private final MediaStreamSessionRepository sessionRepository;
     private final AudioBufferManager audioBufferManager;
     private final SpeechProcessingService speechProcessingService;
+    private final SpeechSynthesisService speechSynthesisService;
+    private final CallRepository callRepository;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
 
     public MediaStreamService(
             MediaStreamSessionRepository sessionRepository,
             AudioBufferManager audioBufferManager,
-            SpeechProcessingService speechProcessingService) {
+            SpeechProcessingService speechProcessingService,
+            SpeechSynthesisService speechSynthesisService,
+            CallRepository callRepository) {
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
         this.speechProcessingService = speechProcessingService;
+        this.speechSynthesisService = speechSynthesisService;
+        this.callRepository = callRepository;
     }
 
     /**
@@ -101,6 +110,23 @@ public class MediaStreamService {
 
             // Initialize STT
             speechProcessingService.initializeForSession(streamSid, session.getCallId());
+
+            // Initialize TTS
+            Optional<Call> callOpt = callRepository.findById(session.getCallId());
+            if (callOpt.isPresent()) {
+                Call call = callOpt.get();
+                TenantId tenantId = new TenantId(call.getTenantId());
+                Result<Void> ttsResult = speechSynthesisService.initializeForSession(
+                        streamSid,
+                        session.getCallId(),
+                        tenantId
+                );
+                if (ttsResult.isFailure()) {
+                    logger.error("Failed to initialize TTS: {}", ttsResult.getError().orElse("Unknown error"));
+                }
+            } else {
+                logger.error("Call not found for TTS initialization: callId={}", session.getCallId());
+            }
 
             logger.info("Media stream activated");
         } finally {
@@ -201,6 +227,12 @@ public class MediaStreamService {
 
             // Finalize STT
             speechProcessingService.finalizeForSession(streamSid);
+
+            // Finalize TTS
+            Result<Void> ttsResult = speechSynthesisService.finalizeForSession(streamSid);
+            if (ttsResult.isFailure()) {
+                logger.error("Failed to finalize TTS: {}", ttsResult.getError().orElse("Unknown error"));
+            }
 
             audioBufferManager.clearBuffers(streamSid);
         } finally {

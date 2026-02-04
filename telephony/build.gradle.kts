@@ -2,12 +2,14 @@ dependencies {
     // Module dependencies
     implementation(project(":domain-core"))
     implementation(project(":conversation"))
+    implementation(project(":tenant"))
 
     // Spring starters
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
     // Spring Boot auto-configuration
     implementation("org.springframework.boot:spring-boot-autoconfigure")

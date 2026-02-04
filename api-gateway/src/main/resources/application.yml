@@ -47,9 +47,17 @@ spring:
     api-key: ${ELEVENLABS_API_KEY:changeme}
     default-voice-id: ${ELEVENLABS_VOICE_ID:}
     model: eleven_multilingual_v2
-    stability: 0.5
-    similarity-boost: 0.75
-    timeout: 15s
+    voice-settings:
+      stability: 0.5
+      similarity-boost: 0.75
+    websocket:
+      endpoint: wss://api.elevenlabs.io/v1/text-to-speech
+      connect-timeout: 5s
+      max-reconnect-attempts: 3
+      reconnect-delay: 2s
+    cache:
+      ttl: 1h
+      key-prefix: "tts:"
 
 server:
   port: 8080
