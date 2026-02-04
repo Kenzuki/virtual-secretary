@@ -3,6 +3,7 @@ package com.worksphere.secretary.telephony.domain.model;
 import com.worksphere.secretary.domain.core.Result;
 import jakarta.persistence.*;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -44,6 +45,15 @@ public class MediaStreamSession {
 
     @Column(name = "total_audio_chunks_sent", nullable = false)
     private long totalAudioChunksSent = 0;
+
+    @Column(name = "current_transcript", columnDefinition = "TEXT")
+    private String currentTranscript;
+
+    @Column(name = "transcript_confidence")
+    private Double transcriptConfidence;
+
+    @Column(name = "transcript_finalized_at")
+    private Instant transcriptFinalizedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -145,6 +155,33 @@ public class MediaStreamSession {
         this.updatedAt = LocalDateTime.now();
     }
 
+    /**
+     * Appends a transcript segment to the current transcript.
+     * Only final segments are accumulated.
+     *
+     * @param segment The transcript segment to append
+     */
+    public void appendTranscriptSegment(TranscriptSegment segment) {
+        if (segment.isFinal()) {
+            if (this.currentTranscript == null) {
+                this.currentTranscript = "";
+            }
+            this.currentTranscript += segment.text() + " ";
+            this.updatedAt = LocalDateTime.now();
+        }
+    }
+
+    /**
+     * Finalizes the transcript by setting the finalization timestamp and average confidence.
+     *
+     * @param averageConfidence The average confidence score across all segments
+     */
+    public void finalizeTranscript(double averageConfidence) {
+        this.transcriptFinalizedAt = Instant.now();
+        this.transcriptConfidence = averageConfidence;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     // Getters
 
     public UUID getId() {
@@ -193,6 +230,18 @@ public class MediaStreamSession {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getCurrentTranscript() {
+        return currentTranscript;
+    }
+
+    public Double getTranscriptConfidence() {
+        return transcriptConfidence;
+    }
+
+    public Instant getTranscriptFinalizedAt() {
+        return transcriptFinalizedAt;
     }
 
     @PreUpdate

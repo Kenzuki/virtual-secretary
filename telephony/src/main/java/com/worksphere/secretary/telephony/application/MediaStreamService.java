@@ -32,13 +32,16 @@ public class MediaStreamService {
 
     private final MediaStreamSessionRepository sessionRepository;
     private final AudioBufferManager audioBufferManager;
+    private final SpeechProcessingService speechProcessingService;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
 
     public MediaStreamService(
             MediaStreamSessionRepository sessionRepository,
-            AudioBufferManager audioBufferManager) {
+            AudioBufferManager audioBufferManager,
+            SpeechProcessingService speechProcessingService) {
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
+        this.speechProcessingService = speechProcessingService;
     }
 
     /**
@@ -95,6 +98,10 @@ public class MediaStreamService {
             }
 
             sessionRepository.save(session);
+
+            // Initialize STT
+            speechProcessingService.initializeForSession(streamSid, session.getCallId());
+
             logger.info("Media stream activated");
         } finally {
             MDC.clear();
@@ -128,10 +135,11 @@ public class MediaStreamService {
                     logger.debug("Buffered incoming audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
                 }
 
-                // TODO Stage 8: Forward to STT service
-                // if (sttService != null) {
-                //     sttService.processAudio(chunk);
-                // }
+                // Forward to STT service
+                var result = speechProcessingService.processAudioChunk(chunk);
+                if (result.isFailure()) {
+                    logger.warn("STT processing failed for stream {}: {}", streamSid, result.getError());
+                }
             }
         } finally {
             MDC.clear();
@@ -190,6 +198,9 @@ public class MediaStreamService {
                             session.getTotalAudioChunksSent());
                 }
             }
+
+            // Finalize STT
+            speechProcessingService.finalizeForSession(streamSid);
 
             audioBufferManager.clearBuffers(streamSid);
         } finally {
