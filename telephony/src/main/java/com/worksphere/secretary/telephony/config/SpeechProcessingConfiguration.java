@@ -42,7 +42,7 @@ public class SpeechProcessingConfiguration {
      * RestTemplate for ElevenLabs REST API fallback.
      */
     @Bean
-    public RestTemplate restTemplate() {
+    public RestTemplate elevenLabsRestTemplate() {
         return new RestTemplate();
     }
 
@@ -83,11 +83,11 @@ public class SpeechProcessingConfiguration {
      */
     @Bean
     public ElevenLabsRestClient elevenLabsRestClient(
-            RestTemplate restTemplate,
+            RestTemplate elevenLabsRestTemplate,
             ElevenLabsProperties properties,
             ObjectMapper objectMapper
     ) {
-        return new ElevenLabsRestClient(restTemplate, properties, objectMapper);
+        return new ElevenLabsRestClient(elevenLabsRestTemplate, properties, objectMapper);
     }
 
     /**

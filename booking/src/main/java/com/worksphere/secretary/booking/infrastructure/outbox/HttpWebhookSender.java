@@ -2,6 +2,7 @@ package com.worksphere.secretary.booking.infrastructure.outbox;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -25,7 +26,7 @@ public class HttpWebhookSender implements WebhookSender {
     private final String webhookBaseUrl;
 
     public HttpWebhookSender(
-            RestTemplate restTemplate,
+            @Qualifier("webhookRestTemplate") RestTemplate restTemplate,
             @Value("${webhooks.base-url:http://localhost:5678/webhook}") String webhookBaseUrl) {
         this.restTemplate = restTemplate;
         this.webhookBaseUrl = webhookBaseUrl;
