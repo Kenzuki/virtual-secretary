@@ -45,7 +45,7 @@ spring:
       reconnect-delay: 30s
   eleven-labs:
     api-key: ${ELEVENLABS_API_KEY:changeme}
-    default-voice-id: ${ELEVENLABS_VOICE_ID:}
+    default-voice-id: ${ELEVENLABS_VOICE_ID:changeme}
     model: eleven_multilingual_v2
     voice-settings:
       stability: 0.5
