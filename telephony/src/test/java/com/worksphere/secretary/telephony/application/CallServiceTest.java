@@ -1,0 +1,365 @@
+package com.worksphere.secretary.telephony.application;
+
+import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.domain.model.*;
+import com.worksphere.secretary.telephony.repository.CallRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class CallServiceTest {
+
+    @Mock
+    private CallRepository callRepository;
+
+    @InjectMocks
+    private CallService callService;
+
+    private UUID tenantId;
+    private TwilioCallSid twilioSid;
+    private CallerId callerId;
+
+    @BeforeEach
+    void setUp() {
+        tenantId = UUID.randomUUID();
+        twilioSid = TwilioCallSid.of("CA1234567890123456789012345678901234");
+        callerId = CallerId.of("+48123456789");
+    }
+
+    @Test
+    void shouldCreateIncomingCall() {
+        // Given
+        when(callRepository.findByTwilioCallSid(anyString())).thenReturn(Optional.empty());
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        Call call = callService.createIncomingCall(tenantId, twilioSid, callerId);
+
+        // Then
+        assertThat(call).isNotNull();
+        assertThat(call.getStatus()).isEqualTo(CallStatus.INITIATED);
+        assertThat(call.getDirection()).isEqualTo(CallDirection.INBOUND);
+        verify(callRepository).save(any(Call.class));
+    }
+
+    @Test
+    void shouldBeIdempotentWhenCreatingDuplicateCall() {
+        // Given
+        Call existingCall = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(existingCall));
+
+        // When
+        Call call = callService.createIncomingCall(tenantId, twilioSid, callerId);
+
+        // Then
+        assertThat(call).isSameAs(existingCall);
+        verify(callRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldUpdateCallStatusToInProgress() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+
+        // Then
+        assertThat(call.getStatus()).isEqualTo(CallStatus.IN_PROGRESS);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldUpdateCallStatusToCompleted() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.updateCallStatus(twilioSid, CallStatus.COMPLETED, 120);
+
+        // Then
+        assertThat(call.getStatus()).isEqualTo(CallStatus.COMPLETED);
+        assertThat(call.getDuration()).isEqualTo(120);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldUpdateCallStatusToFailed() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.updateCallStatus(twilioSid, CallStatus.FAILED, null);
+
+        // Then
+        assertThat(call.getStatus()).isEqualTo(CallStatus.FAILED);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenUpdatingNonExistentCall() {
+        // Given
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.empty());
+
+        // When/Then
+        assertThatThrownBy(() -> callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Call not found");
+    }
+
+    @Test
+    void shouldAttachRecording() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        String recordingUrl = "https://api.twilio.com/recordings/RE123";
+        int duration = 120;
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.attachRecording(twilioSid, recordingUrl, duration);
+
+        // Then
+        assertThat(call.hasRecording()).isTrue();
+        assertThat(call.getRecordingUrl()).isEqualTo(recordingUrl);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldLinkConversation() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        UUID conversationId = UUID.randomUUID();
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.linkConversation(twilioSid, conversationId);
+
+        // Then
+        assertThat(call.isLinkedToConversation()).isTrue();
+        assertThat(call.getConversationId()).isEqualTo(conversationId);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldGetCallByTwilioSid() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+
+        // When
+        Optional<Call> result = callService.getCallByTwilioSid(twilioSid);
+
+        // Then
+        assertThat(result).isPresent();
+        assertThat(result.get()).isEqualTo(call);
+    }
+
+    @Test
+    void shouldGetCallByIdAndTenantId() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+
+        // When
+        Optional<Call> result = callService.getCall(callId, tenantId);
+
+        // Then
+        assertThat(result).isPresent();
+        assertThat(result.get()).isEqualTo(call);
+    }
+
+    @Test
+    void shouldGetActiveCalls() {
+        // Given
+        Call call1 = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        Call call2 = Call.initiate(tenantId, TwilioCallSid.of("CA2222222222222222222222222222222222"), callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTenantIdAndStatusInOrderByCreatedAtDesc(eq(tenantId), anyList()))
+                .thenReturn(List.of(call1, call2));
+
+        // When
+        List<Call> activeCalls = callService.getActiveCalls(tenantId);
+
+        // Then
+        assertThat(activeCalls).hasSize(2);
+    }
+
+    @Test
+    void shouldGetCallsPaginated() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        Page<Call> page = new PageImpl<>(List.of(call), PageRequest.of(0, 20), 1);
+        when(callRepository.findByTenantIdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(page);
+
+        // When
+        Page<Call> result = callService.getCallsPaginated(
+                tenantId,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                PageRequest.of(0, 20)
+        );
+
+        // Then
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldGetCallsPaginatedWithStatusFilter() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        Page<Call> page = new PageImpl<>(List.of(call), PageRequest.of(0, 20), 1);
+        when(callRepository.findByTenantIdAndStatusOrderByCreatedAtDesc(eq(tenantId), eq(CallStatus.COMPLETED), any(Pageable.class)))
+                .thenReturn(page);
+
+        // When
+        Page<Call> result = callService.getCallsPaginated(
+                tenantId,
+                Optional.of(CallStatus.COMPLETED),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                PageRequest.of(0, 20)
+        );
+
+        // Then
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().getFirst().getStatus()).isEqualTo(CallStatus.COMPLETED);
+    }
+
+    @Test
+    void shouldDeleteRecording() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        call.attachRecording("https://api.twilio.com/recordings/RE123", 120);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        Result<Void> result = callService.deleteRecording(callId, tenantId);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(call.hasRecording()).isFalse();
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldFailToDeleteRecordingWhenCallNotFound() {
+        // Given
+        UUID callId = UUID.randomUUID();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.empty());
+
+        // When
+        Result<Void> result = callService.deleteRecording(callId, tenantId);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent()
+                .get().asString().contains("not found");
+    }
+
+    @Test
+    void shouldFailToDeleteRecordingWhenNoRecording() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+
+        // When
+        Result<Void> result = callService.deleteRecording(callId, tenantId);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent()
+                .get().asString().contains("no recording");
+    }
+
+    @Test
+    void shouldGetRecordingUrl() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        String recordingUrl = "https://api.twilio.com/recordings/RE123";
+        call.attachRecording(recordingUrl, 120);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+
+        // When
+        Result<String> result = callService.getRecordingUrl(callId, tenantId);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent()
+                .get().asString().isEqualTo(recordingUrl);
+    }
+
+    @Test
+    void shouldGetStatistics() {
+        // Given
+        when(callRepository.countByTenantId(tenantId)).thenReturn(100L);
+        when(callRepository.countByTenantIdAndStatus(tenantId, CallStatus.COMPLETED)).thenReturn(80L);
+        when(callRepository.countByTenantIdAndStatus(tenantId, CallStatus.FAILED)).thenReturn(15L);
+        when(callRepository.countByTenantIdAndStatus(tenantId, CallStatus.NO_ANSWER)).thenReturn(5L);
+        when(callRepository.countByTenantIdAndStatusIn(eq(tenantId), anyList())).thenReturn(0L);
+        when(callRepository.findCallsWithRecordings(eq(tenantId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 1), 60L));
+        when(callRepository.getAverageDuration(tenantId)).thenReturn(180.5);
+        when(callRepository.getTotalDuration(tenantId)).thenReturn(14440);
+        when(callRepository.findTopCallers(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(
+                        new Object[]{"+48123456789", 50L},
+                        new Object[]{"+48987654321", 30L}
+                ));
+
+        // When
+        CallStatistics stats = callService.getStatistics(tenantId);
+
+        // Then
+        assertThat(stats.totalCalls()).isEqualTo(100);
+        assertThat(stats.completedCalls()).isEqualTo(80);
+        assertThat(stats.failedCalls()).isEqualTo(15);
+        assertThat(stats.noAnswerCalls()).isEqualTo(5);
+        assertThat(stats.callsWithRecording()).isEqualTo(60);
+        assertThat(stats.averageDuration()).isEqualTo(180.5);
+        assertThat(stats.totalDuration()).isEqualTo(14440);
+        assertThat(stats.topCallersRaw()).hasSize(2);
+    }
+}

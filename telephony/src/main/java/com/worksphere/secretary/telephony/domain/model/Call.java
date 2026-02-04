@@ -200,11 +200,10 @@ public class Call extends AggregateRoot<UUID> {
         }
 
         // Determine appropriate terminal status
-        CallStatus newStatus = reason.toLowerCase().contains("no answer")
+
+        this.status = reason.toLowerCase().contains("no answer")
                 ? CallStatus.NO_ANSWER
                 : CallStatus.FAILED;
-
-        this.status = newStatus;
         this.endedAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
 
@@ -328,5 +327,14 @@ public class Call extends AggregateRoot<UUID> {
 
     public boolean isTerminal() {
         return status.isTerminal();
+    }
+
+    /**
+     * Clears recording data (for GDPR deletion).
+     */
+    public void clearRecording() {
+        this.recordingUrl = null;
+        this.recordingDuration = null;
+        this.updatedAt = LocalDateTime.now();
     }
 }

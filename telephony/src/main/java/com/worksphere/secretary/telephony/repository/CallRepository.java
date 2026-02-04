@@ -2,6 +2,8 @@ package com.worksphere.secretary.telephony.repository;
 
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -119,4 +121,125 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @return true if exists
      */
     boolean existsByTwilioCallSid(String twilioCallSid);
+
+    // Pagination methods
+
+    /**
+     * Finds all calls for tenant with pagination.
+     *
+     * @param tenantId the tenant ID
+     * @param pageable pagination parameters
+     * @return page of calls
+     */
+    Page<Call> findByTenantIdOrderByCreatedAtDesc(UUID tenantId, Pageable pageable);
+
+    /**
+     * Finds calls by status with pagination.
+     *
+     * @param tenantId the tenant ID
+     * @param status the call status
+     * @param pageable pagination parameters
+     * @return page of calls
+     */
+    Page<Call> findByTenantIdAndStatusOrderByCreatedAtDesc(
+            UUID tenantId,
+            CallStatus status,
+            Pageable pageable
+    );
+
+    /**
+     * Finds calls by caller ID with pagination.
+     *
+     * @param tenantId the tenant ID
+     * @param callerId the caller's phone number
+     * @param pageable pagination parameters
+     * @return page of calls
+     */
+    Page<Call> findByTenantIdAndCallerIdOrderByCreatedAtDesc(
+            UUID tenantId,
+            String callerId,
+            Pageable pageable
+    );
+
+    /**
+     * Finds calls within date range with pagination.
+     *
+     * @param tenantId the tenant ID
+     * @param startDate start of time range
+     * @param endDate end of time range
+     * @param pageable pagination parameters
+     * @return page of calls
+     */
+    @Query("SELECT c FROM Call c WHERE c.tenantId = :tenantId " +
+           "AND c.createdAt BETWEEN :startDate AND :endDate " +
+           "ORDER BY c.createdAt DESC")
+    Page<Call> findByTenantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+            @Param("tenantId") UUID tenantId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            Pageable pageable
+    );
+
+    /**
+     * Finds calls with recordings (paginated).
+     *
+     * @param tenantId the tenant ID
+     * @param pageable pagination parameters
+     * @return page of calls with recordings
+     */
+    @Query("SELECT c FROM Call c WHERE c.tenantId = :tenantId " +
+           "AND c.recordingUrl IS NOT NULL " +
+           "ORDER BY c.createdAt DESC")
+    Page<Call> findCallsWithRecordings(@Param("tenantId") UUID tenantId, Pageable pageable);
+
+    // Statistics methods
+
+    /**
+     * Counts total calls for tenant.
+     *
+     * @param tenantId the tenant ID
+     * @return count of calls
+     */
+    long countByTenantId(UUID tenantId);
+
+    /**
+     * Counts calls by status.
+     *
+     * @param tenantId the tenant ID
+     * @param status the call status
+     * @return count of calls with this status
+     */
+    @Query("SELECT COUNT(c) FROM Call c WHERE c.tenantId = :tenantId AND c.status = :status")
+    long countByTenantIdAndStatus(@Param("tenantId") UUID tenantId, @Param("status") CallStatus status);
+
+    /**
+     * Gets average call duration for completed calls.
+     *
+     * @param tenantId the tenant ID
+     * @return average duration in seconds
+     */
+    @Query("SELECT AVG(c.duration) FROM Call c WHERE c.tenantId = :tenantId " +
+           "AND c.status = 'COMPLETED' AND c.duration IS NOT NULL")
+    Double getAverageDuration(@Param("tenantId") UUID tenantId);
+
+    /**
+     * Gets total call duration for completed calls.
+     *
+     * @param tenantId the tenant ID
+     * @return total duration in seconds
+     */
+    @Query("SELECT SUM(c.duration) FROM Call c WHERE c.tenantId = :tenantId AND c.status = 'COMPLETED'")
+    Integer getTotalDuration(@Param("tenantId") UUID tenantId);
+
+    /**
+     * Finds top callers by call count.
+     *
+     * @param tenantId the tenant ID
+     * @param pageable pagination (use to limit results)
+     * @return list of [callerId, count] arrays
+     */
+    @Query("SELECT c.callerId as callerId, COUNT(c) as count " +
+           "FROM Call c WHERE c.tenantId = :tenantId " +
+           "GROUP BY c.callerId ORDER BY count DESC")
+    List<Object[]> findTopCallers(@Param("tenantId") UUID tenantId, Pageable pageable);
 }

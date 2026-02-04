@@ -6,9 +6,13 @@ import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -223,5 +227,153 @@ public class CallService {
                 tenantId,
                 List.of(CallStatus.INITIATED, CallStatus.IN_PROGRESS)
         );
+    }
+
+    /**
+     * Retrieves calls with pagination and filtering.
+     *
+     * @param tenantId the tenant ID
+     * @param status optional status filter
+     * @param callerId optional caller ID filter
+     * @param startDate optional start date filter
+     * @param endDate optional end date filter
+     * @param hasRecording optional recording filter
+     * @param pageable pagination parameters
+     * @return page of calls matching the filters
+     */
+    @Transactional(readOnly = true)
+    public Page<Call> getCallsPaginated(
+            UUID tenantId,
+            Optional<CallStatus> status,
+            Optional<String> callerId,
+            Optional<LocalDateTime> startDate,
+            Optional<LocalDateTime> endDate,
+            Optional<Boolean> hasRecording,
+            Pageable pageable
+    ) {
+        logger.debug("Getting calls for tenant {} with filters: status={}, callerId={}, dateRange={}-{}, hasRecording={}",
+                tenantId, status, callerId, startDate, endDate, hasRecording);
+
+        // Apply filters in priority order
+        if (hasRecording.isPresent() && hasRecording.get()) {
+            return callRepository.findCallsWithRecordings(tenantId, pageable);
+        }
+
+        if (status.isPresent()) {
+            return callRepository.findByTenantIdAndStatusOrderByCreatedAtDesc(
+                    tenantId, status.get(), pageable
+            );
+        }
+
+        if (callerId.isPresent()) {
+            return callRepository.findByTenantIdAndCallerIdOrderByCreatedAtDesc(
+                    tenantId, callerId.get(), pageable
+            );
+        }
+
+        if (startDate.isPresent() && endDate.isPresent()) {
+            return callRepository.findByTenantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+                    tenantId, startDate.get(), endDate.get(), pageable
+            );
+        }
+
+        return callRepository.findByTenantIdOrderByCreatedAtDesc(tenantId, pageable);
+    }
+
+    /**
+     * Gets statistics for tenant calls.
+     *
+     * @param tenantId the tenant ID
+     * @return call statistics
+     */
+    @Transactional(readOnly = true)
+    public CallStatistics getStatistics(UUID tenantId) {
+        logger.debug("Getting call statistics for tenant {}", tenantId);
+
+        long totalCalls = callRepository.countByTenantId(tenantId);
+        long completedCalls = callRepository.countByTenantIdAndStatus(tenantId, CallStatus.COMPLETED);
+        long failedCalls = callRepository.countByTenantIdAndStatus(tenantId, CallStatus.FAILED);
+        long noAnswerCalls = callRepository.countByTenantIdAndStatus(tenantId, CallStatus.NO_ANSWER);
+        long activeCalls = countActiveCalls(tenantId);
+
+        // Get calls with recording count
+        Page<Call> recordingsPage = callRepository.findCallsWithRecordings(tenantId, PageRequest.of(0, 1));
+        long callsWithRecording = recordingsPage.getTotalElements();
+
+        Double avgDuration = callRepository.getAverageDuration(tenantId);
+        Integer totalDuration = callRepository.getTotalDuration(tenantId);
+
+        // Top callers (limit to top 10)
+        List<Object[]> topCallersData = callRepository.findTopCallers(tenantId, PageRequest.of(0, 10));
+
+        logger.debug("Statistics for tenant {}: total={}, completed={}, failed={}, noAnswer={}, active={}, withRecording={}",
+                tenantId, totalCalls, completedCalls, failedCalls, noAnswerCalls, activeCalls, callsWithRecording);
+
+        return new CallStatistics(
+                totalCalls,
+                completedCalls,
+                failedCalls,
+                noAnswerCalls,
+                activeCalls,
+                callsWithRecording,
+                avgDuration,
+                totalDuration,
+                topCallersData
+        );
+    }
+
+    /**
+     * Deletes call recording (GDPR compliance).
+     *
+     * @param callId the call ID
+     * @param tenantId the tenant ID
+     * @return Result indicating success or failure
+     */
+    @Transactional
+    public Result<Void> deleteRecording(UUID callId, UUID tenantId) {
+        logger.info("Deleting recording for call {} (tenant {})", callId, tenantId);
+
+        Optional<Call> callOpt = callRepository.findByIdAndTenantId(callId, tenantId);
+        if (callOpt.isEmpty()) {
+            return Result.failure("Call not found");
+        }
+
+        Call call = callOpt.get();
+        if (!call.hasRecording()) {
+            return Result.failure("Call has no recording");
+        }
+
+        // TODO: Delete actual recording from Twilio
+        // For now, just clear the URL from database
+        call.clearRecording();
+        callRepository.save(call);
+
+        logger.info("Deleted recording for call {}", callId);
+        return Result.success(null);
+    }
+
+    /**
+     * Gets recording download URL (with security token if needed).
+     *
+     * @param callId the call ID
+     * @param tenantId the tenant ID
+     * @return Result with the recording URL or error
+     */
+    @Transactional(readOnly = true)
+    public Result<String> getRecordingUrl(UUID callId, UUID tenantId) {
+        logger.debug("Getting recording URL for call {} (tenant {})", callId, tenantId);
+
+        Optional<Call> callOpt = callRepository.findByIdAndTenantId(callId, tenantId);
+        if (callOpt.isEmpty()) {
+            return Result.failure("Call not found");
+        }
+
+        Call call = callOpt.get();
+        if (!call.hasRecording()) {
+            return Result.failure("Call has no recording");
+        }
+
+        // TODO: Generate signed URL with expiration for security
+        return Result.success(call.getRecordingUrl());
     }
 }
