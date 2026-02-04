@@ -38,6 +38,7 @@ public class MediaStreamService {
     private final SpeechProcessingService speechProcessingService;
     private final SpeechSynthesisService speechSynthesisService;
     private final CallRepository callRepository;
+    private final VoiceProcessingOrchestrator voiceProcessingOrchestrator;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
 
     public MediaStreamService(
@@ -45,12 +46,14 @@ public class MediaStreamService {
             AudioBufferManager audioBufferManager,
             SpeechProcessingService speechProcessingService,
             SpeechSynthesisService speechSynthesisService,
-            CallRepository callRepository) {
+            CallRepository callRepository,
+            VoiceProcessingOrchestrator voiceProcessingOrchestrator) {
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
         this.speechProcessingService = speechProcessingService;
         this.speechSynthesisService = speechSynthesisService;
         this.callRepository = callRepository;
+        this.voiceProcessingOrchestrator = voiceProcessingOrchestrator;
     }
 
     /**
@@ -126,6 +129,16 @@ public class MediaStreamService {
                 }
             } else {
                 logger.error("Call not found for TTS initialization: callId={}", session.getCallId());
+            }
+
+            // Initialize Voice Pipeline (Stage 8.3)
+            Result<com.worksphere.secretary.conversation.domain.model.Conversation> pipelineResult =
+                    voiceProcessingOrchestrator.initializePipeline(streamSid, session.getCallId());
+            if (pipelineResult.isFailure()) {
+                logger.error("Failed to initialize voice pipeline: {}",
+                        pipelineResult.getError().orElse("Unknown error"));
+            } else {
+                logger.debug("Voice pipeline initialized successfully");
             }
 
             logger.info("Media stream activated");
@@ -233,6 +246,9 @@ public class MediaStreamService {
             if (ttsResult.isFailure()) {
                 logger.error("Failed to finalize TTS: {}", ttsResult.getError().orElse("Unknown error"));
             }
+
+            // Finalize Voice Pipeline (Stage 8.3)
+            voiceProcessingOrchestrator.finalizePipeline(streamSid);
 
             audioBufferManager.clearBuffers(streamSid);
         } finally {

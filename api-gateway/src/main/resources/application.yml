@@ -142,3 +142,12 @@ telephony:
       enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:true}
       buffer-size: ${TWILIO_BUFFER_SIZE:1000}
       audio-send-interval-ms: ${TWILIO_AUDIO_SEND_INTERVAL:20}
+
+# Voice Pipeline Configuration (Stage 8.3)
+voice-pipeline:
+  min-confidence-threshold: ${VOICE_PIPELINE_MIN_CONFIDENCE:0.6}
+  max-latency-warning-ms: ${VOICE_PIPELINE_MAX_LATENCY_MS:2000}
+  low-confidence-clarification-message: "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?"
+  processing-error-message: "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem."
+  enable-metrics-logging: ${VOICE_PIPELINE_ENABLE_METRICS:true}
+  enable-graceful-degradation: ${VOICE_PIPELINE_GRACEFUL_DEGRADATION:true}
