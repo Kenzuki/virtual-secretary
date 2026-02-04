@@ -2,6 +2,9 @@ dependencies {
     // Module dependencies
     implementation(project(":domain-core"))
     implementation(project(":tenant"))
+    implementation(project(":booking"))
+    implementation(project(":knowledge"))
+    implementation(project(":integration"))
 
     // Spring starters
     implementation("org.springframework.boot:spring-boot-starter-web")

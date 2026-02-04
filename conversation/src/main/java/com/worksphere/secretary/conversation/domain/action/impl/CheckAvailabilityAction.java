@@ -1,0 +1,148 @@
+package com.worksphere.secretary.conversation.domain.action.impl;
+
+import com.worksphere.secretary.conversation.domain.action.Action;
+import com.worksphere.secretary.conversation.domain.action.ActionContext;
+import com.worksphere.secretary.conversation.domain.action.ActionResult;
+import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.integration.domain.calendar.AvailabilityResult;
+import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Action for checking availability in the calendar.
+ * <p>
+ * This action queries the calendar integration to check if a requested
+ * time slot is available for booking. It considers:
+ * - Existing calendar events
+ * - Business hours (if configured)
+ * - Service duration
+ * <p>
+ * Required slots:
+ * - datetime_iso: The requested date and time in ISO format
+ */
+public class CheckAvailabilityAction implements Action<AvailabilityResult> {
+
+    private static final Logger logger = LoggerFactory.getLogger(CheckAvailabilityAction.class);
+    private static final String ACTION_NAME = "CHECK_AVAILABILITY";
+
+    // Default duration for availability check if not specified
+    private static final int DEFAULT_DURATION_MINUTES = 60;
+
+    private final CalendarIntegration calendarIntegration;
+
+    public CheckAvailabilityAction(CalendarIntegration calendarIntegration) {
+        this.calendarIntegration = Objects.requireNonNull(
+            calendarIntegration,
+            "CalendarIntegration cannot be null"
+        );
+    }
+
+    @Override
+    public String getName() {
+        return ACTION_NAME;
+    }
+
+    @Override
+    public ActionResult<AvailabilityResult> execute(ActionContext context) {
+        logger.info("Executing availability check for tenant: {}", context.tenantId());
+
+        try {
+            // Extract datetime from slots
+            LocalDateTime requestedDateTime = context.slots().getDateTimeISO().orElse(null);
+            if (requestedDateTime == null) {
+                logger.warn("No datetime found in slots for availability check");
+                return ActionResult.failure("Please provide a date and time to check availability");
+            }
+
+            // Get service duration if specified, otherwise use default
+            int durationMinutes = extractDuration(context.slots());
+
+            // Create the requested TimeSlot
+            com.worksphere.secretary.integration.domain.calendar.TimeSlot requestedSlot =
+                new com.worksphere.secretary.integration.domain.calendar.TimeSlot(
+                    requestedDateTime.atZone(ZoneId.systemDefault()).toInstant(),
+                    requestedDateTime.plusMinutes(durationMinutes).atZone(ZoneId.systemDefault()).toInstant()
+                );
+
+            // Convert to Instant for calendar integration
+            Instant startTime = requestedDateTime.atZone(ZoneId.systemDefault()).toInstant();
+            Instant endTime = startTime.plus(durationMinutes, ChronoUnit.MINUTES);
+
+            logger.debug("Checking availability for {} to {} (duration: {} min)",
+                startTime, endTime, durationMinutes);
+
+            // Check availability via calendar integration
+            Result<AvailabilityResult> availabilityResult = calendarIntegration.checkAvailability(
+                context.tenantId(),
+                startTime,
+                endTime
+            );
+
+            if (availabilityResult.isFailure()) {
+                String error = availabilityResult.getError().orElse("Unknown error");
+                logger.error("Calendar availability check failed: {}", error);
+                return ActionResult.failure("I'm having trouble checking the calendar: " + error);
+            }
+
+            AvailabilityResult availability = availabilityResult.getValue().orElseThrow();
+
+            // Check if the requested slot is available
+            boolean slotAvailable = availability.isAvailable(requestedSlot);
+
+            // Create metadata
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("requestedTime", requestedDateTime.toString());
+            metadata.put("durationMinutes", durationMinutes);
+            metadata.put("isAvailable", slotAvailable);
+            metadata.put("busySlotsCount", availability.busySlots().size());
+            metadata.put("freeSlotsCount", availability.freeSlots().size());
+
+            if (slotAvailable) {
+                logger.info("Time slot is available: {}", requestedDateTime);
+            } else {
+                logger.info("Time slot is not available: {}", requestedDateTime);
+                metadata.put("reason", "Time slot conflicts with existing appointments");
+            }
+
+            return ActionResult.success(availability, metadata);
+
+        } catch (Exception e) {
+            logger.error("Failed to check availability: {}", e.getMessage(), e);
+            return ActionResult.failure("I couldn't check availability at this time: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public boolean canExecute(ActionContext context) {
+        // Can execute if datetime is present in slots
+        return context.slots().getDateTimeISO().isPresent();
+    }
+
+    @Override
+    public String getDescription() {
+        return "Checks calendar availability for a requested time slot";
+    }
+
+    /**
+     * Extracts duration from slots if specified, otherwise returns default.
+     *
+     * @param slots the conversation slots
+     * @return duration in minutes
+     */
+    private int extractDuration(ConversationSlot slots) {
+        // Try to get service type and infer duration
+        // For MVP, we'll use a default duration
+        // In the future, this should look up the service type configuration
+        return DEFAULT_DURATION_MINUTES;
+    }
+}
