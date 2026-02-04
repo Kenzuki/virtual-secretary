@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.action.impl.CheckAvailabilit
 import com.worksphere.secretary.conversation.domain.action.impl.CreateBookingAction;
 import com.worksphere.secretary.conversation.domain.action.impl.LookupFAQAction;
 import com.worksphere.secretary.conversation.domain.action.impl.TransferHumanAction;
+import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationService;
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import org.slf4j.Logger;
@@ -101,5 +102,20 @@ public class ActionConfiguration {
             executor.getRegisteredActionNames());
 
         return executor;
+    }
+
+    /**
+     * Creates the ActionOrchestrationService bean.
+     * <p>
+     * This service bridges the ConversationOrchestrator and ActionExecutor,
+     * translating orchestration decisions into action executions.
+     *
+     * @param actionExecutor the action executor
+     * @return configured ActionOrchestrationService
+     */
+    @Bean
+    public ActionOrchestrationService actionOrchestrationService(ActionExecutor actionExecutor) {
+        logger.info("Initializing ActionOrchestrationService");
+        return new ActionOrchestrationService(actionExecutor);
     }
 }

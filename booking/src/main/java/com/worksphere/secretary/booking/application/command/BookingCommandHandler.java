@@ -8,12 +8,13 @@ import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Command handler for booking-related commands.
  * Orchestrates domain services and application services to execute commands.
- *
+ * <p>
  * This follows the CQRS pattern - commands change state, queries read state.
  */
 @Component
@@ -41,7 +42,7 @@ public class BookingCommandHandler {
      * @param command The create booking command
      * @return Result containing the created appointment or error
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Result<Appointment> handle(CreateBookingCommand command) {
         logger.info("Handling CreateBookingCommand for tenant: {}, customer: {}",
                 command.tenantId(), command.customerId());
@@ -86,7 +87,7 @@ public class BookingCommandHandler {
      * @param command The reschedule booking command
      * @return Result containing the rescheduled appointment or error
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Result<Appointment> handle(RescheduleBookingCommand command) {
         logger.info("Handling RescheduleBookingCommand for appointment: {}", command.appointmentId());
 
@@ -129,7 +130,7 @@ public class BookingCommandHandler {
      * @param command The cancel booking command
      * @return Result containing the cancelled appointment or error
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Result<Appointment> handle(CancelBookingCommand command) {
         logger.info("Handling CancelBookingCommand for appointment: {}", command.appointmentId());
 

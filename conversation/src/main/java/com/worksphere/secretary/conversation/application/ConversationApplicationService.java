@@ -1,7 +1,11 @@
 package com.worksphere.secretary.conversation.application;
 
+import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
+import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.*;
+import com.worksphere.secretary.conversation.domain.service.ActionExecutionResult;
+import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationService;
 import com.worksphere.secretary.conversation.domain.service.ConversationOrchestrator;
 import com.worksphere.secretary.conversation.domain.service.OrchestrationResult;
 import com.worksphere.secretary.conversation.domain.service.SlotFillingEngine;
@@ -11,6 +15,7 @@ import com.worksphere.secretary.conversation.domain.service.nlu.NaturalLanguageU
 import com.worksphere.secretary.conversation.infrastructure.cache.RedisConversationCache;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,9 +30,6 @@ import java.util.UUID;
 /**
  * Application service for conversation orchestration.
  * Coordinates between repository, cache, and domain model.
- * <p>
- * TODO (Stage 5.2): Add DomainEventStore integration
- * TODO (Stage 5.2): Add OutboxPublisher for event publishing
  */
 @Service
 public class ConversationApplicationService {
@@ -40,6 +42,9 @@ public class ConversationApplicationService {
     private final ConversationOrchestrator orchestrator;
     private final NaturalLanguageUnderstanding nlu;
     private final SlotFillingEngine slotFillingEngine;
+    private final ActionOrchestrationService actionOrchestrationService;
+    private final DomainEventStore eventStore;
+    private final OutboxPublisher outboxPublisher;
 
     public ConversationApplicationService(
             ConversationRepository repository,
@@ -47,7 +52,10 @@ public class ConversationApplicationService {
             SlotValidator slotValidator,
             ConversationOrchestrator orchestrator,
             NaturalLanguageUnderstanding nlu,
-            SlotFillingEngine slotFillingEngine
+            SlotFillingEngine slotFillingEngine,
+            ActionOrchestrationService actionOrchestrationService,
+            DomainEventStore eventStore,
+            OutboxPublisher outboxPublisher
     ) {
         this.repository = repository;
         this.cache = cache;
@@ -55,6 +63,9 @@ public class ConversationApplicationService {
         this.orchestrator = orchestrator;
         this.nlu = nlu;
         this.slotFillingEngine = slotFillingEngine;
+        this.actionOrchestrationService = actionOrchestrationService;
+        this.eventStore = eventStore;
+        this.outboxPublisher = outboxPublisher;
     }
 
     /**
@@ -77,10 +88,13 @@ public class ConversationApplicationService {
         // Cache for fast access
         cache.put(tenantId, conversation);
 
-        // TODO (Stage 5.2): Store and publish domain events
-        // List<DomainEvent> events = conversation.getDomainEvents();
-        // eventStore.storeAll(events, conversation.getId(), tenantId);
-        // outboxPublisher.publishAll(events, tenantId);
+        // Store and publish domain events
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversation.getId());
+        }
         conversation.clearDomainEvents();
 
         logger.info("Started conversation {} for tenant {}", conversation.getId(), tenantId);
@@ -128,10 +142,13 @@ public class ConversationApplicationService {
             cache.put(tenantId, conversation);
         }
 
-        // TODO (Stage 5.2): Store and publish domain events
-        // List<DomainEvent> events = conversation.getDomainEvents();
-        // eventStore.storeAll(events, conversationId, tenantId);
-        // outboxPublisher.publishAll(events, tenantId);
+        // Store and publish domain events
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+        }
         conversation.clearDomainEvents();
 
         logger.info("Transitioned conversation {} to state {}", conversationId, newState);
@@ -425,8 +442,35 @@ public class ConversationApplicationService {
             return Result.failure("Failed to add user turn: " + userTurnResult.getError().orElse("Unknown error"));
         }
 
-        // 5. Add assistant response
-        Result<Conversation> assistantTurnResult = conversation.addAssistantTurn(result.responseText());
+        // 5. Execute action if required by orchestration decision
+        String responseText = result.responseText();
+
+        if (actionOrchestrationService.requiresActionExecution(result.action())) {
+            logger.info("Orchestration decided to execute action: {}", result.action());
+
+            Result<ActionExecutionResult> actionResult = actionOrchestrationService.executeActionIfNeeded(
+                result.action(),
+                conversation,
+                TenantId.of(tenantId)
+            );
+
+            if (actionResult.isFailure()) {
+                responseText = "I encountered an error: " + actionResult.getError().orElse("Unknown");
+            } else {
+                ActionExecutionResult execResult = actionResult.getValue().orElseThrow();
+
+                if (execResult.wasExecuted() && !execResult.wasSuccessful()) {
+                    responseText = execResult.errorMessage() != null
+                        ? execResult.errorMessage()
+                        : "I couldn't complete that action. Please try again.";
+                } else if (execResult.wasExecuted()) {
+                    responseText = enhanceResponseWithActionResult(result.responseText(), execResult);
+                }
+            }
+        }
+
+        // 6. Add assistant response
+        Result<Conversation> assistantTurnResult = conversation.addAssistantTurn(responseText);
 
         if (assistantTurnResult.isFailure()) {
             logger.error("Failed to add assistant turn: {}",
@@ -435,7 +479,7 @@ public class ConversationApplicationService {
                     assistantTurnResult.getError().orElse("Unknown error"));
         }
 
-        // 6. Transition state if suggested
+        // 7. Transition state if suggested
         if (result.suggestedState() != null) {
             Result<Conversation> transitionResult = conversation.transitionTo(result.suggestedState());
 
@@ -445,7 +489,7 @@ public class ConversationApplicationService {
             }
         }
 
-        // 7. Persist to database and cache
+        // 8. Persist to database and cache
         conversation = repository.save(conversation);
         logger.debug("Saved conversation {} with orchestration results to database", conversationId);
 
@@ -456,10 +500,16 @@ public class ConversationApplicationService {
             cache.put(tenantId, conversation);
         }
 
-        // Clear domain events (TODO: publish them in Stage 5.2)
+        // 9. Store and publish domain events
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+        }
         conversation.clearDomainEvents();
 
-        // 8. Calculate completion percentage
+        // 10. Calculate completion percentage
         double completionPercentage = 0.0;
         Intent currentIntent = conversation.getCurrentIntent();
         if (currentIntent != null && currentIntent.requiresSlotFilling()) {
@@ -469,10 +519,10 @@ public class ConversationApplicationService {
             );
         }
 
-        // 9. Build and return response
+        // 11. Build and return response
         ConversationResponse response = ConversationResponse.of(
                 conversation.getId(),
-                result.responseText(),
+                responseText,
                 result.action(),
                 conversation.getState(),
                 result.requiresClarification(),
@@ -482,5 +532,40 @@ public class ConversationApplicationService {
 
         logger.info("Processed utterance with orchestration for conversation {}", conversationId);
         return Result.success(response);
+    }
+
+    /**
+     * Enhances the base response with action execution results.
+     * <p>
+     * This method adds context-specific information from action results
+     * to make responses more informative and user-friendly.
+     *
+     * @param baseResponse the base response from orchestration
+     * @param execResult the action execution result
+     * @return enhanced response text
+     */
+    private String enhanceResponseWithActionResult(String baseResponse, ActionExecutionResult execResult) {
+        if (execResult.actionResult() == null) {
+            return baseResponse;
+        }
+
+        Map<String, Object> metadata = execResult.actionResult().getMetadata();
+
+        return switch (execResult.actionName()) {
+            case "CREATE_BOOKING" -> {
+                Object appointmentId = metadata.get("appointmentId");
+                Object scheduledAt = metadata.get("scheduledAt");
+                yield baseResponse + " Your booking has been confirmed" +
+                    (appointmentId != null ? " (ID: " + appointmentId + ")" : "") +
+                    (scheduledAt != null ? " for " + scheduledAt : "") + ".";
+            }
+            case "LOOKUP_FAQ" ->
+                execResult.actionResult().getData()
+                    .map(Object::toString)
+                    .orElse(baseResponse);
+            case "TRANSFER_HUMAN" ->
+                "Please hold while I transfer you to one of our team members.";
+            default -> baseResponse;
+        };
     }
 }
