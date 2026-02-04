@@ -1,0 +1,294 @@
+package com.worksphere.secretary.telephony.application;
+
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.domain.model.AudioChunk;
+import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
+import com.worksphere.secretary.telephony.domain.model.StreamMetadata;
+import com.worksphere.secretary.telephony.domain.model.StreamStatus;
+import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Orchestrates media streaming sessions.
+ * Manages the lifecycle of WebSocket audio streams and coordinates with audio buffers.
+ */
+@Service
+public class MediaStreamService {
+
+    private static final Logger logger = LoggerFactory.getLogger(MediaStreamService.class);
+    private static final Duration STALE_SESSION_TIMEOUT = Duration.ofMinutes(5);
+
+    private final MediaStreamSessionRepository sessionRepository;
+    private final AudioBufferManager audioBufferManager;
+    private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
+
+    public MediaStreamService(
+            MediaStreamSessionRepository sessionRepository,
+            AudioBufferManager audioBufferManager) {
+        this.sessionRepository = sessionRepository;
+        this.audioBufferManager = audioBufferManager;
+    }
+
+    /**
+     * Handles WebSocket connection established event.
+     * Creates a new stream session in CONNECTED state.
+     *
+     * @param streamSid     Twilio stream SID
+     * @param callId        Associated call ID
+     * @param twilioCallSid Twilio call SID
+     * @return The created session
+     */
+    @Transactional
+    public MediaStreamSession handleConnected(String streamSid, UUID callId, String twilioCallSid) {
+        MDC.put("streamSid", streamSid);
+        MDC.put("callId", callId.toString());
+
+        try {
+            logger.info("Creating media stream session for call {}", callId);
+
+            MediaStreamSession session = MediaStreamSession.start(callId, streamSid, twilioCallSid);
+            session = sessionRepository.save(session);
+
+            audioBufferManager.createBuffers(streamSid);
+            activeSessions.put(streamSid, session);
+
+            logger.info("Media stream session created: {}", session.getId());
+            return session;
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Handles stream start event with metadata.
+     * Transitions the session to ACTIVE state.
+     *
+     * @param streamSid Twilio stream SID
+     * @param metadata  Stream metadata from Twilio
+     */
+    @Transactional
+    public void handleStart(String streamSid, StreamMetadata metadata) {
+        MDC.put("streamSid", streamSid);
+
+        try {
+            logger.info("Starting media stream with metadata: {}", metadata);
+
+            MediaStreamSession session = getActiveSession(streamSid);
+            session.setMetadata(metadata);
+
+            Result<MediaStreamSession> result = session.activate();
+            if (result.isFailure()) {
+                logger.error("Failed to activate stream: {}", result.getError());
+                return;
+            }
+
+            sessionRepository.save(session);
+            logger.info("Media stream activated");
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Handles incoming media chunk from Twilio.
+     * Buffers the audio data and updates metrics.
+     *
+     * @param streamSid      Twilio stream SID
+     * @param sequenceNumber Sequence number from Twilio
+     * @param base64Audio    Base64-encoded audio data
+     */
+    @Transactional
+    public void handleMedia(String streamSid, long sequenceNumber, String base64Audio) {
+        MDC.put("streamSid", streamSid);
+
+        try {
+            MediaStreamSession session = getActiveSession(streamSid);
+
+            // Decode and buffer audio chunk
+            AudioChunk chunk = AudioChunk.fromBase64(streamSid, sequenceNumber, base64Audio);
+            boolean buffered = audioBufferManager.bufferIncoming(chunk);
+
+            if (buffered) {
+                session.recordReceivedChunk();
+                sessionRepository.save(session);
+
+                if (sequenceNumber % 100 == 0) {
+                    logger.debug("Buffered incoming audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
+                }
+
+                // TODO Stage 8: Forward to STT service
+                // if (sttService != null) {
+                //     sttService.processAudio(chunk);
+                // }
+            }
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Queues outgoing audio data to be sent to Twilio.
+     *
+     * @param streamSid Twilio stream SID
+     * @param audioData Raw audio data (mulaw, 8kHz)
+     */
+    public void queueOutgoingAudio(String streamSid, byte[] audioData) {
+        MDC.put("streamSid", streamSid);
+
+        try {
+            MediaStreamSession session = activeSessions.get(streamSid);
+            if (session == null || !session.getStatus().isActive()) {
+                logger.warn("Cannot queue outgoing audio: stream not active");
+                return;
+            }
+
+            // Create audio chunk with next sequence number
+            long sequenceNumber = session.getTotalAudioChunksSent();
+            AudioChunk chunk = new AudioChunk(streamSid, sequenceNumber, audioData, java.time.Instant.now());
+
+            boolean buffered = audioBufferManager.bufferOutgoing(chunk);
+            if (buffered) {
+                logger.debug("Queued outgoing audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
+            }
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Handles stream stop event.
+     * Transitions the session to STOPPED state and cleans up resources.
+     *
+     * @param streamSid Twilio stream SID
+     */
+    @Transactional
+    public void handleStop(String streamSid) {
+        MDC.put("streamSid", streamSid);
+
+        try {
+            logger.info("Stopping media stream");
+
+            MediaStreamSession session = activeSessions.remove(streamSid);
+            if (session != null) {
+                Result<MediaStreamSession> result = session.stop();
+                if (result.isSuccess()) {
+                    sessionRepository.save(session);
+                    logger.info("Media stream stopped: received={}, sent={}",
+                            session.getTotalAudioChunksReceived(),
+                            session.getTotalAudioChunksSent());
+                }
+            }
+
+            audioBufferManager.clearBuffers(streamSid);
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Handles stream error.
+     * Transitions the session to ERROR state and cleans up resources.
+     *
+     * @param streamSid Twilio stream SID
+     * @param error     Error description
+     */
+    @Transactional
+    public void handleError(String streamSid, String error) {
+        MDC.put("streamSid", streamSid);
+
+        try {
+            logger.error("Media stream error: {}", error);
+
+            MediaStreamSession session = activeSessions.remove(streamSid);
+            if (session != null) {
+                session.markAsError();
+                sessionRepository.save(session);
+            }
+
+            audioBufferManager.clearBuffers(streamSid);
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Gets an active session by stream SID.
+     *
+     * @param streamSid Twilio stream SID
+     * @return The active session
+     * @throws IllegalStateException if session not found
+     */
+    private MediaStreamSession getActiveSession(String streamSid) {
+        MediaStreamSession session = activeSessions.get(streamSid);
+        if (session == null) {
+            throw new IllegalStateException("No active session for stream: " + streamSid);
+        }
+        return session;
+    }
+
+    /**
+     * Gets a session by stream SID.
+     *
+     * @param streamSid Twilio stream SID
+     * @return Optional containing the session if found
+     */
+    public Optional<MediaStreamSession> getSession(String streamSid) {
+        return sessionRepository.findByStreamSid(streamSid);
+    }
+
+    /**
+     * Gets buffer statistics for a stream.
+     *
+     * @param streamSid Twilio stream SID
+     * @return Buffer statistics
+     */
+    public AudioBufferManager.BufferStats getBufferStats(String streamSid) {
+        return audioBufferManager.getStats(streamSid);
+    }
+
+    /**
+     * Polls for an outgoing audio chunk.
+     *
+     * @param streamSid Twilio stream SID
+     * @return Optional containing the audio chunk if available
+     */
+    public Optional<AudioChunk> pollOutgoingAudio(String streamSid) {
+        return audioBufferManager.pollOutgoing(streamSid);
+    }
+
+    /**
+     * Scheduled task to cleanup stale sessions.
+     * Runs every minute and removes sessions that have been active for more than 5 minutes.
+     */
+    @Scheduled(fixedRate = 60000) // Every 1 minute
+    @Transactional
+    public void cleanupStaleSessions() {
+        LocalDateTime cutoff = LocalDateTime.now().minus(STALE_SESSION_TIMEOUT);
+
+        List<MediaStreamSession> staleSessions = sessionRepository.findByStatus(StreamStatus.ACTIVE)
+                .stream()
+                .filter(session -> session.getStartedAt().isBefore(cutoff))
+                .toList();
+
+        for (MediaStreamSession session : staleSessions) {
+            logger.warn("Cleaning up stale session: {}", session.getStreamSid());
+            handleError(session.getStreamSid(), "Session timeout");
+        }
+
+        if (!staleSessions.isEmpty()) {
+            logger.info("Cleaned up {} stale sessions", staleSessions.size());
+        }
+    }
+}

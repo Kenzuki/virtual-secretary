@@ -14,7 +14,8 @@ public record TwilioProperties(
         String phoneNumber,
         String webhookBaseUrl,
         boolean enableSignatureValidation,
-        Recording recording
+        Recording recording,
+        MediaStreaming mediaStreaming
 ) {
     public TwilioProperties {
         Objects.requireNonNull(accountSid, "Twilio Account SID must be configured");
@@ -39,6 +40,11 @@ public record TwilioProperties(
         if (recording == null) {
             recording = new Recording(true, 3600);
         }
+
+        // Provide default for media streaming if null
+        if (mediaStreaming == null) {
+            mediaStreaming = new MediaStreaming(true, 1000, 20);
+        }
     }
 
     /**
@@ -51,6 +57,24 @@ public record TwilioProperties(
         public Recording {
             if (maxDurationSeconds <= 0) {
                 maxDurationSeconds = 3600; // 1 hour default
+            }
+        }
+    }
+
+    /**
+     * Media streaming configuration.
+     */
+    public record MediaStreaming(
+            boolean enabled,
+            int bufferSize,
+            int audioSendIntervalMs
+    ) {
+        public MediaStreaming {
+            if (bufferSize <= 0) {
+                bufferSize = 1000; // Default buffer size
+            }
+            if (audioSendIntervalMs <= 0) {
+                audioSendIntervalMs = 20; // 50 Hz default
             }
         }
     }
@@ -74,5 +98,16 @@ public record TwilioProperties(
      */
     public String getRecordingStatusCallbackUrl() {
         return webhookBaseUrl + "/api/telephony/webhooks/recording-status";
+    }
+
+    /**
+     * Returns the WebSocket URL for media streaming.
+     * Converts HTTP(S) URL to WS(S) protocol.
+     */
+    public String getMediaStreamWebSocketUrl() {
+        String wsUrl = webhookBaseUrl
+                .replace("https://", "wss://")
+                .replace("http://", "ws://");
+        return wsUrl + "/api/telephony/media-stream";
     }
 }

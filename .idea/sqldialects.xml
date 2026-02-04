@@ -7,6 +7,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V13__add_turn_sequence.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V14__add_token_usage_tracking.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V15__create_calls_table.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V16__create_media_stream_sessions.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V1__init_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />

@@ -84,10 +84,18 @@ public class TwilioWebhookService {
             callService.linkConversation(TwilioCallSid.of(callSid), conversation.getId());
 
             // 5. Generate TwiML response
-            String twiml = twimlGenerator.generateIncomingCallResponse(
-                    callSid,
-                    twilioProperties.getStatusCallbackUrl()
-            );
+            String twiml;
+            if (twilioProperties.mediaStreaming().enabled()) {
+                String streamUrl = twilioProperties.getMediaStreamWebSocketUrl();
+                twiml = twimlGenerator.generateStreamResponse(streamUrl);
+                logger.debug("Using media streaming for call {}", callSid);
+            } else {
+                twiml = twimlGenerator.generateIncomingCallResponse(
+                        callSid,
+                        twilioProperties.getStatusCallbackUrl()
+                );
+                logger.debug("Using regular call flow for call {}", callSid);
+            }
 
             logger.info("Successfully processed incoming call {} and created conversation {}",
                     callSid, conversation.getId());

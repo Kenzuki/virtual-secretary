@@ -1,0 +1,164 @@
+package com.worksphere.secretary.telephony.application;
+
+import com.worksphere.secretary.telephony.domain.model.AudioChunk;
+import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Thread-safe manager for audio buffers.
+ * Maintains separate incoming and outgoing buffers for each stream session.
+ */
+@Component
+public class AudioBufferManager {
+
+    private static final Logger logger = LoggerFactory.getLogger(AudioBufferManager.class);
+    private static final int MAX_BUFFER_SIZE = 1000;
+
+    private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> incomingBuffers = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> outgoingBuffers = new ConcurrentHashMap<>();
+
+    /**
+     * Creates buffers for a new stream session.
+     *
+     * @param streamSid The Twilio stream SID
+     */
+    public void createBuffers(String streamSid) {
+        logger.debug("Creating buffers for stream {}", streamSid);
+        incomingBuffers.put(streamSid, new LinkedBlockingQueue<>(MAX_BUFFER_SIZE));
+        outgoingBuffers.put(streamSid, new LinkedBlockingQueue<>(MAX_BUFFER_SIZE));
+    }
+
+    /**
+     * Buffers an incoming audio chunk from Twilio.
+     *
+     * @param chunk The audio chunk to buffer
+     * @return true if buffered successfully, false if buffer is full
+     */
+    public boolean bufferIncoming(AudioChunk chunk) {
+        BlockingQueue<AudioChunk> buffer = incomingBuffers.get(chunk.streamSid());
+        if (buffer == null) {
+            logger.warn("No incoming buffer for stream {}", chunk.streamSid());
+            return false;
+        }
+
+        boolean added = buffer.offer(chunk);
+        if (!added) {
+            logger.warn("Incoming buffer full for stream {}, dropping chunk {}",
+                    chunk.streamSid(), chunk.sequenceNumber());
+        }
+        return added;
+    }
+
+    /**
+     * Buffers an outgoing audio chunk to send to Twilio.
+     *
+     * @param chunk The audio chunk to buffer
+     * @return true if buffered successfully, false if buffer is full
+     */
+    public boolean bufferOutgoing(AudioChunk chunk) {
+        BlockingQueue<AudioChunk> buffer = outgoingBuffers.get(chunk.streamSid());
+        if (buffer == null) {
+            logger.warn("No outgoing buffer for stream {}", chunk.streamSid());
+            return false;
+        }
+
+        boolean added = buffer.offer(chunk);
+        if (!added) {
+            logger.warn("Outgoing buffer full for stream {}, dropping chunk {}",
+                    chunk.streamSid(), chunk.sequenceNumber());
+        }
+        return added;
+    }
+
+    /**
+     * Polls for an incoming audio chunk (blocking with timeout).
+     *
+     * @param streamSid  The stream SID
+     * @param timeoutMs  Timeout in milliseconds
+     * @return Optional containing the chunk if available
+     */
+    public Optional<AudioChunk> pollIncoming(String streamSid, long timeoutMs) {
+        BlockingQueue<AudioChunk> buffer = incomingBuffers.get(streamSid);
+        if (buffer == null) {
+            return Optional.empty();
+        }
+
+        try {
+            AudioChunk chunk = buffer.poll(timeoutMs, TimeUnit.MILLISECONDS);
+            return Optional.ofNullable(chunk);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.debug("Interrupted while polling incoming buffer for stream {}", streamSid);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Polls for an outgoing audio chunk (non-blocking).
+     *
+     * @param streamSid The stream SID
+     * @return Optional containing the chunk if available
+     */
+    public Optional<AudioChunk> pollOutgoing(String streamSid) {
+        BlockingQueue<AudioChunk> buffer = outgoingBuffers.get(streamSid);
+        if (buffer == null) {
+            return Optional.empty();
+        }
+
+        AudioChunk chunk = buffer.poll();
+        return Optional.ofNullable(chunk);
+    }
+
+    /**
+     * Clears all buffers for a stream session.
+     *
+     * @param streamSid The stream SID
+     */
+    public void clearBuffers(String streamSid) {
+        logger.debug("Clearing buffers for stream {}", streamSid);
+
+        BlockingQueue<AudioChunk> incoming = incomingBuffers.remove(streamSid);
+        if (incoming != null) {
+            incoming.clear();
+        }
+
+        BlockingQueue<AudioChunk> outgoing = outgoingBuffers.remove(streamSid);
+        if (outgoing != null) {
+            outgoing.clear();
+        }
+    }
+
+    /**
+     * Gets buffer statistics for a stream session.
+     *
+     * @param streamSid The stream SID
+     * @return Buffer statistics
+     */
+    public BufferStats getStats(String streamSid) {
+        BlockingQueue<AudioChunk> incoming = incomingBuffers.get(streamSid);
+        BlockingQueue<AudioChunk> outgoing = outgoingBuffers.get(streamSid);
+
+        int incomingSize = incoming != null ? incoming.size() : 0;
+        int outgoingSize = outgoing != null ? outgoing.size() : 0;
+
+        return new BufferStats(incomingSize, outgoingSize);
+    }
+
+    /**
+     * Buffer statistics record.
+     */
+    public record BufferStats(int incomingSize, int outgoingSize) {
+        @Override
+        public @NonNull String toString() {
+            return String.format("BufferStats{incoming=%d, outgoing=%d}", incomingSize, outgoingSize);
+        }
+    }
+}

@@ -125,3 +125,7 @@ telephony:
     recording:
       enabled: ${TWILIO_RECORDING_ENABLED:true}
       max-duration-seconds: ${TWILIO_RECORDING_MAX_DURATION:3600}
+    media-streaming:
+      enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:true}
+      buffer-size: ${TWILIO_BUFFER_SIZE:1000}
+      audio-send-interval-ms: ${TWILIO_AUDIO_SEND_INTERVAL:20}

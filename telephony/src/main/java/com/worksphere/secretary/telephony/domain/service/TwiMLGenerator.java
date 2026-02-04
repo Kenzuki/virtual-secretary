@@ -50,9 +50,6 @@ public class TwiMLGenerator {
 
     /**
      * Generates TwiML for connecting to WebSocket for media streaming.
-     * <p>
-     * This will be implemented in Stage 8.3 (Voice Processing).
-     * For now, returns a placeholder.
      *
      * @param streamUrl the WebSocket URL for media streaming
      * @return TwiML XML string
@@ -60,15 +57,26 @@ public class TwiMLGenerator {
     public String generateStreamResponse(String streamUrl) {
         logger.debug("Generating stream TwiML for URL {}", streamUrl);
 
-        // TODO: Implement in Stage 8.3 (Voice Processing)
-        // Will use <Stream> verb to connect to WebSocket for real-time audio
-        VoiceResponse response = new VoiceResponse.Builder()
-                .say(new Say.Builder("Funkcja strumieniowania głosu będzie dostępna wkrótce.")
-                        .language(Say.Language.PL_PL)
-                        .build())
-                .build();
+        try {
+            VoiceResponse response = new VoiceResponse.Builder()
+                    .say(new Say.Builder("Połączono ze wirtualnym sekretarzem.")
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .start(new com.twilio.twiml.voice.Start.Builder()
+                            .stream(new com.twilio.twiml.voice.Stream.Builder()
+                                    .url(streamUrl)
+                                    .track(com.twilio.twiml.voice.Stream.Track.BOTH_TRACKS)
+                                    .build())
+                            .build())
+                    .pause(new Pause.Builder().length(60).build())  // Keep call alive
+                    .build();
 
-        return response.toXml();
+            return response.toXml();
+        } catch (Exception e) {
+            logger.error("Failed to generate stream TwiML", e);
+            return generateErrorResponse("Przepraszamy, nie udało się połączyć z wirtualnym sekretarzem.");
+        }
     }
 
     /**
