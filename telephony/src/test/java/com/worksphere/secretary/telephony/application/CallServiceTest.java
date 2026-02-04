@@ -39,7 +39,7 @@ class CallServiceTest {
     @BeforeEach
     void setUp() {
         tenantId = UUID.randomUUID();
-        twilioSid = TwilioCallSid.of("CA1234567890123456789012345678901234");
+        twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
     }
 
@@ -199,7 +199,7 @@ class CallServiceTest {
     void shouldGetActiveCalls() {
         // Given
         Call call1 = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
-        Call call2 = Call.initiate(tenantId, TwilioCallSid.of("CA2222222222222222222222222222222222"), callerId, null, CallDirection.INBOUND);
+        Call call2 = Call.initiate(tenantId, TwilioCallSid.of("CA22222222222222222222222222222222"), callerId, null, CallDirection.INBOUND);
         when(callRepository.findByTenantIdAndStatusInOrderByCreatedAtDesc(eq(tenantId), anyList()))
                 .thenReturn(List.of(call1, call2));
 

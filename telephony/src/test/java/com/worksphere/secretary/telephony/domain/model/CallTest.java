@@ -14,7 +14,7 @@ class CallTest {
     void shouldInitiateInboundCall() {
         // Given
         UUID tenantId = UUID.randomUUID();
-        TwilioCallSid twilioSid = TwilioCallSid.of("CA1234567890123456789012345678901234");
+        TwilioCallSid twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         CallerId callerId = CallerId.of("+48123456789");
 
         // When
@@ -35,7 +35,7 @@ class CallTest {
     void shouldInitiateOutboundCall() {
         // Given
         UUID tenantId = UUID.randomUUID();
-        TwilioCallSid twilioSid = TwilioCallSid.of("CA1234567890123456789012345678901234");
+        TwilioCallSid twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         CallerId callerId = CallerId.of("+48123456789");
         String recipientNumber = "+48987654321";
 
@@ -253,7 +253,7 @@ class CallTest {
     private Call createInitiatedCall() {
         return Call.initiate(
                 UUID.randomUUID(),
-                TwilioCallSid.of("CA1234567890123456789012345678901234"),
+                TwilioCallSid.of("CA12345678901234567890123456789012"),
                 CallerId.of("+48123456789"),
                 null,
                 CallDirection.INBOUND
