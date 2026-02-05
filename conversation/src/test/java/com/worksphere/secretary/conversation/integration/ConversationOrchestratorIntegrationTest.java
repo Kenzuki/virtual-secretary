@@ -28,7 +28,6 @@ class ConversationOrchestratorIntegrationTest {
 
     private ConversationOrchestrator orchestrator;
     private NaturalLanguageUnderstanding nlu;
-    private SlotValidator slotValidator;
     private TenantId tenantId;
 
     @BeforeEach
@@ -39,7 +38,7 @@ class ConversationOrchestratorIntegrationTest {
         nlu = new StubNaturalLanguageUnderstanding();
 
         // Mock SlotValidator (would require real implementation in full integration test)
-        slotValidator = mock(SlotValidator.class);
+        SlotValidator slotValidator = mock(SlotValidator.class);
         when(slotValidator.validateSlots(any(), any(), any()))
             .thenReturn(Result.success(ConversationSlot.empty()));
 

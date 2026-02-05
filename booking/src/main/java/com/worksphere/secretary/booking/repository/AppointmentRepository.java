@@ -1,9 +1,7 @@
 package com.worksphere.secretary.booking.repository;
 
 import com.worksphere.secretary.booking.domain.model.Appointment;
-import com.worksphere.secretary.booking.domain.model.AppointmentId;
 import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
-import com.worksphere.secretary.domain.common.TenantId;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

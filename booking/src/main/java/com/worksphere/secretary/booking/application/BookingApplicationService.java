@@ -26,7 +26,7 @@ import java.util.UUID;
  * - Command handlers (write operations)
  * - Query services (read operations)
  * - Domain services (business logic)
- *
+ * <p>
  * This follows the CQRS pattern and provides a clean API for other modules.
  */
 @Service
@@ -258,9 +258,8 @@ public class BookingApplicationService {
      */
     public boolean canRescheduleAppointment(UUID appointmentId) {
         Optional<Appointment> appointmentOpt = queryService.findById(appointmentId);
-        if (appointmentOpt.isEmpty()) {
-            return false;
-        }
-        return bookingService.canReschedule(appointmentOpt.get());
+        return appointmentOpt
+                .filter(bookingService::canReschedule)
+                .isPresent();
     }
 }

@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Default implementation of AvailabilityChecker.
  * This is a basic implementation that will be enhanced with calendar integration.
- *
+ * <p>
  * TODO: Integrate with CalendarIntegration service for real availability checking
  * TODO: Integrate with TenantConfiguration for business hours
  */

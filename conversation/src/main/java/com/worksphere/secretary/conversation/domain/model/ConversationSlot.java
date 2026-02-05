@@ -30,7 +30,7 @@ public final class ConversationSlot implements ValueObject {
     private final Map<String, String> slots;
 
     private ConversationSlot(Map<String, String> slots) {
-        this.slots = Collections.unmodifiableMap(new HashMap<>(slots));
+        this.slots = Map.copyOf(slots);
     }
 
     /**

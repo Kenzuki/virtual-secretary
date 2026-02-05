@@ -20,7 +20,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,7 +40,6 @@ class VoiceProcessingOrchestratorTest {
     @Mock
     private CallEscalationService callEscalationService;
 
-    private VoicePipelineProperties properties;
     private VoiceProcessingOrchestrator orchestrator;
 
     private static final String STREAM_SID = "test-stream-sid";
@@ -51,7 +49,7 @@ class VoiceProcessingOrchestratorTest {
 
     @BeforeEach
     void setUp() {
-        properties = new VoicePipelineProperties();
+        VoicePipelineProperties properties = new VoicePipelineProperties();
         properties.setMinConfidenceThreshold(0.6);
         properties.setMaxLatencyWarningMs(2000);
         properties.setLowConfidenceClarificationMessage("Przepraszam, nie dosłyszałem.");

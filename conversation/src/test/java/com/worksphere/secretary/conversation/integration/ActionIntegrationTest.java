@@ -34,13 +34,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -611,13 +607,12 @@ class ActionIntegrationTest {
     // ==================== Helper Methods ====================
 
     private ServiceDefinition createService(UUID tenantId, String name, int durationMinutes) {
-        ServiceDefinition service = ServiceDefinition.create(
+        return ServiceDefinition.create(
                 tenantId,
                 name,
                 "Description for " + name,
                 durationMinutes
         );
-        return service;
     }
 
     private KnowledgeEntry createKnowledgeEntry(String question, String answer) {

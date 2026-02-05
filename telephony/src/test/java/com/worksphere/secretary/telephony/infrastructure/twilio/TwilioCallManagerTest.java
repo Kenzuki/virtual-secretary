@@ -12,14 +12,11 @@ import org.mockito.MockedStatic;
 import java.net.URI;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class TwilioCallManagerTest {
 
     private TwilioCallManager twilioCallManager;
-    private TwilioProperties twilioProperties;
     private static final String TEST_CALL_SID = "CAxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     private static final String TEST_TWIML_URL = "https://example.com/twiml";
     private static final String TEST_PHONE_NUMBER = "+1234567890";
@@ -27,7 +24,7 @@ class TwilioCallManagerTest {
 
     @BeforeEach
     void setUp() {
-        twilioProperties = new TwilioProperties(
+        TwilioProperties twilioProperties = new TwilioProperties(
                 "test-account-sid",
                 "test-auth-token",
                 TEST_PHONE_NUMBER,

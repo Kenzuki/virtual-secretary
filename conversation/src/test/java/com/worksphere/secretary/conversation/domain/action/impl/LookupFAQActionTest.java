@@ -15,11 +15,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -371,7 +369,7 @@ class LookupFAQActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getData().get()).isEqualTo("Cancel 24h in advance"); // Best match
+        assertThat(result.getData()).contains("Cancel 24h in advance"); // Best match
         assertThat(result.getMetadata("resultsCount")).isEqualTo(2);
         assertThat(result.getMetadata("similarityScore")).isEqualTo(0.90); // Best match score
     }

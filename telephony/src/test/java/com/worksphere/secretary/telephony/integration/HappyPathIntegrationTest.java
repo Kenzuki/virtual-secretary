@@ -16,12 +16,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
@@ -41,14 +39,11 @@ class HappyPathIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
     private UUID tenantId;
     private UUID callId;
-    private UUID conversationId;
     private String streamSid;
     private Call testCall;
 
@@ -57,7 +52,6 @@ class HappyPathIntegrationTest {
         // Initialize test data
         tenantId = UUID.randomUUID();
         callId = UUID.randomUUID();
-        conversationId = UUID.randomUUID();
         streamSid = "MS-test-stream-sid";
 
         // Create test call
@@ -71,8 +65,8 @@ class HappyPathIntegrationTest {
         testCall.answer(); // Transition to IN_PROGRESS
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
         callEscalationService = mock(CallEscalationService.class);
