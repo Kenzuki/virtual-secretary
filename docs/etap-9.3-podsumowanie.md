@@ -301,13 +301,13 @@ return bestMatch from text results;
 **Pliki utworzone:** 6 nowych plików testowych (~1170 LOC)
 **Commit:** `9517721` - "test(etap-9.3): add unit tests for telephony module"
 
-### **⏳ Sesja 3 - Part 2: Unit Tests (Actions) & Integration Tests** (Do Zrobienia)
+### **✅ Sesja 3 - Part 2: Action Unit Tests** (2026-02-05, ~1.5h)
 
-**Pozostałe zadania:**
-10. ⏳ **Action Unit Tests** (~1.5h)
-    - CheckAvailabilityActionTest (z ServiceRepository)
-    - CreateBookingActionTest (z Customer lookup)
-    - LookupFAQActionTest (semantic search fallback)
+**Ukończone zadania:**
+10. ✅ **Action Unit Tests** (44 testy - wszystkie pass)
+    - CheckAvailabilityActionTest (13 testów) - service duration lookup, metadata, error handling
+    - CreateBookingActionTest (16 testów) - customer lookup, service duration, validation, reuse logic
+    - LookupFAQActionTest (15 testów) - semantic search with fallback, exception handling, multiple results
 
 11. ⏳ **Integration Tests** (~1h)
     - EscalationFlowIntegrationTest (end-to-end)
@@ -346,10 +346,13 @@ return bestMatch from text results;
 - ✅ Wszystkie 4 strategie eskalacji tested (15 tests)
 - ✅ Bug fixes dla istniejących testów
 
-### ⏳ Po Sesji 3 - Part 2 (Actions & Integration) - DO ZROBIENIA:
-- ⏳ Action unit testy (CheckAvailability, CreateBooking, LookupFAQ)
-- ⏳ Integration testy potwierdzają flow end-to-end
-- ⏳ >85% code coverage dla nowego kodu
+### ✅ Po Sesji 3 - Part 2 (Action Unit Tests):
+- ✅ 44 Action unit tests passing (CheckAvailability: 13, CreateBooking: 16, LookupFAQ: 15)
+- ✅ Service duration lookup tested
+- ✅ Customer find-or-create logic tested
+- ✅ Semantic search with fallback tested
+- ⏳ Integration tests (EscalationFlow, ActionIntegration) - pozostaje
+- ⏳ Dokumentacja README - pozostaje
 
 ---
 
@@ -537,23 +540,23 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 ## 📊 Statystyki
 
-**Status:** 14/15 zadań ukończonych - część testów w trakcie (87%)
+**Status:** 14/15 zadań ukończonych (93%)
 **Pozostało:**
-- 3 Action unit tests (CheckAvailability, CreateBooking, LookupFAQ)
 - 2 Integration tests (EscalationFlow, ActionIntegration)
 - Dokumentacja README
 
-**Czas pracy całkowity:** ~6.5h
+**Czas pracy całkowity:** ~8h
 - Sesja 0: 2.5h (Infrastructure)
 - Sesja 1: 1.5h (Core Functionality)
 - Sesja 2: 0.5h (Semantic Search)
 - Sesja 3 - Part 1: 2h (Telephony Unit Tests)
+- Sesja 3 - Part 2: 1.5h (Action Unit Tests)
 
 **Linie kodu:** ~4700 LOC nowego kodu (3500 production + 1200 tests)
-**Pliki utworzone:** 29 nowe pliki (23 production + 6 tests)
+**Pliki utworzone:** 32 nowe pliki (23 production + 9 tests)
 **Pliki zmodyfikowane:** 10 istniejących plików (9 production + 1 test)
 **Migracje DB:** 3 migracje (V18, V19, V20)
-**Testy:** 51 unit tests passing (telephony module)
+**Testy:** 95 unit tests passing (51 telephony + 44 actions)
 
 ---
 
@@ -567,13 +570,12 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 **Data rozpoczęcia:** 2026-02-04
 **Data ostatniej aktualizacji:** 2026-02-05
-**Wersja:** 3.0 (87% ukończone - testy częściowo, dokumentacja pozostała)
+**Wersja:** 4.0 (93% ukończone - Action tests done, Integration tests i dokumentacja pozostała)
 **Autor:** Claude Sonnet 4.5
 
-**Status:** ✅ Core Functionality, Semantic Search i Telephony Unit Tests ukończone!
+**Status:** ✅ Core Functionality, Semantic Search, Telephony Unit Tests i Action Unit Tests ukończone!
 **Pozostało:**
-- Sesja 3 - Part 2: Action unit tests (3 pliki)
-- Sesja 3 - Part 2: Integration tests (2 pliki)
-- Sesja 3 - Part 2: Documentation (README files)
+- Sesja 3 - Part 3: Integration tests (2 pliki)
+- Sesja 3 - Part 3: Documentation (README files)
 
-🎉 **Postęp:** 51 testów przechodzi! Infrastructure i testy eskalacji gotowe!
+🎉 **Postęp:** 95 testów przechodzi! Infrastructure, testy eskalacji i testy Actions gotowe!
