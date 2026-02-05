@@ -152,11 +152,13 @@ voice-pipeline:
 
 ```
 Total Tests: 164
-Passing: 162 (98.8%)
-Failing: 2 (1.2%)
+Passing: 164 (100%) ✅
+Failing: 0
 ```
 
-Both failures are in ErrorRecoveryIntegrationTest and relate to test expectations, not implementation bugs.
+**Session 4 (2026-02-05): Fixed 2 remaining test failures**
+- Fixed Bug #1: TTS errors not accumulating (moved resetConsecutiveErrors after TTS success)
+- Fixed Bug #2: Test callId mismatch (use testCall.getId() consistently)
 
 ## Code Quality
 

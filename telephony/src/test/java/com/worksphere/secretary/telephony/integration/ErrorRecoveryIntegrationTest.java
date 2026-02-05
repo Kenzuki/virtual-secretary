@@ -46,7 +46,6 @@ class ErrorRecoveryIntegrationTest {
     private CallEscalationService callEscalationService;
 
     private UUID tenantId;
-    private UUID callId;
     private String streamSid;
     private Call testCall;
     private MediaStreamSession testSession;
@@ -56,10 +55,9 @@ class ErrorRecoveryIntegrationTest {
     void setUp() {
         // Initialize test data
         tenantId = UUID.randomUUID();
-        callId = UUID.randomUUID();
         streamSid = "MS-test-stream-sid";
 
-        // Create test call
+        // Create test call first (it generates its own UUID)
         testCall = Call.initiate(
                 tenantId,
                 TwilioCallSid.of("CA12345678901234567890123456789012"),
@@ -69,8 +67,8 @@ class ErrorRecoveryIntegrationTest {
         );
         testCall.answer(); // Transition to IN_PROGRESS
 
-        // Create test session
-        testSession = MediaStreamSession.start(callId, streamSid, "CA-test-call-sid");
+        // Create test session using testCall's ID
+        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
 
         // Mock dependencies
         callRepository = mock(CallRepository.class);
@@ -88,8 +86,8 @@ class ErrorRecoveryIntegrationTest {
         properties.setGoodbyeTTSCompletionWaitMs(100);
         properties.setDefaultGreetingMessage("Hello");
 
-        // Setup repository mocks
-        when(callRepository.findById(callId)).thenReturn(Optional.of(testCall));
+        // Setup repository mocks - use testCall.getId()
+        when(callRepository.findById(testCall.getId())).thenReturn(Optional.of(testCall));
         when(sessionRepository.findByStreamSid(streamSid)).thenReturn(Optional.of(testSession));
 
         // Setup conversation mock
@@ -116,7 +114,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Single LLM error is handled gracefully without escalation")
     void testSingleLLMErrorRecovery() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         // When: TTS succeeds
         when(speechSynthesisService.speak(anyString(), anyString()))
@@ -170,7 +168,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Multiple consecutive low confidence transcripts trigger auto-escalation")
     void testAutoEscalationOnRepeatedLowConfidence() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
@@ -195,7 +193,7 @@ class ErrorRecoveryIntegrationTest {
 
         // Then: Auto-escalation is triggered
         verify(callEscalationService).executeEscalation(
-                eq(callId),
+                eq(testCall.getId()),
                 eq(tenantId),
                 argThat(context ->
                     context.containsKey("reason") &&
@@ -208,7 +206,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("TTS failures don't crash the pipeline")
     void testTTSFailureRecovery() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         // When: TTS fails
         when(speechSynthesisService.speak(anyString(), anyString()))
@@ -244,7 +242,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Multiple consecutive TTS failures trigger auto-escalation")
     void testAutoEscalationOnRepeatedTTSFailure() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         // When: TTS consistently fails
         when(speechSynthesisService.speak(anyString(), anyString()))
@@ -275,7 +273,7 @@ class ErrorRecoveryIntegrationTest {
 
         // Then: Auto-escalation is triggered
         verify(callEscalationService).executeEscalation(
-                eq(callId),
+                eq(testCall.getId()),
                 eq(tenantId),
                 any()
         );
@@ -285,7 +283,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Mixed error types accumulate correctly")
     void testMixedErrorAccumulation() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
@@ -317,7 +315,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Successful processing resets error counters")
     void testErrorCounterReset() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
@@ -354,7 +352,7 @@ class ErrorRecoveryIntegrationTest {
     @DisplayName("Initial greeting failure is handled gracefully")
     void testGreetingFailureRecovery() {
         // Given: Pipeline is initialized
-        orchestrator.initializePipeline(streamSid, callId);
+        orchestrator.initializePipeline(streamSid, testCall.getId());
 
         // When: Greeting TTS fails
         when(speechSynthesisService.speak(eq(streamSid), anyString()))

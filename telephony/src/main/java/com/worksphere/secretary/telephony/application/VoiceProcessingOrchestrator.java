@@ -339,9 +339,6 @@ public class VoiceProcessingOrchestrator {
 
             ConversationResponse response = result.getValue().orElseThrow();
 
-            // Reset consecutive errors on successful processing
-            errorTracker.resetConsecutiveErrors();
-
             // Track LLM latency
             if (metrics != null) {
                 metrics.recordLLMCompleted(llmStart);
@@ -378,6 +375,10 @@ public class VoiceProcessingOrchestrator {
                 // Don't fail the entire pipeline due to TTS failure
                 // The conversation state was still updated successfully
                 logger.warn("Continuing without TTS for stream {}", streamSid);
+            } else {
+                // Reset consecutive errors only when BOTH LLM and TTS succeed
+                // This allows TTS errors to accumulate and trigger auto-escalation
+                errorTracker.resetConsecutiveErrors();
             }
 
             // Track TTS latency
