@@ -309,15 +309,31 @@ return bestMatch from text results;
     - CreateBookingActionTest (16 testów) - customer lookup, service duration, validation, reuse logic
     - LookupFAQActionTest (15 testów) - semantic search with fallback, exception handling, multiple results
 
-11. ⏳ **Integration Tests** (~1h)
-    - EscalationFlowIntegrationTest (end-to-end)
-    - ActionIntegrationTest (z real repositories)
+### **✅ Sesja 3 - Part 3: Integration Tests + Documentation** (2026-02-05, ~2h)
 
-12. ⏳ **Dokumentacja README** (~0.5h)
-    - telephony/README.md
-    - booking/README.md
-    - knowledge/README.md
-    - conversation/README.md (update)
+**Ukończone zadania:**
+11. ✅ **EscalationFlowIntegrationTest** (12 testów - wszystkie pass)
+    - Plik: `telephony/src/test/java/.../integration/EscalationFlowIntegrationTest.java`
+    - Coverage: transfer flow, voicemail, message, hangup strategies
+    - Error handling: call not found, wrong tenant, terminated call, Twilio failures
+    - Session persistence and callbacks tested
+    - Używa mocków dla repositories i TwilioCallManager
+
+12. ⏳ **ActionIntegrationTest** (szkielet utworzony, błędy kompilacji)
+    - Plik: `conversation/src/test/java/.../integration/ActionIntegrationTest.java`
+    - Planowane testy: CheckAvailability, CreateBooking, LookupFAQ z real repositories
+    - **Problem:** API mismatches wymagające poprawek:
+      - `ActionContext` wymaga `Conversation` + `Intent` (nie tylko slots)
+      - `ActionResult` ma `getData()`/`getErrorMessage()` (nie `getValue()`/`getError()`)
+      - `semanticSearch()` wymaga 4 parametry (+ similarityThreshold)
+      - Brak `ConversationSlot.USER_QUERY` constant
+    - **Status:** WIP commit - do dokończenia w następnej sesji
+
+13. ✅ **Dokumentacja README** (3 pliki)
+    - `telephony/README.md` - zaktualizowany o sekcję Escalation System
+    - `booking/README.md` - nowy, dokumentuje Customer Management
+    - `knowledge/README.md` - nowy, dokumentuje Semantic Search z embeddings
+    - Commit: `80d84a2` - "docs(etap-9.3): add README documentation for modules"
 
 ---
 
@@ -351,8 +367,12 @@ return bestMatch from text results;
 - ✅ Service duration lookup tested
 - ✅ Customer find-or-create logic tested
 - ✅ Semantic search with fallback tested
-- ⏳ Integration tests (EscalationFlow, ActionIntegration) - pozostaje
-- ⏳ Dokumentacja README - pozostaje
+
+### ✅ Po Sesji 3 - Part 3 (Integration Tests + Documentation):
+- ✅ 12 EscalationFlow integration tests passing
+- ⏳ ActionIntegrationTest - szkielet utworzony, wymaga poprawek API (1-2h)
+- ✅ README documentation dla 3 modułów (telephony, booking, knowledge)
+- ⏳ conversation/README.md - opcjonalnie pozostaje
 
 ---
 
@@ -540,23 +560,28 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 ## 📊 Statystyki
 
-**Status:** 14/15 zadań ukończonych (93%)
+**Status:** 95% ukończone (14.5/15 zadań)
 **Pozostało:**
-- 2 Integration tests (EscalationFlow, ActionIntegration)
-- Dokumentacja README
+- ActionIntegrationTest - poprawki API i dokończenie testów (~1-2h)
+- conversation/README.md (opcjonalnie)
 
-**Czas pracy całkowity:** ~8h
+**Czas pracy całkowity:** ~10h
 - Sesja 0: 2.5h (Infrastructure)
 - Sesja 1: 1.5h (Core Functionality)
 - Sesja 2: 0.5h (Semantic Search)
 - Sesja 3 - Part 1: 2h (Telephony Unit Tests)
 - Sesja 3 - Part 2: 1.5h (Action Unit Tests)
+- Sesja 3 - Part 3: 2h (Integration Tests + Documentation)
 
-**Linie kodu:** ~4700 LOC nowego kodu (3500 production + 1200 tests)
-**Pliki utworzone:** 32 nowe pliki (23 production + 9 tests)
-**Pliki zmodyfikowane:** 10 istniejących plików (9 production + 1 test)
+**Linie kodu:** ~5200 LOC nowego kodu (3500 production + 1700 tests)
+**Pliki utworzone:** 36 nowe pliki (23 production + 10 tests + 3 README)
+**Pliki zmodyfikowane:** 11 istniejących plików (9 production + 1 test + 1 README)
 **Migracje DB:** 3 migracje (V18, V19, V20)
-**Testy:** 95 unit tests passing (51 telephony + 44 actions)
+**Testy:** 107 tests passing:
+  - 51 telephony unit tests
+  - 44 action unit tests
+  - 12 escalation integration tests
+**Dokumentacja:** 3 README pliki (telephony, booking, knowledge)
 
 ---
 
@@ -570,12 +595,17 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 **Data rozpoczęcia:** 2026-02-04
 **Data ostatniej aktualizacji:** 2026-02-05
-**Wersja:** 4.0 (93% ukończone - Action tests done, Integration tests i dokumentacja pozostała)
+**Wersja:** 5.0 (95% ukończone - EscalationFlow tests + README done, ActionIntegration wymaga poprawek)
 **Autor:** Claude Sonnet 4.5
 
-**Status:** ✅ Core Functionality, Semantic Search, Telephony Unit Tests i Action Unit Tests ukończone!
-**Pozostało:**
-- Sesja 3 - Part 3: Integration tests (2 pliki)
-- Sesja 3 - Part 3: Documentation (README files)
+**Status:** ✅ Core Functionality, Semantic Search, Telephony Tests, Action Tests, EscalationFlow Integration Test i README Documentation ukończone!
 
-🎉 **Postęp:** 95 testów przechodzi! Infrastructure, testy eskalacji i testy Actions gotowe!
+**Pozostało do następnej sesji:**
+- Sesja 4: Naprawić ActionIntegrationTest (API mismatches)
+  - Poprawić ActionContext constructor (dodać Conversation + Intent mocks)
+  - Zmienić getValue()/getError() na getData()/getErrorMessage()
+  - Poprawić semanticSearch() calls (4 parametry zamiast 3)
+  - Rozwiązać problem z USER_QUERY slot
+- Opcjonalnie: conversation/README.md
+
+🎉 **Postęp:** 107 testów przechodzi! Infrastructure, unit testy, integration test dla eskalacji i dokumentacja gotowe!
