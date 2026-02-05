@@ -1,0 +1,162 @@
+package com.worksphere.secretary.telephony.infrastructure.twilio;
+
+import com.twilio.exception.ApiException;
+import com.twilio.rest.api.v2010.account.Call;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.config.TwilioProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.resilience.annotation.Retryable;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.util.Objects;
+
+/**
+ * Service for managing Twilio calls.
+ * <p>
+ * Provides methods to redirect calls and hang up calls using the Twilio REST API.
+ * Includes retry logic for handling transient failures.
+ */
+@Service
+public class TwilioCallManager {
+
+    private static final Logger logger = LoggerFactory.getLogger(TwilioCallManager.class);
+
+    private final TwilioProperties twilioProperties;
+
+    public TwilioCallManager(TwilioProperties twilioProperties) {
+        this.twilioProperties = Objects.requireNonNull(twilioProperties, "TwilioProperties cannot be null");
+    }
+
+    /**
+     * Redirects a call to a new TwiML URL.
+     * <p>
+     * This method will retry up to 3 times with exponential backoff if the API call fails.
+     *
+     * @param callSid the Twilio Call SID
+     * @param twimlUrl the new TwiML URL to redirect the call to
+     * @return Result with void on success, or failure message
+     */
+    @Retryable(
+            includes = {ApiException.class},
+            maxRetries = 3,
+            delay = 1000,
+            multiplier = 2.0
+    )
+    public Result<Void> redirectCall(String callSid, String twimlUrl) {
+        Objects.requireNonNull(callSid, "Call SID cannot be null");
+        Objects.requireNonNull(twimlUrl, "TwiML URL cannot be null");
+
+        logger.info("Redirecting call {} to TwiML URL: {}", callSid, twimlUrl);
+
+        try {
+            Call.updater(callSid)
+                    .setUrl(URI.create(twimlUrl))
+                    .setMethod(com.twilio.http.HttpMethod.POST)
+                    .update();
+
+            logger.info("Successfully redirected call {}", callSid);
+            return Result.success(null);
+
+        } catch (ApiException e) {
+            logger.error("Twilio API error while redirecting call {}: {} (code: {})",
+                    callSid, e.getMessage(), e.getCode(), e);
+            return Result.failure(String.format("Failed to redirect call: %s", e.getMessage()));
+
+        } catch (Exception e) {
+            logger.error("Unexpected error while redirecting call {}", callSid, e);
+            return Result.failure(String.format("Unexpected error redirecting call: %s", e.getMessage()));
+        }
+    }
+
+    /**
+     * Hangs up a call.
+     * <p>
+     * This method will retry up to 3 times with exponential backoff if the API call fails.
+     *
+     * @param callSid the Twilio Call SID
+     * @return Result with void on success, or failure message
+     */
+    @Retryable(
+            includes = {ApiException.class},
+            maxRetries = 3,
+            delay = 1000,
+            multiplier = 2.0
+    )
+    public Result<Void> hangupCall(String callSid) {
+        Objects.requireNonNull(callSid, "Call SID cannot be null");
+
+        logger.info("Hanging up call {}", callSid);
+
+        try {
+            Call.updater(callSid)
+                    .setStatus(Call.UpdateStatus.COMPLETED)
+                    .update();
+
+            logger.info("Successfully hung up call {}", callSid);
+            return Result.success(null);
+
+        } catch (ApiException e) {
+            logger.error("Twilio API error while hanging up call {}: {} (code: {})",
+                    callSid, e.getMessage(), e.getCode(), e);
+            return Result.failure(String.format("Failed to hang up call: %s", e.getMessage()));
+
+        } catch (Exception e) {
+            logger.error("Unexpected error while hanging up call {}", callSid, e);
+            return Result.failure(String.format("Unexpected error hanging up call: %s", e.getMessage()));
+        }
+    }
+
+    /**
+     * Validates a phone number in E.164 format.
+     *
+     * @param number the phone number to validate
+     * @return true if the number is valid, false otherwise
+     */
+    public boolean isValidPhoneNumber(String number) {
+        if (number == null || number.isBlank()) {
+            return false;
+        }
+
+        // E.164 format: +[country code][number]
+        // Length: 1-15 digits after the '+'
+        return number.matches("^\\+?[1-9]\\d{1,14}$");
+    }
+
+    /**
+     * Formats a phone number for Twilio (ensures + prefix).
+     *
+     * @param number the phone number
+     * @return formatted phone number
+     */
+    public String formatPhoneNumber(String number) {
+        if (number == null || number.isBlank()) {
+            throw new IllegalArgumentException("Phone number cannot be empty");
+        }
+
+        if (number.startsWith("+")) {
+            return number;
+        }
+
+        return "+" + number;
+    }
+
+    /**
+     * Gets the configured Twilio phone number.
+     *
+     * @return the Twilio phone number
+     */
+    public String getTwilioPhoneNumber() {
+        return twilioProperties.phoneNumber();
+    }
+
+    /**
+     * Gets the webhook base URL.
+     *
+     * @return the webhook base URL
+     */
+    public String getWebhookBaseUrl() {
+        return twilioProperties.webhookBaseUrl();
+    }
+}

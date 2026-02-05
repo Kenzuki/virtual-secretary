@@ -7,6 +7,8 @@ import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.integration.domain.calendar.AvailabilityResult;
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
+import com.worksphere.secretary.tenant.domain.ServiceDefinition;
+import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,11 +41,19 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
     private static final int DEFAULT_DURATION_MINUTES = 60;
 
     private final CalendarIntegration calendarIntegration;
+    private final ServiceRepository serviceRepository;
 
-    public CheckAvailabilityAction(CalendarIntegration calendarIntegration) {
+    public CheckAvailabilityAction(
+            CalendarIntegration calendarIntegration,
+            ServiceRepository serviceRepository
+    ) {
         this.calendarIntegration = Objects.requireNonNull(
             calendarIntegration,
             "CalendarIntegration cannot be null"
+        );
+        this.serviceRepository = Objects.requireNonNull(
+            serviceRepository,
+            "ServiceRepository cannot be null"
         );
     }
 
@@ -65,7 +75,7 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
             }
 
             // Get service duration if specified, otherwise use default
-            int durationMinutes = extractDuration(context.slots());
+            int durationMinutes = extractDuration(context.slots(), context.tenantId().value());
 
             // Create the requested TimeSlot
             com.worksphere.secretary.integration.domain.calendar.TimeSlot requestedSlot =
@@ -134,15 +144,34 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
     }
 
     /**
-     * Extracts duration from slots if specified, otherwise returns default.
+     * Extracts duration from slots by looking up the service definition.
+     * Falls back to default duration if service type is not specified or not found.
      *
      * @param slots the conversation slots
+     * @param tenantId the tenant ID
      * @return duration in minutes
      */
-    private int extractDuration(ConversationSlot slots) {
-        // Try to get service type and infer duration
-        // For MVP, we'll use a default duration
-        // In the future, this should look up the service type configuration
-        return DEFAULT_DURATION_MINUTES;
+    private int extractDuration(ConversationSlot slots, java.util.UUID tenantId) {
+        // Try to get service type from slots
+        var serviceTypeName = slots.getServiceType();
+        if (serviceTypeName.isEmpty()) {
+            logger.debug("No service type in slots, using default duration: {} minutes", DEFAULT_DURATION_MINUTES);
+            return DEFAULT_DURATION_MINUTES;
+        }
+
+        // Look up service definition by name
+        var serviceOpt = serviceRepository.findByTenantIdAndName(tenantId, serviceTypeName.get());
+
+        if (serviceOpt.isEmpty()) {
+            logger.debug("Service type '{}' not found for tenant {}, using default duration: {} minutes",
+                    serviceTypeName.get(), tenantId, DEFAULT_DURATION_MINUTES);
+            return DEFAULT_DURATION_MINUTES;
+        }
+
+        ServiceDefinition service = serviceOpt.get();
+        int duration = service.getDurationMinutes();
+
+        logger.debug("Using service '{}' duration: {} minutes", service.getName(), duration);
+        return duration;
     }
 }

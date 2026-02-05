@@ -1,0 +1,157 @@
+package com.worksphere.secretary.booking.domain.model;
+
+import com.worksphere.secretary.domain.core.AggregateRoot;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Aggregate Root for Customer entity.
+ * Represents a customer who can book appointments.
+ * <p>
+ * Customers are identified by phone number (primary) or email (secondary).
+ * Multiple bookings by the same phone/email will reuse the same Customer.
+ */
+@Entity
+@Table(name = "customers")
+public class Customer extends AggregateRoot<UUID> {
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
+    @Column(name = "name", nullable = false)
+    private String name;
+
+    @Column(name = "phone_number", nullable = false, unique = true)
+    private String phoneNumber;
+
+    @Column(name = "email")
+    private String email;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "last_contact_at", nullable = false)
+    private LocalDateTime lastContactAt;
+
+    protected Customer() {
+        // For JPA
+    }
+
+    private Customer(
+            UUID id,
+            UUID tenantId,
+            String name,
+            String phoneNumber,
+            String email) {
+        super(id);
+        this.tenantId = Objects.requireNonNull(tenantId, "TenantId cannot be null");
+        this.name = Objects.requireNonNull(name, "Name cannot be null");
+        this.phoneNumber = Objects.requireNonNull(phoneNumber, "Phone number cannot be null");
+        this.email = email;
+        this.createdAt = LocalDateTime.now();
+        this.lastContactAt = LocalDateTime.now();
+    }
+
+    /**
+     * Creates a new Customer.
+     *
+     * @param tenantId    Tenant ID
+     * @param name        Customer name
+     * @param phoneNumber Customer phone number (must be unique)
+     * @param email       Customer email (optional)
+     * @return New Customer instance
+     */
+    public static Customer create(
+            UUID tenantId,
+            String name,
+            String phoneNumber,
+            String email) {
+        return new Customer(
+                UUID.randomUUID(),
+                tenantId,
+                name,
+                phoneNumber,
+                email
+        );
+    }
+
+    /**
+     * Updates customer contact information.
+     * Name and email can be updated, phone number is immutable.
+     *
+     * @param newName  New name (optional, if null keeps current)
+     * @param newEmail New email (optional, if null keeps current)
+     */
+    public void updateContactInfo(String newName, String newEmail) {
+        if (newName != null && !newName.isBlank()) {
+            this.name = newName;
+        }
+        if (newEmail != null && !newEmail.isBlank()) {
+            this.email = newEmail;
+        }
+    }
+
+    /**
+     * Records a new contact event with this customer.
+     * Updates the lastContactAt timestamp.
+     */
+    public void recordContact() {
+        this.lastContactAt = LocalDateTime.now();
+    }
+
+    // Getters
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getLastContactAt() {
+        return lastContactAt;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Customer customer = (Customer) o;
+        return Objects.equals(id, customer.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public String toString() {
+        return "Customer{" +
+                "id=" + id +
+                ", tenantId=" + tenantId +
+                ", name='" + name + '\'' +
+                ", phoneNumber='" + phoneNumber + '\'' +
+                ", email='" + email + '\'' +
+                ", createdAt=" + createdAt +
+                ", lastContactAt=" + lastContactAt +
+                '}';
+    }
+}

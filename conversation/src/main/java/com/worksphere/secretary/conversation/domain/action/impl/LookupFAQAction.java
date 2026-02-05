@@ -4,6 +4,9 @@ import com.worksphere.secretary.conversation.domain.action.Action;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.model.Turn;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.knowledge.domain.Embedding;
+import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import org.slf4j.Logger;
@@ -18,8 +21,13 @@ import java.util.Objects;
  * Action for looking up frequently asked questions from the knowledge base.
  * <p>
  * This action searches the knowledge base for relevant information
- * to answer the user's question. It uses text search to find matching
- * FAQ entries.
+ * to answer the user's question. It uses semantic search (vector embeddings)
+ * as the primary method, with fallback to text search if embeddings fail.
+ * <p>
+ * Search strategy:
+ * 1. Generate embedding for user query
+ * 2. Perform semantic search using vector similarity
+ * 3. If semantic search fails or returns no results, fallback to text search
  * <p>
  * The action returns the most relevant answer found, or a failure
  * if no relevant information is available.
@@ -30,14 +38,22 @@ public class LookupFAQAction implements Action<String> {
     private static final String ACTION_NAME = "LOOKUP_FAQ";
 
     private static final int MAX_RESULTS = 5;
-    private static final double MIN_CONFIDENCE_THRESHOLD = 0.3;
+    private static final double MIN_SIMILARITY_THRESHOLD = 0.6;
 
     private final KnowledgeSearchService knowledgeSearchService;
+    private final EmbeddingService embeddingService;
 
-    public LookupFAQAction(KnowledgeSearchService knowledgeSearchService) {
+    public LookupFAQAction(
+            KnowledgeSearchService knowledgeSearchService,
+            EmbeddingService embeddingService
+    ) {
         this.knowledgeSearchService = Objects.requireNonNull(
             knowledgeSearchService,
             "KnowledgeSearchService cannot be null"
+        );
+        this.embeddingService = Objects.requireNonNull(
+            embeddingService,
+            "EmbeddingService cannot be null"
         );
     }
 
@@ -60,33 +76,63 @@ public class LookupFAQAction implements Action<String> {
 
             logger.debug("Searching knowledge base with query: {}", userQuery);
 
-            // Search the knowledge base
-            List<KnowledgeEntry> results = knowledgeSearchService.textSearch(
-                context.tenantId(),
-                userQuery,
-                MAX_RESULTS
+            // Try semantic search first (primary method)
+            List<KnowledgeSearchService.KnowledgeSearchResult> semanticResults = performSemanticSearch(
+                    context.tenantId(),
+                    userQuery
             );
 
-            if (results.isEmpty()) {
+            // If semantic search returns results, use them
+            if (!semanticResults.isEmpty()) {
+                KnowledgeSearchService.KnowledgeSearchResult bestMatch = semanticResults.getFirst();
+                KnowledgeEntry entry = bestMatch.entry();
+                double similarity = bestMatch.similarityScore();
+
+                logger.info("Found FAQ answer via semantic search for query '{}': {} (similarity: {}, category: {})",
+                        userQuery, entry.getQuestion(), String.format("%.2f", similarity), entry.getCategory().value());
+
+                // Create metadata with search results
+                Map<String, Object> metadata = new HashMap<>();
+                metadata.put("question", entry.getQuestion());
+                metadata.put("category", entry.getCategory().value());
+                metadata.put("entryId", entry.getId());
+                metadata.put("resultsCount", semanticResults.size());
+                metadata.put("similarityScore", similarity);
+                metadata.put("searchMethod", "semantic");
+
+                return ActionResult.success(entry.getAnswer(), metadata);
+            }
+
+            // Fallback to text search if semantic search failed or returned no results
+            logger.debug("Semantic search returned no results, falling back to text search");
+
+            List<KnowledgeEntry> textResults = knowledgeSearchService.textSearch(
+                    context.tenantId(),
+                    userQuery,
+                    MAX_RESULTS
+            );
+
+            if (textResults.isEmpty()) {
                 logger.info("No knowledge entries found for query: {}", userQuery);
                 return ActionResult.failure(
-                    "I couldn't find information about that. Would you like to speak with someone from our team?"
+                        "I couldn't find information about that. Would you like to speak with someone from our team?"
                 );
             }
 
-            // Get the best match (first result from text search)
-            KnowledgeEntry bestMatch = results.getFirst();
+            // Get the best match from text search
+            KnowledgeEntry bestMatch = textResults.getFirst();
             String answer = bestMatch.getAnswer();
 
-            logger.info("Found FAQ answer for query '{}': {} (category: {})",
-                userQuery, bestMatch.getQuestion(), bestMatch.getCategory().value());
+            logger.info("Found FAQ answer via text search for query '{}': {} (category: {})",
+                    userQuery, bestMatch.getQuestion(), bestMatch.getCategory().value());
 
             // Create metadata with search results
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("question", bestMatch.getQuestion());
             metadata.put("category", bestMatch.getCategory().value());
             metadata.put("entryId", bestMatch.getId());
-            metadata.put("resultsCount", results.size());
+            metadata.put("resultsCount", textResults.size());
+            metadata.put("searchMethod", "text");
 
             return ActionResult.success(answer, metadata);
 
@@ -133,5 +179,50 @@ public class LookupFAQAction implements Action<String> {
         }
 
         return null;
+    }
+
+    /**
+     * Performs semantic search using embeddings.
+     * <p>
+     * This method generates an embedding for the query and performs
+     * vector similarity search. If embedding generation fails, returns
+     * an empty list (fallback to text search will be triggered).
+     *
+     * @param tenantId  Tenant ID
+     * @param userQuery User's query text
+     * @return List of search results with similarity scores, or empty list if failed
+     */
+    private List<KnowledgeSearchService.KnowledgeSearchResult> performSemanticSearch(
+            com.worksphere.secretary.domain.common.TenantId tenantId,
+            String userQuery
+    ) {
+        try {
+            // Generate embedding for the query
+            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(userQuery);
+
+            if (embeddingResult.isFailure()) {
+                logger.warn("Failed to generate embedding for query: {}",
+                        embeddingResult.getError().orElse("Unknown error"));
+                return List.of();
+            }
+
+            Embedding queryEmbedding = embeddingResult.getValue().orElseThrow();
+
+            // Perform semantic search
+            List<KnowledgeSearchService.KnowledgeSearchResult> results =
+                    knowledgeSearchService.semanticSearch(
+                            tenantId,
+                            queryEmbedding,
+                            MAX_RESULTS,
+                            MIN_SIMILARITY_THRESHOLD
+                    );
+
+            logger.debug("Semantic search returned {} results", results.size());
+            return results;
+
+        } catch (Exception e) {
+            logger.error("Error during semantic search: {}", e.getMessage(), e);
+            return List.of();
+        }
     }
 }

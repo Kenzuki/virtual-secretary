@@ -4,6 +4,7 @@ import com.worksphere.secretary.conversation.application.ConversationApplication
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.domain.model.Conversation;
+import com.worksphere.secretary.conversation.domain.model.ConversationAction;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
@@ -17,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,6 +48,7 @@ public class VoiceProcessingOrchestrator {
     private final CallRepository callRepository;
     private final MediaStreamSessionRepository sessionRepository;
     private final VoicePipelineProperties properties;
+    private final CallEscalationService callEscalationService;
 
     // Track active conversations per stream
     private final ConcurrentHashMap<String, UUID> streamToConversationMap = new ConcurrentHashMap<>();
@@ -57,13 +61,15 @@ public class VoiceProcessingOrchestrator {
             SpeechSynthesisService speechSynthesisService,
             CallRepository callRepository,
             MediaStreamSessionRepository sessionRepository,
-            VoicePipelineProperties properties
+            VoicePipelineProperties properties,
+            CallEscalationService callEscalationService
     ) {
         this.conversationService = conversationService;
         this.speechSynthesisService = speechSynthesisService;
         this.callRepository = callRepository;
         this.sessionRepository = sessionRepository;
         this.properties = properties;
+        this.callEscalationService = callEscalationService;
     }
 
     /**
@@ -200,6 +206,12 @@ public class VoiceProcessingOrchestrator {
             // Track LLM latency
             if (metrics != null) {
                 metrics.recordLLMCompleted(llmStart);
+            }
+
+            // Handle escalation request
+            if (response.action() == ConversationAction.ESCALATE) {
+                logger.info("Escalation requested for stream {}", streamSid);
+                return handleEscalation(streamSid, session, call, tenantId, response);
             }
 
             // Send response to TTS
@@ -346,6 +358,78 @@ public class VoiceProcessingOrchestrator {
 
         } finally {
             MDC.clear();
+        }
+    }
+
+    /**
+     * Handles escalation to human agent.
+     * <p>
+     * Flow:
+     * 1. Speak farewell message to caller
+     * 2. Wait for TTS to complete
+     * 3. Execute escalation through CallEscalationService
+     *
+     * @param streamSid Stream SID
+     * @param session Media stream session
+     * @param call Current call
+     * @param tenantId Tenant ID
+     * @param response Conversation response with escalation action
+     * @return Result with conversation response
+     */
+    private Result<ConversationResponse> handleEscalation(
+            String streamSid,
+            MediaStreamSession session,
+            Call call,
+            UUID tenantId,
+            ConversationResponse response
+    ) {
+        logger.info("Handling escalation for stream {}, call {}", streamSid, call.getId());
+
+        try {
+            // 1. Speak farewell message (from LLM response)
+            String farewellMessage = response.responseText();
+            if (farewellMessage == null || farewellMessage.isBlank()) {
+                farewellMessage = "Rozumiem. Łączę z naszym pracownikiem. Proszę czekać.";
+            }
+
+            Result<Void> ttsResult = speechSynthesisService.speak(streamSid, farewellMessage);
+
+            if (ttsResult.isFailure()) {
+                logger.error("Failed to speak farewell message: {}",
+                        ttsResult.getError().orElse("Unknown error"));
+                // Continue with escalation anyway
+            }
+
+            // 2. Wait for TTS to complete (approximate duration)
+            // TTS takes roughly 2-3 seconds for typical farewell messages
+            try {
+                Thread.sleep(2500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                logger.warn("Interrupted while waiting for TTS completion", e);
+            }
+
+            // 3. Execute escalation
+            // Pass accumulated slots as context metadata
+            Map<String, Object> context = new HashMap<>(response.accumulatedSlots());
+            Result<Void> escalationResult = callEscalationService.executeEscalation(
+                    call.getId(),
+                    tenantId,
+                    context
+            );
+
+            if (escalationResult.isFailure()) {
+                logger.error("Escalation failed for call {}: {}",
+                        call.getId(), escalationResult.getError().orElse("Unknown error"));
+                return Result.failure("Escalation failed: " + escalationResult.getError().orElse("Unknown error"));
+            }
+
+            logger.info("Escalation executed successfully for call {}", call.getId());
+            return Result.success(response);
+
+        } catch (Exception e) {
+            logger.error("Failed to handle escalation for stream {}", streamSid, e);
+            return Result.failure("Escalation handling failed: " + e.getMessage());
         }
     }
 

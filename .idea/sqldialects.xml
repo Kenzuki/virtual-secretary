@@ -9,7 +9,10 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V15__create_calls_table.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V16__create_media_stream_sessions.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V17__add_transcript_to_media_stream_sessions.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V18__create_escalation_sessions.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V19__create_customers_table.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V1__init_schema.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V20__add_service_duration.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" dialect="PostgreSQL" />

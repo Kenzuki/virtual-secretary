@@ -3,9 +3,13 @@ package com.worksphere.secretary.conversation.domain.action.impl;
 import com.worksphere.secretary.booking.application.BookingApplicationService;
 import com.worksphere.secretary.booking.application.command.CreateBookingCommand;
 import com.worksphere.secretary.booking.domain.model.Appointment;
+import com.worksphere.secretary.booking.domain.model.Customer;
 import com.worksphere.secretary.booking.domain.model.ServiceType;
 import com.worksphere.secretary.booking.domain.model.TimeSlot;
+import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.Action;
+import com.worksphere.secretary.tenant.domain.ServiceDefinition;
+import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
@@ -48,11 +52,25 @@ public class CreateBookingAction implements Action<Appointment> {
     private static final int DEFAULT_DURATION_MINUTES = 60;
 
     private final BookingApplicationService bookingService;
+    private final CustomerRepository customerRepository;
+    private final ServiceRepository serviceRepository;
 
-    public CreateBookingAction(BookingApplicationService bookingService) {
+    public CreateBookingAction(
+            BookingApplicationService bookingService,
+            CustomerRepository customerRepository,
+            ServiceRepository serviceRepository
+    ) {
         this.bookingService = Objects.requireNonNull(
             bookingService,
             "BookingApplicationService cannot be null"
+        );
+        this.customerRepository = Objects.requireNonNull(
+            customerRepository,
+            "CustomerRepository cannot be null"
+        );
+        this.serviceRepository = Objects.requireNonNull(
+            serviceRepository,
+            "ServiceRepository cannot be null"
         );
     }
 
@@ -91,15 +109,23 @@ public class CreateBookingAction implements Action<Appointment> {
             // Optional fields
             String customerEmail = slots.getCustomerEmail().orElse(null);
 
-            // Create service type (for MVP, use the name and default duration; later this should lookup from configuration)
-            ServiceType serviceType = ServiceType.of(serviceTypeName, DEFAULT_DURATION_MINUTES);
+            // Get service duration from repository
+            int durationMinutes = getServiceDuration(context.tenantId().value(), serviceTypeName);
 
-            // Create time slot
-            Duration duration = Duration.ofMinutes(DEFAULT_DURATION_MINUTES);
+            // Create service type with actual duration
+            ServiceType serviceType = ServiceType.of(serviceTypeName, durationMinutes);
+
+            // Create time slot with actual duration
+            Duration duration = Duration.ofMinutes(durationMinutes);
             TimeSlot timeSlot = TimeSlot.of(dateTime, duration);
 
-            // Generate customer ID (for MVP, use UUID; later this should handle existing customers)
-            UUID customerId = UUID.randomUUID();
+            // Find or create customer
+            UUID customerId = findOrCreateCustomer(
+                context.tenantId().value(),
+                customerName,
+                customerPhone,
+                customerEmail
+            );
 
             // Get source call ID from conversation
             String sourceCallId = context.conversation().getId().toString();
@@ -158,5 +184,91 @@ public class CreateBookingAction implements Action<Appointment> {
     @Override
     public String getDescription() {
         return "Creates a new booking/appointment in the system";
+    }
+
+    /**
+     * Finds an existing customer or creates a new one.
+     * <p>
+     * Lookup strategy:
+     * 1. Try to find by phone number (primary identifier)
+     * 2. If not found by phone, try by email (if email provided)
+     * 3. If not found, create a new customer
+     * 4. Update last_contact_at timestamp
+     *
+     * @param tenantId      Tenant ID
+     * @param name          Customer name
+     * @param phoneNumber   Customer phone number
+     * @param email         Customer email (optional)
+     * @return Customer ID
+     */
+    private UUID findOrCreateCustomer(
+            UUID tenantId,
+            String name,
+            String phoneNumber,
+            String email
+    ) {
+        logger.debug("Finding or creating customer: phone={}, email={}", phoneNumber, email);
+
+        // 1. Try to find by phone number (tenant-scoped)
+        var customerByPhone = customerRepository.findByTenantIdAndPhoneNumber(tenantId, phoneNumber);
+        if (customerByPhone.isPresent()) {
+            Customer customer = customerByPhone.get();
+            logger.debug("Found existing customer by phone: {}", customer.getId());
+
+            // Update contact info if name or email changed
+            customer.updateContactInfo(name, email);
+            customer.recordContact();
+            customerRepository.save(customer);
+
+            return customer.getId();
+        }
+
+        // 2. Try to find by email if provided (tenant-scoped)
+        if (email != null && !email.isBlank()) {
+            var customerByEmail = customerRepository.findByTenantIdAndEmail(tenantId, email);
+            if (customerByEmail.isPresent()) {
+                Customer customer = customerByEmail.get();
+                logger.debug("Found existing customer by email: {}", customer.getId());
+
+                // Update contact info
+                customer.updateContactInfo(name, null);
+                customer.recordContact();
+                customerRepository.save(customer);
+
+                return customer.getId();
+            }
+        }
+
+        // 3. Create new customer
+        Customer newCustomer = Customer.create(tenantId, name, phoneNumber, email);
+        Customer savedCustomer = customerRepository.save(newCustomer);
+
+        logger.info("Created new customer: {} for tenant: {}", savedCustomer.getId(), tenantId);
+
+        return savedCustomer.getId();
+    }
+
+    /**
+     * Gets the service duration from the repository.
+     * Falls back to default duration if service is not found.
+     *
+     * @param tenantId Tenant ID
+     * @param serviceTypeName Service type name
+     * @return Duration in minutes
+     */
+    private int getServiceDuration(UUID tenantId, String serviceTypeName) {
+        var serviceOpt = serviceRepository.findByTenantIdAndName(tenantId, serviceTypeName);
+
+        if (serviceOpt.isEmpty()) {
+            logger.debug("Service type '{}' not found for tenant {}, using default duration: {} minutes",
+                    serviceTypeName, tenantId, DEFAULT_DURATION_MINUTES);
+            return DEFAULT_DURATION_MINUTES;
+        }
+
+        ServiceDefinition service = serviceOpt.get();
+        int duration = service.getDurationMinutes();
+
+        logger.debug("Using service '{}' duration: {} minutes for booking", service.getName(), duration);
+        return duration;
     }
 }

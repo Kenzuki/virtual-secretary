@@ -225,4 +225,159 @@ public class TwiMLGenerator {
             return generateErrorResponse("Przepraszamy, wystąpił błąd.");
         }
     }
+
+    /**
+     * Generates TwiML for dialing/transferring to a phone number.
+     * <p>
+     * Includes fallback to voicemail if the number doesn't answer.
+     *
+     * @param phoneNumber the phone number to dial
+     * @param callerIdOverride optional caller ID to display (uses Twilio number if null)
+     * @param actionUrl URL to call when dial completes
+     * @param voicemailUrl fallback URL for voicemail if no answer
+     * @return TwiML XML string
+     */
+    public String generateDialTwiML(
+            String phoneNumber,
+            String callerIdOverride,
+            String actionUrl,
+            String voicemailUrl
+    ) {
+        logger.debug("Generating dial TwiML for number {}", phoneNumber);
+
+        try {
+            com.twilio.twiml.voice.Dial.Builder dialBuilder = new com.twilio.twiml.voice.Dial.Builder()
+                    .timeout(30)
+                    .action(actionUrl)
+                    .method(com.twilio.http.HttpMethod.POST);
+
+            if (callerIdOverride != null && !callerIdOverride.isBlank()) {
+                dialBuilder.callerId(callerIdOverride);
+            }
+
+            dialBuilder.number(new com.twilio.twiml.voice.Number.Builder(phoneNumber).build());
+
+            VoiceResponse.Builder responseBuilder = new VoiceResponse.Builder()
+                    .say(new Say.Builder("Łączę z naszym pracownikiem.")
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .dial(dialBuilder.build());
+
+            // Add fallback to voicemail if dial fails
+            if (voicemailUrl != null && !voicemailUrl.isBlank()) {
+                responseBuilder
+                        .say(new Say.Builder("Przepraszamy, nikt nie odpowiada. Proszę zostawić wiadomość.")
+                                .language(Say.Language.PL_PL)
+                                .voice(Say.Voice.WOMAN)
+                                .build())
+                        .redirect(new com.twilio.twiml.voice.Redirect.Builder(voicemailUrl)
+                                .method(com.twilio.http.HttpMethod.POST)
+                                .build());
+            } else {
+                responseBuilder.hangup(new Hangup.Builder().build());
+            }
+
+            return responseBuilder.build().toXml();
+        } catch (Exception e) {
+            logger.error("Failed to generate dial TwiML", e);
+            return generateErrorResponse("Przepraszamy, nie udało się połączyć.");
+        }
+    }
+
+    /**
+     * Generates TwiML for voicemail recording.
+     *
+     * @param greeting the greeting message to play before recording
+     * @param maxRecordingLength maximum recording length in seconds
+     * @param callbackUrl URL to call when recording is complete
+     * @return TwiML XML string
+     */
+    public String generateVoicemailTwiML(
+            String greeting,
+            int maxRecordingLength,
+            String callbackUrl
+    ) {
+        logger.debug("Generating voicemail TwiML with max length {} seconds", maxRecordingLength);
+
+        String greetingMessage = (greeting != null && !greeting.isBlank())
+                ? greeting
+                : "Proszę zostawić wiadomość po sygnale. Oddzwonimy tak szybko jak to możliwe.";
+
+        try {
+            VoiceResponse response = new VoiceResponse.Builder()
+                    .say(new Say.Builder(greetingMessage)
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .pause(new Pause.Builder().length(1).build())
+                    .record(new com.twilio.twiml.voice.Record.Builder()
+                            .maxLength(maxRecordingLength)
+                            .recordingStatusCallback(callbackUrl)
+                            .recordingStatusCallbackMethod(com.twilio.http.HttpMethod.POST)
+                            .playBeep(true)
+                            .trim(com.twilio.twiml.voice.Record.Trim.TRIM_SILENCE)
+                            .transcribe(false)
+                            .build())
+                    .say(new Say.Builder("Dziękujemy za pozostawienie wiadomości. Do widzenia.")
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .hangup(new Hangup.Builder().build())
+                    .build();
+
+            return response.toXml();
+        } catch (Exception e) {
+            logger.error("Failed to generate voicemail TwiML", e);
+            return generateErrorResponse("Przepraszamy, nie udało się rozpocząć nagrywania.");
+        }
+    }
+
+    /**
+     * Generates TwiML for message recording (similar to voicemail but with different prompt).
+     *
+     * @param prompt the prompt message before recording
+     * @param maxRecordingLength maximum recording length in seconds
+     * @param callbackUrl URL to call when recording is complete
+     * @return TwiML XML string
+     */
+    public String generateMessageRecordingTwiML(
+            String prompt,
+            int maxRecordingLength,
+            String callbackUrl
+    ) {
+        logger.debug("Generating message recording TwiML with max length {} seconds", maxRecordingLength);
+
+        String promptMessage = (prompt != null && !prompt.isBlank())
+                ? prompt
+                : "Proszę zostawić wiadomość. Skontaktujemy się z Tobą tak szybko jak to możliwe.";
+
+        try {
+            VoiceResponse response = new VoiceResponse.Builder()
+                    .say(new Say.Builder(promptMessage)
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .pause(new Pause.Builder().length(1).build())
+                    .record(new com.twilio.twiml.voice.Record.Builder()
+                            .maxLength(maxRecordingLength)
+                            .recordingStatusCallback(callbackUrl)
+                            .recordingStatusCallbackMethod(com.twilio.http.HttpMethod.POST)
+                            .playBeep(true)
+                            .trim(com.twilio.twiml.voice.Record.Trim.TRIM_SILENCE)
+                            .transcribe(false)
+                            .build())
+                    .say(new Say.Builder("Dziękujemy. Do widzenia.")
+                            .language(Say.Language.PL_PL)
+                            .voice(Say.Voice.WOMAN)
+                            .build())
+                    .hangup(new Hangup.Builder().build())
+                    .build();
+
+            return response.toXml();
+        } catch (Exception e) {
+            logger.error("Failed to generate message recording TwiML", e);
+            return generateErrorResponse("Przepraszamy, nie udało się rozpocząć nagrywania.");
+        }
+    }
 }

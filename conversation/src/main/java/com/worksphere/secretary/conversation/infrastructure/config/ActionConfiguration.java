@@ -1,6 +1,7 @@
 package com.worksphere.secretary.conversation.infrastructure.config;
 
 import com.worksphere.secretary.booking.application.BookingApplicationService;
+import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.ActionExecutor;
 import com.worksphere.secretary.conversation.domain.action.impl.CheckAvailabilityAction;
 import com.worksphere.secretary.conversation.domain.action.impl.CreateBookingAction;
@@ -8,7 +9,9 @@ import com.worksphere.secretary.conversation.domain.action.impl.LookupFAQAction;
 import com.worksphere.secretary.conversation.domain.action.impl.TransferHumanAction;
 import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationService;
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
+import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
+import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -44,27 +47,37 @@ public class ActionConfiguration {
      * Creates the LookupFAQAction bean.
      */
     @Bean
-    public LookupFAQAction lookupFAQAction(KnowledgeSearchService knowledgeSearchService) {
+    public LookupFAQAction lookupFAQAction(
+            KnowledgeSearchService knowledgeSearchService,
+            EmbeddingService embeddingService
+    ) {
         logger.info("Initializing LookupFAQAction");
-        return new LookupFAQAction(knowledgeSearchService);
+        return new LookupFAQAction(knowledgeSearchService, embeddingService);
     }
 
     /**
      * Creates the CheckAvailabilityAction bean.
      */
     @Bean
-    public CheckAvailabilityAction checkAvailabilityAction(CalendarIntegration calendarIntegration) {
+    public CheckAvailabilityAction checkAvailabilityAction(
+            CalendarIntegration calendarIntegration,
+            ServiceRepository serviceRepository
+    ) {
         logger.info("Initializing CheckAvailabilityAction");
-        return new CheckAvailabilityAction(calendarIntegration);
+        return new CheckAvailabilityAction(calendarIntegration, serviceRepository);
     }
 
     /**
      * Creates the CreateBookingAction bean.
      */
     @Bean
-    public CreateBookingAction createBookingAction(BookingApplicationService bookingService) {
+    public CreateBookingAction createBookingAction(
+            BookingApplicationService bookingService,
+            CustomerRepository customerRepository,
+            ServiceRepository serviceRepository
+    ) {
         logger.info("Initializing CreateBookingAction");
-        return new CreateBookingAction(bookingService);
+        return new CreateBookingAction(bookingService, customerRepository, serviceRepository);
     }
 
     /**
