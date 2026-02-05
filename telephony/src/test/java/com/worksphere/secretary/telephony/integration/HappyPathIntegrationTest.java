@@ -39,6 +39,7 @@ class HappyPathIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
+    private TwilioTTSFallbackService twilioTTSFallbackService;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
@@ -69,6 +70,7 @@ class HappyPathIntegrationTest {
         MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
+        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
 
         // Configure properties
@@ -89,14 +91,19 @@ class HappyPathIntegrationTest {
         MediaStreamSession testSession = MediaStreamSession.start(callId, streamSid, "CA12345678901234567890123456789012");
         when(sessionRepository.findByStreamSid(streamSid)).thenReturn(Optional.of(testSession));
 
-        // Setup TTS mock - always succeed
+        // Setup TTS mocks - always succeed
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
+        when(twilioTTSFallbackService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+        when(twilioTTSFallbackService.isAvailable(anyString()))
+                .thenReturn(true);
 
         // Create orchestrator
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
+                twilioTTSFallbackService,
                 callRepository,
                 sessionRepository,
                 properties,

@@ -45,6 +45,7 @@ public class VoiceProcessingOrchestrator {
 
     private final ConversationApplicationService conversationService;
     private final SpeechSynthesisService speechSynthesisService;
+    private final TwilioTTSFallbackService twilioTTSFallbackService;
     private final CallRepository callRepository;
     private final MediaStreamSessionRepository sessionRepository;
     private final VoicePipelineProperties properties;
@@ -61,6 +62,7 @@ public class VoiceProcessingOrchestrator {
 
     /**
      * Tracks errors per stream for implementing auto-escalation on repeated failures.
+     * Stage 10.1 - Phase 4: Added degradation level tracking.
      */
     private static class ErrorTracker {
         int consecutiveSTTErrors = 0;
@@ -68,25 +70,40 @@ public class VoiceProcessingOrchestrator {
         int consecutiveActionErrors = 0;
         int consecutiveTTSErrors = 0;
         int totalErrors = 0;
+        int ttsFallbackCount = 0;
+        DegradationLevel currentLevel = DegradationLevel.NORMAL;
+        boolean hasOfferedEscalation = false;
+        boolean hasEscalated = false;
 
         void recordSTTError() {
             consecutiveSTTErrors++;
             totalErrors++;
+            updateDegradationLevel();
         }
 
         void recordLLMError() {
             consecutiveLLMErrors++;
             totalErrors++;
+            updateDegradationLevel();
         }
 
         void recordActionError() {
             consecutiveActionErrors++;
             totalErrors++;
+            updateDegradationLevel();
         }
 
         void recordTTSError() {
             consecutiveTTSErrors++;
             totalErrors++;
+            updateDegradationLevel();
+        }
+
+        void recordTTSFallback() {
+            ttsFallbackCount++;
+            if (currentLevel == DegradationLevel.NORMAL) {
+                currentLevel = DegradationLevel.MINOR;
+            }
         }
 
         void resetConsecutiveErrors() {
@@ -104,13 +121,57 @@ public class VoiceProcessingOrchestrator {
         }
 
         boolean shouldEscalate(int threshold) {
-            return getMaxConsecutiveErrors() >= threshold;
+            return getMaxConsecutiveErrors() > threshold;
+        }
+
+        /**
+         * Updates degradation level based on current error counts.
+         * Stage 10.1 - Phase 4: Graceful Degradation
+         *
+         * Degradation strategy:
+         * - CRITICAL: 3+ consecutive errors of any type
+         * - STT errors: no special "faster" threshold (all errors treated equally)
+         * - MODERATE: 2 consecutive errors (proactive escalation offer)
+         * - MINOR: 1 error or TTS fallback active
+         */
+        private void updateDegradationLevel() {
+            int maxErrors = getMaxConsecutiveErrors();
+
+            // Critical: 3+ consecutive errors of any type
+            if (maxErrors >= 3) {
+                currentLevel = DegradationLevel.CRITICAL;
+            }
+            // Moderate: 2 consecutive errors or many total errors
+            else if (maxErrors >= 2 || totalErrors > 5) {
+                currentLevel = DegradationLevel.MODERATE;
+            }
+            // Minor: Using TTS fallback or 1 error
+            else if (ttsFallbackCount > 0 || maxErrors > 0) {
+                currentLevel = DegradationLevel.MINOR;
+            }
+            // Normal: No errors
+            else {
+                currentLevel = DegradationLevel.NORMAL;
+            }
+        }
+
+        DegradationLevel getDegradationLevel() {
+            return currentLevel;
+        }
+
+        boolean shouldOfferEscalation() {
+            return currentLevel.isAtLeast(DegradationLevel.MODERATE);
+        }
+
+        boolean shouldForceEscalation() {
+            return currentLevel == DegradationLevel.CRITICAL;
         }
     }
 
     public VoiceProcessingOrchestrator(
             ConversationApplicationService conversationService,
             SpeechSynthesisService speechSynthesisService,
+            TwilioTTSFallbackService twilioTTSFallbackService,
             CallRepository callRepository,
             MediaStreamSessionRepository sessionRepository,
             VoicePipelineProperties properties,
@@ -118,6 +179,7 @@ public class VoiceProcessingOrchestrator {
     ) {
         this.conversationService = conversationService;
         this.speechSynthesisService = speechSynthesisService;
+        this.twilioTTSFallbackService = twilioTTSFallbackService;
         this.callRepository = callRepository;
         this.sessionRepository = sessionRepository;
         this.properties = properties;
@@ -300,12 +362,17 @@ public class VoiceProcessingOrchestrator {
             // Get or create error tracker
             ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
 
-            // Check if we should auto-escalate due to repeated errors
-            if (properties.isEnableAutoEscalationOnCriticalErrors() &&
+            // Check if already escalated - skip further processing
+            // Note: We check degradation levels AFTER errors are recorded, not at the start
+            // This allows errors to accumulate properly before triggering escalation
+            if (errorTracker.hasEscalated) {
+                logger.debug("Skipping legacy auto-escalation check - already escalated");
+                // Continue processing despite escalation
+            } else if (properties.isEnableAutoEscalationOnCriticalErrors() &&
                     errorTracker.shouldEscalate(properties.getMaxConsecutiveErrors())) {
                 logger.warn("Auto-escalating stream {} due to {} consecutive errors",
                         streamSid, errorTracker.getMaxConsecutiveErrors());
-                return handleAutoEscalation(streamSid, session, call, tenantId, conversationId);
+                return handleAutoEscalation(streamSid, session, call, tenantId, conversationId, errorTracker);
             }
 
             // Check STT confidence threshold
@@ -313,6 +380,15 @@ public class VoiceProcessingOrchestrator {
                 logger.warn("Low STT confidence ({}) for stream {}, requesting clarification",
                         confidence, streamSid);
                 errorTracker.recordSTTError();
+
+                // Check if we've reached critical degradation after STT error (only if not already escalated)
+                if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
+                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        !errorTracker.hasEscalated) {
+                    logger.error("Critical degradation after STT error for stream {}", streamSid);
+                    return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
+                }
+
                 return handleLowConfidence(streamSid, tenantId, conversationId, transcript);
             }
 
@@ -334,6 +410,15 @@ public class VoiceProcessingOrchestrator {
                 logger.error("Conversation processing failed for stream {}: {}",
                         streamSid, result.getError().orElse("Unknown error"));
                 errorTracker.recordLLMError();
+
+                // Check if we've reached critical degradation after this error (only if not already escalated)
+                if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
+                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        !errorTracker.hasEscalated) {
+                    logger.error("Critical degradation after LLM error for stream {}", streamSid);
+                    return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
+                }
+
                 return handleProcessingError(streamSid, tenantId, conversationId, errorTracker);
             }
 
@@ -365,11 +450,35 @@ public class VoiceProcessingOrchestrator {
                         streamSid, ttsResult.getError().orElse("Unknown error"));
                 errorTracker.recordTTSError();
 
-                // Try fallback to Twilio TTS if enabled
-                if (properties.isEnableFallbackToTwilioTTS()) {
+                // Try fallback to Twilio TTS if enabled (Stage 10.1 - Phase 4)
+                if (properties.isEnableFallbackToTwilioTTS() && twilioTTSFallbackService.isAvailable(streamSid)) {
                     logger.info("Attempting fallback to Twilio TTS for stream {}", streamSid);
-                    // Note: Fallback implementation would require TwilioTTSService
-                    // For now, continue without TTS
+                    Result<Void> fallbackResult = twilioTTSFallbackService.speak(streamSid, response.responseText());
+
+                    if (fallbackResult.isSuccess()) {
+                        logger.info("Twilio TTS fallback succeeded for stream {}", streamSid);
+                        errorTracker.recordTTSFallback();
+                        // Don't reset errors - we're in degraded mode
+                    } else {
+                        logger.error("Twilio TTS fallback also failed: {}",
+                                fallbackResult.getError().orElse("Unknown error"));
+                    }
+                }
+
+                // Check degradation level after TTS error (Stage 10.1 - Phase 4)
+                DegradationLevel currentLevel = errorTracker.getDegradationLevel();
+
+                if (currentLevel == DegradationLevel.CRITICAL &&
+                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        !errorTracker.hasEscalated) {
+                    logger.error("Critical degradation after TTS errors for stream {}", streamSid);
+                    return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
+                } else if (currentLevel == DegradationLevel.MODERATE &&
+                        properties.isEnableProactiveEscalationOffer() &&
+                        !errorTracker.hasOfferedEscalation &&
+                        !errorTracker.hasEscalated) {
+                    logger.warn("Moderate degradation after TTS errors for stream {}, offering escalation", streamSid);
+                    return handleModerateDegradation(streamSid, tenantId, conversationId, errorTracker);
                 }
 
                 // Don't fail the entire pipeline due to TTS failure
@@ -504,6 +613,7 @@ public class VoiceProcessingOrchestrator {
      * @param call           Current call
      * @param tenantId       Tenant ID
      * @param conversationId Conversation ID
+     * @param errorTracker   Error tracker for this stream
      * @return Result with escalation response
      */
     private Result<ConversationResponse> handleAutoEscalation(
@@ -511,9 +621,13 @@ public class VoiceProcessingOrchestrator {
             MediaStreamSession session,
             Call call,
             UUID tenantId,
-            UUID conversationId
+            UUID conversationId,
+            ErrorTracker errorTracker
     ) {
         logger.warn("Auto-escalating stream {} due to repeated errors", streamSid);
+
+        // Mark that escalation has been initiated
+        errorTracker.hasEscalated = true;
 
         String escalationMessage = "Przepraszam, mam problemy techniczne. Łączę Cię z naszym konsultantem.";
 
@@ -566,6 +680,137 @@ public class VoiceProcessingOrchestrator {
     }
 
     /**
+     * Handles moderate degradation by offering escalation to the user.
+     * <p>
+     * Stage 10.1 - Phase 4: Graceful Degradation
+     *
+     * @param streamSid      Stream SID
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @param errorTracker   Error tracker for this stream
+     * @return Result with escalation offer response
+     */
+    private Result<ConversationResponse> handleModerateDegradation(
+            String streamSid,
+            UUID tenantId,
+            UUID conversationId,
+            ErrorTracker errorTracker
+    ) {
+        logger.info("Offering escalation due to moderate degradation for stream {}", streamSid);
+
+        String offerMessage = properties.getDegradationEscalationOfferMessage();
+
+        // Mark that we've offered escalation to avoid repeated offers
+        errorTracker.hasOfferedEscalation = true;
+
+        // Send offer via TTS (try fallback if primary fails)
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, offerMessage);
+
+        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+            logger.warn("Primary TTS failed for escalation offer, trying fallback");
+            twilioTTSFallbackService.speak(streamSid, offerMessage);
+        }
+
+        // Create response indicating we're offering escalation
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                offerMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.REQUEST_CLARIFICATION,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.INFO_QUERY,
+                true, // requires clarification
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        return Result.success(response);
+    }
+
+    /**
+     * Handles critical degradation by forcing escalation.
+     * <p>
+     * Stage 10.1 - Phase 4: Graceful Degradation
+     *
+     * @param streamSid      Stream SID
+     * @param session        Media stream session
+     * @param call           Current call
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @param errorTracker   Error tracker for this stream
+     * @return Result with forced escalation response
+     */
+    private Result<ConversationResponse> handleCriticalDegradation(
+            String streamSid,
+            MediaStreamSession session,
+            Call call,
+            UUID tenantId,
+            UUID conversationId,
+            ErrorTracker errorTracker
+    ) {
+        logger.error("Forcing escalation due to critical degradation for stream {}", streamSid);
+
+        // Mark that escalation has been initiated
+        errorTracker.hasEscalated = true;
+
+        String criticalMessage = properties.getCriticalDegradationMessage();
+
+        // Try to speak message via any available TTS
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, criticalMessage);
+
+        if (ttsResult.isFailure()) {
+            logger.error("Primary TTS failed for critical message, trying fallback");
+
+            if (properties.isEnableFallbackToTwilioTTS()) {
+                Result<Void> fallbackResult = twilioTTSFallbackService.speak(streamSid, criticalMessage);
+
+                if (fallbackResult.isFailure()) {
+                    logger.error("All TTS methods failed - proceeding with silent escalation");
+                }
+            }
+        }
+
+        // Wait for TTS
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while waiting for critical degradation TTS", e);
+        }
+
+        // Execute forced escalation
+        Map<String, Object> context = new HashMap<>();
+        context.put("reason", "critical_degradation");
+        context.put("degradation_level", errorTracker.getDegradationLevel().name());
+        context.put("error_count", errorTracker.totalErrors);
+        context.put("tts_fallback_count", errorTracker.ttsFallbackCount);
+
+        Result<Void> escalationResult = callEscalationService.executeEscalation(
+                call.getId(),
+                tenantId,
+                context
+        );
+
+        if (escalationResult.isFailure()) {
+            logger.error("Critical escalation failed for call {}: {}",
+                    call.getId(), escalationResult.getError().orElse("Unknown error"));
+            return Result.failure("Critical escalation failed: " + escalationResult.getError().orElse("Unknown error"));
+        }
+
+        // Create escalation response
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                criticalMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                false,
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        logger.info("Critical degradation escalation executed successfully for call {}", call.getId());
+        return Result.success(response);
+    }
+
+    /**
      * Finalizes the voice pipeline when a call ends.
      * Cleans up conversation mapping and exports metrics.
      *
@@ -589,7 +834,9 @@ public class VoiceProcessingOrchestrator {
 
             ErrorTracker errorTracker = errorTrackers.remove(streamSid);
             if (errorTracker != null && errorTracker.totalErrors > 0) {
-                logger.info("Total errors for stream {}: {}", streamSid, errorTracker.totalErrors);
+                logger.info("Error summary for stream {}: totalErrors={}, degradationLevel={}, ttsFallbacks={}",
+                        streamSid, errorTracker.totalErrors, errorTracker.getDegradationLevel(),
+                        errorTracker.ttsFallbackCount);
             }
 
         } finally {

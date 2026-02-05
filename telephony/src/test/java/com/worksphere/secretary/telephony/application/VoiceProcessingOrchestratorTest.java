@@ -32,6 +32,9 @@ class VoiceProcessingOrchestratorTest {
     private SpeechSynthesisService speechSynthesisService;
 
     @Mock
+    private TwilioTTSFallbackService twilioTTSFallbackService;
+
+    @Mock
     private CallRepository callRepository;
 
     @Mock
@@ -58,6 +61,7 @@ class VoiceProcessingOrchestratorTest {
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
+                twilioTTSFallbackService,
                 callRepository,
                 sessionRepository,
                 properties,

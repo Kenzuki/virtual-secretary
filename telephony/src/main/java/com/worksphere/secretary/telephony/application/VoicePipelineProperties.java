@@ -114,6 +114,25 @@ public class VoicePipelineProperties {
     @Min(5)
     private long silencePromptTimeoutSeconds = 15;
 
+    /**
+     * Message to offer escalation when at moderate degradation level.
+     */
+    @NotBlank
+    private String degradationEscalationOfferMessage =
+            "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?";
+
+    /**
+     * Message to use when forcing escalation at critical degradation level.
+     */
+    @NotBlank
+    private String criticalDegradationMessage =
+            "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.";
+
+    /**
+     * Enable proactive escalation offer at moderate degradation level.
+     */
+    private boolean enableProactiveEscalationOffer = true;
+
     // Getters and setters
 
     public double getMinConfidenceThreshold() {
@@ -242,5 +261,29 @@ public class VoicePipelineProperties {
 
     public void setSilencePromptTimeoutSeconds(long silencePromptTimeoutSeconds) {
         this.silencePromptTimeoutSeconds = silencePromptTimeoutSeconds;
+    }
+
+    public String getDegradationEscalationOfferMessage() {
+        return degradationEscalationOfferMessage;
+    }
+
+    public void setDegradationEscalationOfferMessage(String degradationEscalationOfferMessage) {
+        this.degradationEscalationOfferMessage = degradationEscalationOfferMessage;
+    }
+
+    public String getCriticalDegradationMessage() {
+        return criticalDegradationMessage;
+    }
+
+    public void setCriticalDegradationMessage(String criticalDegradationMessage) {
+        this.criticalDegradationMessage = criticalDegradationMessage;
+    }
+
+    public boolean isEnableProactiveEscalationOffer() {
+        return enableProactiveEscalationOffer;
+    }
+
+    public void setEnableProactiveEscalationOffer(boolean enableProactiveEscalationOffer) {
+        this.enableProactiveEscalationOffer = enableProactiveEscalationOffer;
     }
 }

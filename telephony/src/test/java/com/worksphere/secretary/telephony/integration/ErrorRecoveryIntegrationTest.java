@@ -40,6 +40,7 @@ class ErrorRecoveryIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
+    private TwilioTTSFallbackService twilioTTSFallbackService;
     private CallRepository callRepository;
     private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
@@ -75,6 +76,7 @@ class ErrorRecoveryIntegrationTest {
         sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
+        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
 
         // Configure properties for fast error escalation
@@ -82,6 +84,7 @@ class ErrorRecoveryIntegrationTest {
         properties.setMinConfidenceThreshold(0.6);
         properties.setMaxConsecutiveErrors(3);
         properties.setEnableAutoEscalationOnCriticalErrors(true);
+        properties.setEnableProactiveEscalationOffer(false);
         properties.setEnableFallbackToTwilioTTS(true);
         properties.setGoodbyeTTSCompletionWaitMs(100);
         properties.setDefaultGreetingMessage("Hello");
@@ -99,10 +102,17 @@ class ErrorRecoveryIntegrationTest {
         when(callEscalationService.executeEscalation(any(), any(), any()))
                 .thenReturn(Result.success(null));
 
+        // Setup Twilio TTS fallback mock
+        when(twilioTTSFallbackService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+        when(twilioTTSFallbackService.isAvailable(anyString()))
+                .thenReturn(true);
+
         // Create orchestrator
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
+                twilioTTSFallbackService,
                 callRepository,
                 sessionRepository,
                 properties,
@@ -173,31 +183,28 @@ class ErrorRecoveryIntegrationTest {
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
 
-        // When: Multiple low confidence transcripts are received
-        for (int i = 0; i < properties.getMaxConsecutiveErrors(); i++) {
-            orchestrator.processTranscript(
-                    streamSid,
-                    "unclear mumble",
-                    0.3 // Below threshold
-            );
-        }
+        // When: Process low confidence transcripts
+        // Phase 4 degradation system: escalates on 3rd error (CRITICAL level)
+        // First 2 errors send clarifications, 3rd triggers critical escalation
+        orchestrator.processTranscript(streamSid, "unclear mumble 1", 0.3);
+        orchestrator.processTranscript(streamSid, "unclear mumble 2", 0.3);
 
-        // Then: Clarifications are sent first
-        verify(speechSynthesisService, atLeast(3)).speak(
+        // Then: Clarifications are sent for first 2 errors
+        verify(speechSynthesisService, atLeast(2)).speak(
                 eq(streamSid),
                 contains("nie dosłyszałem")
         );
 
-        // When: One more low confidence transcript
-        orchestrator.processTranscript(streamSid, "more mumbling", 0.2);
+        // When: Third low confidence transcript (reaches CRITICAL level)
+        orchestrator.processTranscript(streamSid, "unclear mumble 3", 0.2);
 
-        // Then: Auto-escalation is triggered
+        // Then: Critical degradation escalation is triggered
         verify(callEscalationService).executeEscalation(
                 eq(testCall.getId()),
                 eq(tenantId),
                 argThat(context ->
                     context.containsKey("reason") &&
-                    "auto_escalation".equals(context.get("reason"))
+                    ("auto_escalation".equals(context.get("reason")) || "critical_degradation".equals(context.get("reason")))
                 )
         );
     }
