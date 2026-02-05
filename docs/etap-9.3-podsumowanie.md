@@ -270,19 +270,54 @@ return bestMatch from text results;
    - Zaimplementowano semantic search z fallback do text search
    - Dodano performSemanticSearch() z error handling
 
-### **⏳ Sesja 3: Testing & Documentation** (Do Zrobienia)
+### **✅ Sesja 3 - Part 1: Unit Tests (Telephony)** (2026-02-05, ~2h)
+
+**Ukończone zadania:**
+7. ✅ **TwilioCallManagerTest** (18 testów)
+   - Test redirectCall() z sukcesem i retry scenarios
+   - Test hangupCall() operations
+   - Test walidacji numerów E.164
+   - Test formatowania numerów telefonu
+   - Weryfikacja retry logic i error handling
+
+8. ✅ **CallEscalationServiceTest** (18 testów)
+   - Test wyboru strategii na podstawie EscalationPolicy
+   - Test tworzenia sesji i persistence
+   - Test error handling (call not found, tenant not found, terminal state)
+   - Test fallback do IMMEDIATE_HANGUP gdy policy disabled
+   - Test wykonania wszystkich 4 strategii
+
+9. ✅ **Escalation Strategy Tests** (15 testów w 4 plikach)
+   - TransferToNumberStrategyTest - transfer z fallback do voicemail
+   - VoicemailStrategyTest - recording voicemail
+   - TakeMessageStrategyTest - recording message
+   - ImmediateHangupStrategyTest - immediate hangup
+
+**Bug fixes:**
+- ✅ Naprawiono VoiceProcessingOrchestratorTest (dodano CallEscalationService dependency)
+- ✅ Naprawiono Result<Void> handling w testach
+- ✅ Naprawiono MockedStatic usage dla Twilio SDK
+
+**Pliki utworzone:** 6 nowych plików testowych (~1170 LOC)
+**Commit:** `9517721` - "test(etap-9.3): add unit tests for telephony module"
+
+### **⏳ Sesja 3 - Part 2: Unit Tests (Actions) & Integration Tests** (Do Zrobienia)
 
 **Pozostałe zadania:**
-7. ⏳ **Zadanie #15** - Unit tests (~2h)
-   - TwilioCallManagerTest, CallEscalationServiceTest
-   - Strategy tests (4 klasy)
-   - Action tests (CheckAvailabilityAction, CreateBookingAction, LookupFAQAction)
+10. ⏳ **Action Unit Tests** (~1.5h)
+    - CheckAvailabilityActionTest (z ServiceRepository)
+    - CreateBookingActionTest (z Customer lookup)
+    - LookupFAQActionTest (semantic search fallback)
 
-8. ⏳ **Zadanie #15** - Integration tests (~1h)
-   - EscalationFlowIntegrationTest (end-to-end)
-   - ActionIntegrationTest (z real repositories)
+11. ⏳ **Integration Tests** (~1h)
+    - EscalationFlowIntegrationTest (end-to-end)
+    - ActionIntegrationTest (z real repositories)
 
-9. ⏳ Dokumentacja README w każdym module
+12. ⏳ **Dokumentacja README** (~0.5h)
+    - telephony/README.md
+    - booking/README.md
+    - knowledge/README.md
+    - conversation/README.md (update)
 
 ---
 
@@ -304,8 +339,15 @@ return bestMatch from text results;
   - Brak embeddings w bazie
 - ✅ Metadata zawiera informację o metodzie wyszukiwania (semantic vs text) i similarity score
 
-### ⏳ Po Sesji 3 (Tests) - DO ZROBIENIA:
-- ⏳ Wszystkie unit testy pass
+### ✅ Po Sesji 3 - Part 1 (Telephony Unit Tests):
+- ✅ 51 testów telephony module - wszystkie pass
+- ✅ TwilioCallManager fully tested (18 tests)
+- ✅ CallEscalationService fully tested (18 tests)
+- ✅ Wszystkie 4 strategie eskalacji tested (15 tests)
+- ✅ Bug fixes dla istniejących testów
+
+### ⏳ Po Sesji 3 - Part 2 (Actions & Integration) - DO ZROBIENIA:
+- ⏳ Action unit testy (CheckAvailability, CreateBooking, LookupFAQ)
 - ⏳ Integration testy potwierdzają flow end-to-end
 - ⏳ >85% code coverage dla nowego kodu
 
@@ -495,13 +537,23 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 ## 📊 Statystyki
 
-**Status:** 14/15 zadań ukończonych (93%)
-**Pozostało:** Zadanie #15 (Testy) - do zrobienia w osobnej sesji
-**Czas pracy całkowity:** ~4.5h (Sesja 0: 2.5h, Sesja 1: 1.5h, Sesja 2: 0.5h)
-**Linie kodu:** ~3500 LOC nowego kodu
-**Pliki utworzone:** 23 nowe pliki
-**Pliki zmodyfikowane:** 9 istniejących plików
+**Status:** 14/15 zadań ukończonych - część testów w trakcie (87%)
+**Pozostało:**
+- 3 Action unit tests (CheckAvailability, CreateBooking, LookupFAQ)
+- 2 Integration tests (EscalationFlow, ActionIntegration)
+- Dokumentacja README
+
+**Czas pracy całkowity:** ~6.5h
+- Sesja 0: 2.5h (Infrastructure)
+- Sesja 1: 1.5h (Core Functionality)
+- Sesja 2: 0.5h (Semantic Search)
+- Sesja 3 - Part 1: 2h (Telephony Unit Tests)
+
+**Linie kodu:** ~4700 LOC nowego kodu (3500 production + 1200 tests)
+**Pliki utworzone:** 29 nowe pliki (23 production + 6 tests)
+**Pliki zmodyfikowane:** 10 istniejących plików (9 production + 1 test)
 **Migracje DB:** 3 migracje (V18, V19, V20)
+**Testy:** 51 unit tests passing (telephony module)
 
 ---
 
@@ -514,11 +566,14 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 ---
 
 **Data rozpoczęcia:** 2026-02-04
-**Data ukończenia:** 2026-02-05
-**Wersja:** 2.0 (93% ukończone - tylko testy pozostały)
+**Data ostatniej aktualizacji:** 2026-02-05
+**Wersja:** 3.0 (87% ukończone - testy częściowo, dokumentacja pozostała)
 **Autor:** Claude Sonnet 4.5
 
-**Status:** ✅ Core Functionality i Semantic Search ukończone!
-**Pozostało:** Sesja 3 (Testy) do zrobienia w osobnej sesji
+**Status:** ✅ Core Functionality, Semantic Search i Telephony Unit Tests ukończone!
+**Pozostało:**
+- Sesja 3 - Part 2: Action unit tests (3 pliki)
+- Sesja 3 - Part 2: Integration tests (2 pliki)
+- Sesja 3 - Part 2: Documentation (README files)
 
-🎉 **Sukces!** Wszystkie funkcjonalne zadania zrealizowane!
+🎉 **Postęp:** 51 testów przechodzi! Infrastructure i testy eskalacji gotowe!
