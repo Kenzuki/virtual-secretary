@@ -38,6 +38,9 @@ class VoiceProcessingOrchestratorTest {
     @Mock
     private MediaStreamSessionRepository sessionRepository;
 
+    @Mock
+    private CallEscalationService callEscalationService;
+
     private VoicePipelineProperties properties;
     private VoiceProcessingOrchestrator orchestrator;
 
@@ -59,7 +62,8 @@ class VoiceProcessingOrchestratorTest {
                 speechSynthesisService,
                 callRepository,
                 sessionRepository,
-                properties
+                properties,
+                callEscalationService
         );
     }
 
