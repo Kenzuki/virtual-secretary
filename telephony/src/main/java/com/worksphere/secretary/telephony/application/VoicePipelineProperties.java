@@ -56,6 +56,64 @@ public class VoicePipelineProperties {
      */
     private boolean enableGracefulDegradation = true;
 
+    /**
+     * Default greeting message to use when AI generation fails.
+     */
+    @NotBlank
+    private String defaultGreetingMessage = "Witam w wirtualnym sekretariacie. W czym mogę pomóc?";
+
+    /**
+     * Whether to use AI-generated contextual greetings.
+     * If false, always uses defaultGreetingMessage.
+     */
+    private boolean useAIGeneratedGreeting = true;
+
+    /**
+     * Default goodbye message to use.
+     */
+    @NotBlank
+    private String defaultGoodbyeMessage = "Dziękuję za rozmowę. Do widzenia!";
+
+    /**
+     * Wait time in milliseconds for TTS to complete before call termination.
+     */
+    @Min(0)
+    private long goodbyeTTSCompletionWaitMs = 3000;
+
+    /**
+     * Maximum consecutive errors before auto-escalation.
+     */
+    @Min(1)
+    private int maxConsecutiveErrors = 3;
+
+    /**
+     * Enable fallback to Twilio TTS when ElevenLabs fails.
+     */
+    private boolean enableFallbackToTwilioTTS = true;
+
+    /**
+     * Enable auto-escalation on critical errors.
+     */
+    private boolean enableAutoEscalationOnCriticalErrors = true;
+
+    /**
+     * Maximum conversation duration in seconds before timeout.
+     */
+    @Min(60)
+    private long conversationTimeoutSeconds = 300;
+
+    /**
+     * User silence timeout in seconds before prompting.
+     */
+    @Min(5)
+    private long userSilenceTimeoutSeconds = 30;
+
+    /**
+     * Timeout in seconds to wait for response after silence prompt.
+     */
+    @Min(5)
+    private long silencePromptTimeoutSeconds = 15;
+
     // Getters and setters
 
     public double getMinConfidenceThreshold() {
@@ -104,5 +162,85 @@ public class VoicePipelineProperties {
 
     public void setEnableGracefulDegradation(boolean enableGracefulDegradation) {
         this.enableGracefulDegradation = enableGracefulDegradation;
+    }
+
+    public String getDefaultGreetingMessage() {
+        return defaultGreetingMessage;
+    }
+
+    public void setDefaultGreetingMessage(String defaultGreetingMessage) {
+        this.defaultGreetingMessage = defaultGreetingMessage;
+    }
+
+    public boolean isUseAIGeneratedGreeting() {
+        return useAIGeneratedGreeting;
+    }
+
+    public void setUseAIGeneratedGreeting(boolean useAIGeneratedGreeting) {
+        this.useAIGeneratedGreeting = useAIGeneratedGreeting;
+    }
+
+    public String getDefaultGoodbyeMessage() {
+        return defaultGoodbyeMessage;
+    }
+
+    public void setDefaultGoodbyeMessage(String defaultGoodbyeMessage) {
+        this.defaultGoodbyeMessage = defaultGoodbyeMessage;
+    }
+
+    public long getGoodbyeTTSCompletionWaitMs() {
+        return goodbyeTTSCompletionWaitMs;
+    }
+
+    public void setGoodbyeTTSCompletionWaitMs(long goodbyeTTSCompletionWaitMs) {
+        this.goodbyeTTSCompletionWaitMs = goodbyeTTSCompletionWaitMs;
+    }
+
+    public int getMaxConsecutiveErrors() {
+        return maxConsecutiveErrors;
+    }
+
+    public void setMaxConsecutiveErrors(int maxConsecutiveErrors) {
+        this.maxConsecutiveErrors = maxConsecutiveErrors;
+    }
+
+    public boolean isEnableFallbackToTwilioTTS() {
+        return enableFallbackToTwilioTTS;
+    }
+
+    public void setEnableFallbackToTwilioTTS(boolean enableFallbackToTwilioTTS) {
+        this.enableFallbackToTwilioTTS = enableFallbackToTwilioTTS;
+    }
+
+    public boolean isEnableAutoEscalationOnCriticalErrors() {
+        return enableAutoEscalationOnCriticalErrors;
+    }
+
+    public void setEnableAutoEscalationOnCriticalErrors(boolean enableAutoEscalationOnCriticalErrors) {
+        this.enableAutoEscalationOnCriticalErrors = enableAutoEscalationOnCriticalErrors;
+    }
+
+    public long getConversationTimeoutSeconds() {
+        return conversationTimeoutSeconds;
+    }
+
+    public void setConversationTimeoutSeconds(long conversationTimeoutSeconds) {
+        this.conversationTimeoutSeconds = conversationTimeoutSeconds;
+    }
+
+    public long getUserSilenceTimeoutSeconds() {
+        return userSilenceTimeoutSeconds;
+    }
+
+    public void setUserSilenceTimeoutSeconds(long userSilenceTimeoutSeconds) {
+        this.userSilenceTimeoutSeconds = userSilenceTimeoutSeconds;
+    }
+
+    public long getSilencePromptTimeoutSeconds() {
+        return silencePromptTimeoutSeconds;
+    }
+
+    public void setSilencePromptTimeoutSeconds(long silencePromptTimeoutSeconds) {
+        this.silencePromptTimeoutSeconds = silencePromptTimeoutSeconds;
     }
 }

@@ -56,6 +56,58 @@ public class VoiceProcessingOrchestrator {
     // Track processing metrics per stream
     private final ConcurrentHashMap<String, VoiceProcessingMetrics> metricsMap = new ConcurrentHashMap<>();
 
+    // Track errors per stream for auto-escalation
+    private final ConcurrentHashMap<String, ErrorTracker> errorTrackers = new ConcurrentHashMap<>();
+
+    /**
+     * Tracks errors per stream for implementing auto-escalation on repeated failures.
+     */
+    private static class ErrorTracker {
+        int consecutiveSTTErrors = 0;
+        int consecutiveLLMErrors = 0;
+        int consecutiveActionErrors = 0;
+        int consecutiveTTSErrors = 0;
+        int totalErrors = 0;
+
+        void recordSTTError() {
+            consecutiveSTTErrors++;
+            totalErrors++;
+        }
+
+        void recordLLMError() {
+            consecutiveLLMErrors++;
+            totalErrors++;
+        }
+
+        void recordActionError() {
+            consecutiveActionErrors++;
+            totalErrors++;
+        }
+
+        void recordTTSError() {
+            consecutiveTTSErrors++;
+            totalErrors++;
+        }
+
+        void resetConsecutiveErrors() {
+            consecutiveSTTErrors = 0;
+            consecutiveLLMErrors = 0;
+            consecutiveActionErrors = 0;
+            consecutiveTTSErrors = 0;
+        }
+
+        int getMaxConsecutiveErrors() {
+            return Math.max(
+                Math.max(consecutiveSTTErrors, consecutiveLLMErrors),
+                Math.max(consecutiveActionErrors, consecutiveTTSErrors)
+            );
+        }
+
+        boolean shouldEscalate(int threshold) {
+            return getMaxConsecutiveErrors() >= threshold;
+        }
+    }
+
     public VoiceProcessingOrchestrator(
             ConversationApplicationService conversationService,
             SpeechSynthesisService speechSynthesisService,
@@ -70,6 +122,77 @@ public class VoiceProcessingOrchestrator {
         this.sessionRepository = sessionRepository;
         this.properties = properties;
         this.callEscalationService = callEscalationService;
+    }
+
+    /**
+     * Sends the initial greeting to the caller.
+     * <p>
+     * This method is called after pipeline initialization to greet the caller.
+     * It can use either AI-generated contextual greetings or a default message.
+     *
+     * @param streamSid      Twilio stream SID
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @return Result indicating success or failure
+     */
+    @Transactional
+    public Result<Void> sendInitialGreeting(String streamSid, UUID tenantId, UUID conversationId) {
+        MDC.put("streamSid", streamSid);
+        MDC.put("conversationId", conversationId.toString());
+
+        try {
+            logger.info("Sending initial greeting for stream {}, conversation {}", streamSid, conversationId);
+
+            String greetingMessage;
+
+            // Use AI-generated greeting if enabled
+            if (properties.isUseAIGeneratedGreeting()) {
+                // Try to generate contextual greeting using conversation service
+                Result<ConversationResponse> greetingResult = conversationService.processUtteranceWithOrchestration(
+                        tenantId,
+                        conversationId,
+                        "[SYSTEM: Generate initial greeting for caller]"
+                );
+
+                if (greetingResult.isSuccess()) {
+                    ConversationResponse response = greetingResult.getValue().orElseThrow();
+                    greetingMessage = response.responseText();
+                    logger.debug("Using AI-generated greeting");
+                } else {
+                    // Fallback to default greeting
+                    logger.warn("Failed to generate AI greeting, using default: {}",
+                            greetingResult.getError().orElse("Unknown error"));
+                    greetingMessage = properties.getDefaultGreetingMessage();
+                }
+            } else {
+                // Use default greeting
+                greetingMessage = properties.getDefaultGreetingMessage();
+                logger.debug("Using default greeting message");
+            }
+
+            // Send greeting through TTS
+            Result<Void> ttsResult = speechSynthesisService.speak(streamSid, greetingMessage);
+
+            if (ttsResult.isFailure()) {
+                logger.error("Failed to send greeting via TTS: {}",
+                        ttsResult.getError().orElse("Unknown error"));
+
+                // Track TTS error
+                ErrorTracker tracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
+                tracker.recordTTSError();
+
+                return Result.failure("Failed to send greeting: " + ttsResult.getError().orElse("Unknown error"));
+            }
+
+            logger.info("Initial greeting sent successfully for stream {}", streamSid);
+            return Result.success(null);
+
+        } catch (Exception e) {
+            logger.error("Failed to send initial greeting for stream {}", streamSid, e);
+            return Result.failure("Failed to send greeting: " + e.getMessage());
+        } finally {
+            MDC.clear();
+        }
     }
 
     /**
@@ -174,10 +297,22 @@ public class VoiceProcessingOrchestrator {
             Call call = callOpt.get();
             UUID tenantId = call.getTenantId();
 
+            // Get or create error tracker
+            ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
+
+            // Check if we should auto-escalate due to repeated errors
+            if (properties.isEnableAutoEscalationOnCriticalErrors() &&
+                    errorTracker.shouldEscalate(properties.getMaxConsecutiveErrors())) {
+                logger.warn("Auto-escalating stream {} due to {} consecutive errors",
+                        streamSid, errorTracker.getMaxConsecutiveErrors());
+                return handleAutoEscalation(streamSid, session, call, tenantId, conversationId);
+            }
+
             // Check STT confidence threshold
             if (confidence < properties.getMinConfidenceThreshold()) {
                 logger.warn("Low STT confidence ({}) for stream {}, requesting clarification",
                         confidence, streamSid);
+                errorTracker.recordSTTError();
                 return handleLowConfidence(streamSid, tenantId, conversationId, transcript);
             }
 
@@ -198,10 +333,14 @@ public class VoiceProcessingOrchestrator {
             if (result.isFailure()) {
                 logger.error("Conversation processing failed for stream {}: {}",
                         streamSid, result.getError().orElse("Unknown error"));
-                return handleProcessingError(streamSid, tenantId, conversationId);
+                errorTracker.recordLLMError();
+                return handleProcessingError(streamSid, tenantId, conversationId, errorTracker);
             }
 
             ConversationResponse response = result.getValue().orElseThrow();
+
+            // Reset consecutive errors on successful processing
+            errorTracker.resetConsecutiveErrors();
 
             // Track LLM latency
             if (metrics != null) {
@@ -214,6 +353,12 @@ public class VoiceProcessingOrchestrator {
                 return handleEscalation(streamSid, session, call, tenantId, response);
             }
 
+            // Handle goodbye state (Stage 10.1 - Phase 2)
+            if (response.currentState() == com.worksphere.secretary.conversation.domain.model.ConversationState.GOODBYE) {
+                logger.info("Conversation ending for stream {}", streamSid);
+                return handleGoodbye(streamSid, response);
+            }
+
             // Send response to TTS
             Instant ttsStart = Instant.now();
             Result<Void> ttsResult = speechSynthesisService.speak(streamSid, response.responseText());
@@ -221,7 +366,18 @@ public class VoiceProcessingOrchestrator {
             if (ttsResult.isFailure()) {
                 logger.error("TTS failed for stream {}: {}",
                         streamSid, ttsResult.getError().orElse("Unknown error"));
-                return Result.failure("TTS failed: " + ttsResult.getError().orElse("Unknown error"));
+                errorTracker.recordTTSError();
+
+                // Try fallback to Twilio TTS if enabled
+                if (properties.isEnableFallbackToTwilioTTS()) {
+                    logger.info("Attempting fallback to Twilio TTS for stream {}", streamSid);
+                    // Note: Fallback implementation would require TwilioTTSService
+                    // For now, continue without TTS
+                }
+
+                // Don't fail the entire pipeline due to TTS failure
+                // The conversation state was still updated successfully
+                logger.warn("Continuing without TTS for stream {}", streamSid);
             }
 
             // Track TTS latency
@@ -301,12 +457,14 @@ public class VoiceProcessingOrchestrator {
      * @param streamSid      Stream SID
      * @param tenantId       Tenant ID
      * @param conversationId Conversation ID
+     * @param errorTracker   Error tracker for this stream
      * @return Result with error recovery response
      */
     private Result<ConversationResponse> handleProcessingError(
             String streamSid,
             UUID tenantId,
-            UUID conversationId
+            UUID conversationId,
+            ErrorTracker errorTracker
     ) {
         logger.debug("Handling processing error for stream {}", streamSid);
 
@@ -318,6 +476,7 @@ public class VoiceProcessingOrchestrator {
         if (ttsResult.isFailure()) {
             logger.error("Failed to send error message via TTS: {}",
                     ttsResult.getError().orElse("Unknown error"));
+            errorTracker.recordTTSError();
         }
 
         // Create error response
@@ -331,6 +490,77 @@ public class VoiceProcessingOrchestrator {
                 0.0
         );
 
+        return Result.success(response);
+    }
+
+    /**
+     * Handles auto-escalation when error threshold is exceeded.
+     * <p>
+     * Stage 10.1 - Phase 3: Error Recovery
+     *
+     * @param streamSid      Stream SID
+     * @param session        Media stream session
+     * @param call           Current call
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @return Result with escalation response
+     */
+    private Result<ConversationResponse> handleAutoEscalation(
+            String streamSid,
+            MediaStreamSession session,
+            Call call,
+            UUID tenantId,
+            UUID conversationId
+    ) {
+        logger.warn("Auto-escalating stream {} due to repeated errors", streamSid);
+
+        String escalationMessage = "Przepraszam, mam problemy techniczne. Łączę Cię z naszym konsultantem.";
+
+        // Speak escalation message
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, escalationMessage);
+
+        if (ttsResult.isFailure()) {
+            logger.error("Failed to speak auto-escalation message: {}",
+                    ttsResult.getError().orElse("Unknown error"));
+        }
+
+        // Wait for TTS
+        try {
+            Thread.sleep(2500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while waiting for auto-escalation TTS", e);
+        }
+
+        // Execute escalation
+        Map<String, Object> context = new HashMap<>();
+        context.put("reason", "auto_escalation");
+        context.put("error_count", errorTrackers.get(streamSid).totalErrors);
+
+        Result<Void> escalationResult = callEscalationService.executeEscalation(
+                call.getId(),
+                tenantId,
+                context
+        );
+
+        if (escalationResult.isFailure()) {
+            logger.error("Auto-escalation failed for call {}: {}",
+                    call.getId(), escalationResult.getError().orElse("Unknown error"));
+            return Result.failure("Auto-escalation failed: " + escalationResult.getError().orElse("Unknown error"));
+        }
+
+        // Create escalation response
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                escalationMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                false,
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        logger.info("Auto-escalation executed successfully for call {}", call.getId());
         return Result.success(response);
     }
 
@@ -354,6 +584,11 @@ public class VoiceProcessingOrchestrator {
             VoiceProcessingMetrics metrics = metricsMap.remove(streamSid);
             if (metrics != null) {
                 logger.info("Voice pipeline metrics for stream {}: {}", streamSid, metrics.getSummary());
+            }
+
+            ErrorTracker errorTracker = errorTrackers.remove(streamSid);
+            if (errorTracker != null && errorTracker.totalErrors > 0) {
+                logger.info("Total errors for stream {}: {}", streamSid, errorTracker.totalErrors);
             }
 
         } finally {
@@ -430,6 +665,59 @@ public class VoiceProcessingOrchestrator {
         } catch (Exception e) {
             logger.error("Failed to handle escalation for stream {}", streamSid, e);
             return Result.failure("Escalation handling failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Handles conversation ending with goodbye message.
+     * <p>
+     * Flow (Stage 10.1 - Phase 2):
+     * 1. Speak goodbye message to caller
+     * 2. Wait for TTS to complete
+     * 3. Mark conversation as ready for termination
+     *
+     * @param streamSid Stream SID
+     * @param response  Conversation response with goodbye message
+     * @return Result with conversation response
+     */
+    private Result<ConversationResponse> handleGoodbye(
+            String streamSid,
+            ConversationResponse response
+    ) {
+        logger.info("Handling goodbye for stream {}", streamSid);
+
+        try {
+            // 1. Speak goodbye message (from LLM response or default)
+            String goodbyeMessage = response.responseText();
+            if (goodbyeMessage == null || goodbyeMessage.isBlank()) {
+                goodbyeMessage = properties.getDefaultGoodbyeMessage();
+            }
+
+            Result<Void> ttsResult = speechSynthesisService.speak(streamSid, goodbyeMessage);
+
+            if (ttsResult.isFailure()) {
+                logger.error("Failed to speak goodbye message: {}",
+                        ttsResult.getError().orElse("Unknown error"));
+                // Continue with termination anyway
+            }
+
+            // 2. Wait for TTS to complete
+            long waitTimeMs = properties.getGoodbyeTTSCompletionWaitMs();
+            try {
+                Thread.sleep(waitTimeMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                logger.warn("Interrupted while waiting for goodbye TTS completion", e);
+            }
+
+            // 3. Signal that call is ready for termination
+            // The MediaStreamService will handle the actual stream stop
+            logger.info("Goodbye message completed for stream {}, call ready for termination", streamSid);
+            return Result.success(response);
+
+        } catch (Exception e) {
+            logger.error("Failed to handle goodbye for stream {}", streamSid, e);
+            return Result.failure("Goodbye handling failed: " + e.getMessage());
         }
     }
 

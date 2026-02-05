@@ -114,21 +114,24 @@ public class MediaStreamService {
             // Initialize STT
             speechProcessingService.initializeForSession(streamSid, session.getCallId());
 
-            // Initialize TTS
+            // Load call for initialization (needed for TTS and greeting)
             Optional<Call> callOpt = callRepository.findById(session.getCallId());
-            if (callOpt.isPresent()) {
-                Call call = callOpt.get();
-                TenantId tenantId = new TenantId(call.getTenantId());
-                Result<Void> ttsResult = speechSynthesisService.initializeForSession(
-                        streamSid,
-                        session.getCallId(),
-                        tenantId
-                );
-                if (ttsResult.isFailure()) {
-                    logger.error("Failed to initialize TTS: {}", ttsResult.getError().orElse("Unknown error"));
-                }
-            } else {
-                logger.error("Call not found for TTS initialization: callId={}", session.getCallId());
+            if (callOpt.isEmpty()) {
+                logger.error("Call not found for initialization: callId={}", session.getCallId());
+                return;
+            }
+
+            Call call = callOpt.get();
+
+            // Initialize TTS
+            TenantId tenantId = new TenantId(call.getTenantId());
+            Result<Void> ttsResult = speechSynthesisService.initializeForSession(
+                    streamSid,
+                    session.getCallId(),
+                    tenantId
+            );
+            if (ttsResult.isFailure()) {
+                logger.error("Failed to initialize TTS: {}", ttsResult.getError().orElse("Unknown error"));
             }
 
             // Initialize Voice Pipeline (Stage 8.3)
@@ -139,6 +142,22 @@ public class MediaStreamService {
                         pipelineResult.getError().orElse("Unknown error"));
             } else {
                 logger.debug("Voice pipeline initialized successfully");
+
+                // Send initial greeting (Stage 10.1 - Phase 1)
+                com.worksphere.secretary.conversation.domain.model.Conversation conversation =
+                        pipelineResult.getValue().orElseThrow();
+                Result<Void> greetingResult = voiceProcessingOrchestrator.sendInitialGreeting(
+                        streamSid,
+                        call.getTenantId(),
+                        conversation.getId()
+                );
+
+                if (greetingResult.isFailure()) {
+                    logger.error("Failed to send initial greeting: {}",
+                            greetingResult.getError().orElse("Unknown error"));
+                } else {
+                    logger.debug("Initial greeting sent successfully");
+                }
             }
 
             logger.info("Media stream activated");

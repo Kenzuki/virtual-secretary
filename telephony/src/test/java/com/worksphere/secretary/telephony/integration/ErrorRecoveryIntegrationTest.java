@@ -1,0 +1,397 @@
+package com.worksphere.secretary.telephony.integration;
+
+import com.worksphere.secretary.conversation.application.ConversationApplicationService;
+import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
+import com.worksphere.secretary.conversation.domain.model.*;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.application.*;
+import com.worksphere.secretary.telephony.domain.model.Call;
+import com.worksphere.secretary.telephony.domain.model.CallDirection;
+import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
+import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
+import com.worksphere.secretary.telephony.repository.CallRepository;
+import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * Integration test for error recovery and auto-escalation.
+ * <p>
+ * Stage 10.1 - Phase 3: Error Recovery
+ * <p>
+ * Tests:
+ * 1. Single errors are handled gracefully
+ * 2. Multiple consecutive errors trigger auto-escalation
+ * 3. TTS failures don't crash the pipeline
+ * 4. LLM failures trigger graceful degradation
+ */
+@DisplayName("Error Recovery Integration Test")
+class ErrorRecoveryIntegrationTest {
+
+    private VoiceProcessingOrchestrator orchestrator;
+    private ConversationApplicationService conversationService;
+    private SpeechSynthesisService speechSynthesisService;
+    private CallRepository callRepository;
+    private MediaStreamSessionRepository sessionRepository;
+    private VoicePipelineProperties properties;
+    private CallEscalationService callEscalationService;
+
+    private UUID tenantId;
+    private UUID callId;
+    private String streamSid;
+    private Call testCall;
+    private MediaStreamSession testSession;
+    private Conversation conversation;
+
+    @BeforeEach
+    void setUp() {
+        // Initialize test data
+        tenantId = UUID.randomUUID();
+        callId = UUID.randomUUID();
+        streamSid = "MS-test-stream-sid";
+
+        // Create test call
+        testCall = Call.initiate(
+                tenantId,
+                TwilioCallSid.of("CA12345678901234567890123456789012"),
+                CallerId.of("+48123456789"),
+                null,
+                CallDirection.INBOUND
+        );
+        testCall.answer(); // Transition to IN_PROGRESS
+
+        // Create test session
+        testSession = MediaStreamSession.start(callId, streamSid, "CA-test-call-sid");
+
+        // Mock dependencies
+        callRepository = mock(CallRepository.class);
+        sessionRepository = mock(MediaStreamSessionRepository.class);
+        conversationService = mock(ConversationApplicationService.class);
+        speechSynthesisService = mock(SpeechSynthesisService.class);
+        callEscalationService = mock(CallEscalationService.class);
+
+        // Configure properties for fast error escalation
+        properties = new VoicePipelineProperties();
+        properties.setMinConfidenceThreshold(0.6);
+        properties.setMaxConsecutiveErrors(3);
+        properties.setEnableAutoEscalationOnCriticalErrors(true);
+        properties.setEnableFallbackToTwilioTTS(true);
+        properties.setGoodbyeTTSCompletionWaitMs(100);
+        properties.setDefaultGreetingMessage("Hello");
+
+        // Setup repository mocks
+        when(callRepository.findById(callId)).thenReturn(Optional.of(testCall));
+        when(sessionRepository.findByStreamSid(streamSid)).thenReturn(Optional.of(testSession));
+
+        // Setup conversation mock
+        conversation = Conversation.start(tenantId, testCall.getCallerId());
+        when(conversationService.startConversation(tenantId, testCall.getCallerId()))
+                .thenReturn(conversation);
+
+        // Setup escalation mock
+        when(callEscalationService.executeEscalation(any(), any(), any()))
+                .thenReturn(Result.success(null));
+
+        // Create orchestrator
+        orchestrator = new VoiceProcessingOrchestrator(
+                conversationService,
+                speechSynthesisService,
+                callRepository,
+                sessionRepository,
+                properties,
+                callEscalationService
+        );
+    }
+
+    @Test
+    @DisplayName("Single LLM error is handled gracefully without escalation")
+    void testSingleLLMErrorRecovery() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        // When: TTS succeeds
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        // And: First LLM call fails
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.failure("Temporary LLM error"));
+
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(
+                streamSid,
+                "Test utterance",
+                0.95
+        );
+
+        // Then: Error is handled gracefully
+        assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
+        ConversationResponse response = result1.getValue().get();
+        assertThat(response.action()).isEqualTo(ConversationAction.ESCALATE);
+
+        // And: No escalation yet (only 1 error)
+        verify(callEscalationService, never()).executeEscalation(any(), any(), any());
+
+        // When: Second call succeeds
+        ConversationResponse successResponse = ConversationResponse.of(
+                conversation.getId(),
+                "Success response",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                new HashMap<>(),
+                0.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.success(successResponse));
+
+        Result<ConversationResponse> result2 = orchestrator.processTranscript(
+                streamSid,
+                "Another utterance",
+                0.95
+        );
+
+        // Then: Success resets error counter
+        assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue().get().action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
+    }
+
+    @Test
+    @DisplayName("Multiple consecutive low confidence transcripts trigger auto-escalation")
+    void testAutoEscalationOnRepeatedLowConfidence() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        // When: Multiple low confidence transcripts are received
+        for (int i = 0; i < properties.getMaxConsecutiveErrors(); i++) {
+            orchestrator.processTranscript(
+                    streamSid,
+                    "unclear mumble",
+                    0.3 // Below threshold
+            );
+        }
+
+        // Then: Clarifications are sent first
+        verify(speechSynthesisService, atLeast(3)).speak(
+                eq(streamSid),
+                contains("nie dosłyszałem")
+        );
+
+        // When: One more low confidence transcript
+        orchestrator.processTranscript(streamSid, "more mumbling", 0.2);
+
+        // Then: Auto-escalation is triggered
+        verify(callEscalationService).executeEscalation(
+                eq(callId),
+                eq(tenantId),
+                argThat(context ->
+                    context.containsKey("reason") &&
+                    "auto_escalation".equals(context.get("reason"))
+                )
+        );
+    }
+
+    @Test
+    @DisplayName("TTS failures don't crash the pipeline")
+    void testTTSFailureRecovery() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        // When: TTS fails
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.failure("TTS service unavailable"));
+
+        // And: LLM succeeds
+        ConversationResponse response = ConversationResponse.of(
+                conversation.getId(),
+                "Response text",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                new HashMap<>(),
+                0.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.success(response));
+
+        Result<ConversationResponse> result = orchestrator.processTranscript(
+                streamSid,
+                "Test utterance",
+                0.95
+        );
+
+        // Then: Pipeline continues despite TTS failure
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
+        assertThat(result.getValue().get().responseText()).isEqualTo("Response text");
+    }
+
+    @Test
+    @DisplayName("Multiple consecutive TTS failures trigger auto-escalation")
+    void testAutoEscalationOnRepeatedTTSFailure() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        // When: TTS consistently fails
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.failure("TTS service down"));
+
+        // And: LLM succeeds
+        ConversationResponse response = ConversationResponse.of(
+                conversation.getId(),
+                "Response text",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                new HashMap<>(),
+                0.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.success(response));
+
+        // When: Multiple transcripts are processed
+        for (int i = 0; i <= properties.getMaxConsecutiveErrors(); i++) {
+            orchestrator.processTranscript(
+                    streamSid,
+                    "Utterance " + i,
+                    0.95
+            );
+        }
+
+        // Then: Auto-escalation is triggered
+        verify(callEscalationService).executeEscalation(
+                eq(callId),
+                eq(tenantId),
+                any()
+        );
+    }
+
+    @Test
+    @DisplayName("Mixed error types accumulate correctly")
+    void testMixedErrorAccumulation() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        // When: Mix of low confidence and LLM errors
+        // Error 1: Low confidence
+        orchestrator.processTranscript(streamSid, "mumble", 0.3);
+
+        // Error 2: LLM failure
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.failure("LLM error"));
+        orchestrator.processTranscript(streamSid, "test", 0.95);
+
+        // Error 3: Low confidence again
+        orchestrator.processTranscript(streamSid, "unclear", 0.2);
+
+        // Then: No escalation yet (different error types)
+        verify(callEscalationService, never()).executeEscalation(any(), any(), any());
+
+        // When: Another low confidence (consecutive threshold reached)
+        orchestrator.processTranscript(streamSid, "more unclear", 0.25);
+        orchestrator.processTranscript(streamSid, "still unclear", 0.28);
+
+        // Then: Auto-escalation triggered
+        verify(callEscalationService).executeEscalation(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Successful processing resets error counters")
+    void testErrorCounterReset() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        // When: Two errors occur
+        orchestrator.processTranscript(streamSid, "unclear1", 0.3);
+        orchestrator.processTranscript(streamSid, "unclear2", 0.25);
+
+        // And: Then a successful processing
+        ConversationResponse response = ConversationResponse.of(
+                conversation.getId(),
+                "Success",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                new HashMap<>(),
+                0.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.success(response));
+
+        orchestrator.processTranscript(streamSid, "clear utterance", 0.95);
+
+        // And: Then more errors
+        orchestrator.processTranscript(streamSid, "unclear3", 0.28);
+        orchestrator.processTranscript(streamSid, "unclear4", 0.32);
+
+        // Then: No escalation (counter was reset after success)
+        verify(callEscalationService, never()).executeEscalation(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Initial greeting failure is handled gracefully")
+    void testGreetingFailureRecovery() {
+        // Given: Pipeline is initialized
+        orchestrator.initializePipeline(streamSid, callId);
+
+        // When: Greeting TTS fails
+        when(speechSynthesisService.speak(eq(streamSid), anyString()))
+                .thenReturn(Result.failure("TTS unavailable"));
+
+        Result<Void> greetingResult = orchestrator.sendInitialGreeting(
+                streamSid,
+                tenantId,
+                conversation.getId()
+        );
+
+        // Then: Failure is returned but pipeline can continue
+        assertThat(greetingResult.isFailure()).isTrue();
+
+        // And: Subsequent processing still works
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        ConversationResponse response = ConversationResponse.of(
+                conversation.getId(),
+                "Response",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                new HashMap<>(),
+                0.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(any(), any(), any()))
+                .thenReturn(Result.success(response));
+
+        Result<ConversationResponse> result = orchestrator.processTranscript(
+                streamSid,
+                "test",
+                0.95
+        );
+
+        assertThat(result.isSuccess()).isTrue();
+    }
+}
