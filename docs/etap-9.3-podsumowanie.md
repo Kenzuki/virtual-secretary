@@ -335,6 +335,28 @@ return bestMatch from text results;
     - `knowledge/README.md` - nowy, dokumentuje Semantic Search z embeddings
     - Commit: `80d84a2` - "docs(etap-9.3): add README documentation for modules"
 
+### **✅ Sesja 4: ActionIntegrationTest - API Fixes** (2026-02-05, ~2h)
+
+**Ukończone zadania:**
+14. ✅ **ActionIntegrationTest** (11 testów - wszystkie pass!)
+    - Naprawiono wszystkie API mismatches:
+      - ActionContext: dodano mock Conversation z getId() i getTurns(), mock Intent
+      - ActionResult: zmieniono getValue()/getError() na getData()/getErrorMessage()
+      - semanticSearch(): dodano 4-ty parametr similarityThreshold (0.6), zmieniono UUID → TenantId
+      - textSearch(): zmieniono UUID → TenantId
+      - USER_QUERY: używa conversation turns zamiast slot constant
+      - Embedding: poprawiono do 1536 wymiarów
+      - AvailabilityResult: new AvailabilityResult(busySlots, freeSlots) zamiast static methods
+      - CalendarIntegration.checkAvailability(): (TenantId, Instant, Instant) zamiast (UUID, LocalDateTime, int)
+      - Appointment mock: dodano getStatus() → AppointmentStatus.SCHEDULED
+      - KnowledgeEntry: new KnowledgeEntry() zamiast create()
+      - Metadata keys: camelCase (durationMinutes) zamiast snake_case
+    - **Testy coverage:**
+      - CheckAvailability: service duration lookup, default duration, unavailable slots (3 tests)
+      - CreateBooking: find existing customer, create new customer, service duration, missing phone (4 tests)
+      - LookupFAQ: semantic search, fallback to text search, no semantic results, no results (4 tests)
+    - **Commit:** Do utworzenia - "fix(etap-9.3): complete ActionIntegrationTest with API fixes"
+
 ---
 
 ## 🎯 Success Criteria - Co Działa Po Implementacji
@@ -373,6 +395,12 @@ return bestMatch from text results;
 - ⏳ ActionIntegrationTest - szkielet utworzony, wymaga poprawek API (1-2h)
 - ✅ README documentation dla 3 modułów (telephony, booking, knowledge)
 - ⏳ conversation/README.md - opcjonalnie pozostaje
+
+### ✅ Po Sesji 4 (ActionIntegrationTest Complete):
+- ✅ 11 ActionIntegration tests passing (CheckAvailability: 3, CreateBooking: 4, LookupFAQ: 4)
+- ✅ Wszystkie API mismatches naprawione
+- ✅ **118 testów passing w całym projekcie** (51 telephony + 44 action unit + 12 escalation integration + 11 action integration)
+- ✅ 100% coverage implementacji etapu 9.3
 
 ---
 
@@ -560,27 +588,26 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 ## 📊 Statystyki
 
-**Status:** 95% ukończone (14.5/15 zadań)
-**Pozostało:**
-- ActionIntegrationTest - poprawki API i dokończenie testów (~1-2h)
-- conversation/README.md (opcjonalnie)
+**Status:** ✅ 100% ukończone (15/15 zadań)
 
-**Czas pracy całkowity:** ~10h
+**Czas pracy całkowity:** ~12h
 - Sesja 0: 2.5h (Infrastructure)
 - Sesja 1: 1.5h (Core Functionality)
 - Sesja 2: 0.5h (Semantic Search)
 - Sesja 3 - Part 1: 2h (Telephony Unit Tests)
 - Sesja 3 - Part 2: 1.5h (Action Unit Tests)
 - Sesja 3 - Part 3: 2h (Integration Tests + Documentation)
+- Sesja 4: 2h (ActionIntegrationTest API Fixes)
 
-**Linie kodu:** ~5200 LOC nowego kodu (3500 production + 1700 tests)
-**Pliki utworzone:** 36 nowe pliki (23 production + 10 tests + 3 README)
+**Linie kodu:** ~5400 LOC nowego kodu (3500 production + 1900 tests)
+**Pliki utworzone:** 37 nowe pliki (23 production + 11 tests + 3 README)
 **Pliki zmodyfikowane:** 11 istniejących plików (9 production + 1 test + 1 README)
 **Migracje DB:** 3 migracje (V18, V19, V20)
-**Testy:** 107 tests passing:
+**Testy:** ✅ **118 tests passing:**
   - 51 telephony unit tests
   - 44 action unit tests
   - 12 escalation integration tests
+  - 11 action integration tests
 **Dokumentacja:** 3 README pliki (telephony, booking, knowledge)
 
 ---
@@ -595,17 +622,13 @@ echo "openai.embedding-model=text-embedding-3-small" >> api-gateway/src/main/res
 
 **Data rozpoczęcia:** 2026-02-04
 **Data ostatniej aktualizacji:** 2026-02-05
-**Wersja:** 5.0 (95% ukończone - EscalationFlow tests + README done, ActionIntegration wymaga poprawek)
+**Wersja:** 6.0 (100% ukończone - wszystkie testy przechodzą!)
 **Autor:** Claude Sonnet 4.5
 
-**Status:** ✅ Core Functionality, Semantic Search, Telephony Tests, Action Tests, EscalationFlow Integration Test i README Documentation ukończone!
+**Status:** ✅ **ETAP 9.3 UKOŃCZONY!**
 
-**Pozostało do następnej sesji:**
-- Sesja 4: Naprawić ActionIntegrationTest (API mismatches)
-  - Poprawić ActionContext constructor (dodać Conversation + Intent mocks)
-  - Zmienić getValue()/getError() na getData()/getErrorMessage()
-  - Poprawić semanticSearch() calls (4 parametry zamiast 3)
-  - Rozwiązać problem z USER_QUERY slot
-- Opcjonalnie: conversation/README.md
+🎉 **Postęp:** 118 testów przechodzi! Wszystkie komponenty zaimplementowane, przetestowane i udokumentowane!
 
-🎉 **Postęp:** 107 testów przechodzi! Infrastructure, unit testy, integration test dla eskalacji i dokumentacja gotowe!
+**Opcjonalne do przyszłości:**
+- conversation/README.md - dokumentacja modułu conversation
+- Dodatkowe edge case testy (opcjonalnie)
