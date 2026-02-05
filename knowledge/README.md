@@ -1,108 +1,148 @@
-# Knowledge Module - Domain Model
+# Knowledge Module
 
-## Implementacja: Etap 2.1
+Semantic search and knowledge base management with vector embeddings.
 
-Status: **Ukończony** ✅
+## Key Features (Etap 9.3)
 
-### Co zostało zaimplementowane
+### Semantic Search
 
-#### 1. Value Objects
+Implements two-tier search strategy:
+1. **Primary:** Semantic search using OpenAI embeddings (vector similarity)
+2. **Fallback:** Text search when semantic search fails or returns no results
 
-**`KnowledgeCategory`**
-- Reprezentuje kategorię wpisu wiedzy
-- Walidacja: długość max 100 znaków, dozwolone znaki: litery, cyfry, spacje, `_`, `-`, `/`
-- Fabryki: `of(String)`, `general()`
+### Components
 
-**`Embedding`**
-- Reprezentuje wektorową reprezentację tekstu (dla semantic search)
-- Wspiera embeddingi OpenAI: 1536 wymiarów (ada-002, 3-small) lub 3072 wymiary (3-large)
-- Metody:
-  - `cosineSimilarity(Embedding)` - oblicza podobieństwo cosinusowe
-  - `toPgVectorString()` - konwersja do formatu PostgreSQL pgvector
-  - `toArray()` - defensive copy wektora
-
-#### 2. Entity (Aggregate Root)
-
-**`KnowledgeEntry`**
-- Główny agregat reprezentujący wpis w bazie wiedzy
-- Pola:
-  - `question` - pytanie (5-1000 znaków)
-  - `answer` - odpowiedź (5-5000 znaków)
-  - `category` - kategoria wpisu
-  - `embeddingVector` - wektor embedingu (vector(1536) w PostgreSQL)
-  - `isActive` - czy wpis jest aktywny
-  - `metadata` - dodatkowe metadane (JSONB)
-  - `tenantId` - identyfikator tenanta (multi-tenancy)
-
-- Business logic:
-  - `updateQuestion()`, `updateAnswer()`, `updateCategory()`
-  - `setEmbedding()` - ustawienie embedingu
-  - `activate()`, `deactivate()` - zarządzanie statusem
-  - `calculateSimilarity(KnowledgeEntry)` - obliczanie podobieństwa między wpisami
-
-- Walidacja:
-  - Pytanie: min 5, max 1000 znaków
-  - Odpowiedź: min 5, max 5000 znaków
-
-- Indeksy:
-  - `idx_knowledge_tenant_category` - dla szybkiego filtrowania po kategorii
-  - `idx_knowledge_tenant_active` - dla szybkiego filtrowania aktywnych wpisów
-
-#### 3. Domain Service
-
-**`KnowledgeSearchService`** (interface)
-- Interfejs dla operacji wyszukiwania wiedzy
-- Metody:
-  - `semanticSearch()` - wyszukiwanie semantyczne po embeddingu
-  - `searchByCategory()` - wyszukiwanie po kategorii
-  - `textSearch()` - wyszukiwanie pełnotekstowe
-  - `findSimilarEntries()` - znajdowanie duplikatów/podobnych wpisów
-
-- Zagnieżdżony record: `KnowledgeSearchResult`
-  - Para: wpis + similarity score
-  - Helper methods: `isHighConfidence()`, `isMediumConfidence()`, `isLowConfidence()`
-
-### Struktura katalogów
-
-```
-knowledge/src/main/java/com/worksphere/secretary/knowledge/
-├── domain/
-│   ├── KnowledgeEntry.java         (Aggregate Root)
-│   ├── KnowledgeCategory.java      (Value Object)
-│   ├── Embedding.java              (Value Object)
-│   └── KnowledgeSearchService.java (Domain Service interface)
-└── application/
-    (puste - do implementacji w następnych etapach)
-```
-
-### Zależności projektu
-
-```kotlin
-dependencies {
-    implementation(project(":domain-core"))
-    implementation(project(":tenant"))
-    implementation("org.springframework.boot:spring-boot-starter-web")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+**EmbeddingService** - Interface for generating text embeddings:
+```java
+public interface EmbeddingService {
+    Result<Embedding> generateEmbedding(String text);
+    Result<List<Embedding>> generateEmbeddings(String[] texts);
+    int getDimensions();  // 1536 or 3072
+    String getModelName();
 }
 ```
 
-### Następne kroki (Etap 2.2: Vector Search Setup)
+**OpenAIEmbeddingService** - Implementation using OpenAI API:
+- Models: `text-embedding-3-small` (1536 dims) or `text-embedding-3-large` (3072 dims)
+- Endpoint: `https://api.openai.com/v1/embeddings`
+- Graceful error handling with fallback
+- Configurable timeout (default: 30s)
 
-1. Instalacja pgvector extension w PostgreSQL
-2. Migracja Flyway/Liquibase dla tabeli `knowledge_entries`
-3. Implementacja `KnowledgeRepository` (Spring Data JPA)
-4. Implementacja `KnowledgeSearchService` (infrastruktura)
-5. Integracja z OpenAI Embeddings API (Spring AI)
+**KnowledgeSearchService** - Domain service for searching knowledge base:
+```java
+List<KnowledgeSearchResult> semanticSearch(
+    TenantId tenantId,
+    Embedding queryEmbedding,
+    int maxResults,
+    double similarityThreshold  // default: 0.6
+);
 
-### Etap 2.3: API Layer
+List<KnowledgeEntry> textSearch(
+    TenantId tenantId,
+    String searchText,
+    int maxResults
+);
+```
 
-1. REST endpoints (CRUD dla knowledge entries)
-2. DTO mappers (MapStruct)
-3. Endpoint do semantic search
-4. Bulk import z CSV/JSON
+### Configuration
 
----
+```properties
+openai.api-key=${OPENAI_API_KEY}
+openai.embedding-model=text-embedding-3-small
+openai.timeout-ms=30000
+```
 
-**Wersja:** 1.0
-**Data:** 2026-01-31
-**Status:** Domain Model ukończony, gotowy do etapu 2.2
+Environment variable:
+```bash
+export OPENAI_API_KEY="sk-..."
+```
+
+### Search Strategy in LookupFAQAction
+
+```java
+// 1. Try semantic search
+List<KnowledgeSearchResult> results = performSemanticSearch(tenantId, query);
+if (!results.isEmpty() && results.get(0).similarityScore() >= 0.6) {
+    return ActionResult.success(
+        results.get(0).entry().getAnswer(),
+        Map.of("searchMethod", "semantic", "similarityScore", score)
+    );
+}
+
+// 2. Fallback to text search
+List<KnowledgeEntry> textResults = knowledgeSearchService.textSearch(
+    tenantId, query, MAX_RESULTS
+);
+return bestMatch(textResults, Map.of("searchMethod", "text"));
+```
+
+### Database Schema
+
+```sql
+CREATE TABLE knowledge_entries (
+    id UUID PRIMARY KEY,
+    tenant_id UUID NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    category VARCHAR(100),
+    embedding vector(1536),  -- pgvector extension
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX ON knowledge_entries USING ivfflat (embedding vector_cosine_ops);
+```
+
+### Similarity Thresholds
+
+- **High confidence:** ≥ 0.8 (use answer directly)
+- **Medium confidence:** 0.6 - 0.8 (use with qualifier)
+- **Low confidence:** < 0.6 (fallback to text search)
+
+### Example Usage
+
+```java
+// Generate embedding
+Result<Embedding> embeddingResult = embeddingService
+    .generateEmbedding("What are your hours?");
+
+// Semantic search
+List<KnowledgeSearchResult> results = knowledgeSearchService
+    .semanticSearch(tenantId, embedding, 5, 0.6);
+
+// Best match
+if (!results.isEmpty()) {
+    KnowledgeSearchResult best = results.get(0);
+    System.out.println("Answer: " + best.entry().getAnswer());
+    System.out.println("Confidence: " + best.similarityScore());
+}
+```
+
+### Error Handling
+
+```java
+Result<Embedding> result = embeddingService.generateEmbedding(text);
+if (result.isFailure()) {
+    logger.warn("Embedding generation failed: {}", result.getError());
+    // Fallback to text search
+}
+```
+
+## Testing
+
+- **OpenAIEmbeddingServiceTest** - Unit tests with mocked HTTP client
+- **LookupFAQActionTest** - Tests semantic search with fallback (15 tests)
+
+## Dependencies
+
+- OpenAI Java SDK (or RestTemplate for direct API calls)
+- PostgreSQL with pgvector extension
+- Spring Data JPA
+
+## Future Enhancements
+
+- Batch embedding generation for knowledge base updates
+- Caching of frequently searched embeddings
+- A/B testing of different embedding models
+- Hybrid search (semantic + keyword + filters)
+- Multi-language support with translation

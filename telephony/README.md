@@ -10,6 +10,78 @@ The telephony module provides Twilio integration for managing phone calls in the
 - Call recording
 - Integration with conversation module
 
+## Escalation System (NEW - Etap 9.3)
+
+The telephony module now includes a comprehensive call escalation system for transferring calls to human agents.
+
+### Escalation Strategies
+
+Four escalation strategies are supported:
+
+1. **TRANSFER_TO_NUMBER** - Transfers call to configured phone number with fallback to voicemail
+2. **VOICEMAIL** - Records voicemail message (max 120 seconds) with custom greeting
+3. **TAKE_MESSAGE** - Records a message for callback
+4. **IMMEDIATE_HANGUP** - Immediate call termination (when escalation disabled)
+
+### Escalation Flow
+
+```
+User says "I want to speak to an agent"
+    ↓
+VoiceProcessingOrchestrator detects ConversationAction.ESCALATE
+    ↓
+Plays farewell message via TTS
+    ↓
+CallEscalationService.executeEscalation()
+    ↓
+Strategy selected based on tenant's EscalationPolicy
+    ↓
+TwilioCallManager redirects call to TwiML endpoint
+    ↓
+EscalationTwiMLController generates appropriate TwiML
+    ↓
+Webhook callbacks update EscalationSession status
+```
+
+### Escalation Components
+
+- **CallEscalationService** - Orchestrates escalation execution
+- **EscalationStrategy** - Interface for escalation strategies
+- **TwilioCallManager** - Manages Twilio API calls (redirect, hangup) with retry logic
+- **EscalationSession** - Tracks escalation for audit trail
+- **EscalationTwiMLController** - REST endpoints for TwiML generation
+
+### Escalation Configuration
+
+Set escalation policy per tenant:
+
+```java
+// Transfer to phone number
+EscalationPolicy policy = EscalationPolicy.transferToNumber("+15559876543");
+
+// Or voicemail
+EscalationPolicy policy = EscalationPolicy.voicemail("Please leave a message.");
+
+tenant.setEscalationPolicy(policy);
+```
+
+### Escalation Database Schema
+
+```sql
+CREATE TABLE escalation_sessions (
+    id UUID PRIMARY KEY,
+    call_id UUID NOT NULL,
+    tenant_id UUID NOT NULL,
+    strategy VARCHAR(50) NOT NULL,
+    status VARCHAR(30) NOT NULL,  -- INITIATED, IN_PROGRESS, COMPLETED, FAILED
+    target_number VARCHAR(20),
+    recording_url VARCHAR(500),
+    created_at TIMESTAMP NOT NULL,
+    completed_at TIMESTAMP,
+    failure_reason TEXT
+);
+```
+
 ## Architecture
 
 ### Domain Model
