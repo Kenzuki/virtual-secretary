@@ -133,6 +133,29 @@ public class VoicePipelineProperties {
      */
     private boolean enableProactiveEscalationOffer = true;
 
+    /**
+     * Message to send when user is silent for too long.
+     * Stage 10.1 - Phase 5: Timeout Handling
+     */
+    @NotBlank
+    private String silencePromptMessage = "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?";
+
+    /**
+     * Message to send when conversation reaches maximum duration.
+     * Stage 10.1 - Phase 5: Timeout Handling
+     */
+    @NotBlank
+    private String conversationTimeoutMessage =
+            "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?";
+
+    /**
+     * Message to send when ending call due to extended silence.
+     * Stage 10.1 - Phase 5: Timeout Handling
+     */
+    @NotBlank
+    private String extendedSilenceGoodbyeMessage =
+            "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.";
+
     // Getters and setters
 
     public double getMinConfidenceThreshold() {
@@ -285,5 +308,29 @@ public class VoicePipelineProperties {
 
     public void setEnableProactiveEscalationOffer(boolean enableProactiveEscalationOffer) {
         this.enableProactiveEscalationOffer = enableProactiveEscalationOffer;
+    }
+
+    public String getSilencePromptMessage() {
+        return silencePromptMessage;
+    }
+
+    public void setSilencePromptMessage(String silencePromptMessage) {
+        this.silencePromptMessage = silencePromptMessage;
+    }
+
+    public String getConversationTimeoutMessage() {
+        return conversationTimeoutMessage;
+    }
+
+    public void setConversationTimeoutMessage(String conversationTimeoutMessage) {
+        this.conversationTimeoutMessage = conversationTimeoutMessage;
+    }
+
+    public String getExtendedSilenceGoodbyeMessage() {
+        return extendedSilenceGoodbyeMessage;
+    }
+
+    public void setExtendedSilenceGoodbyeMessage(String extendedSilenceGoodbyeMessage) {
+        this.extendedSilenceGoodbyeMessage = extendedSilenceGoodbyeMessage;
     }
 }

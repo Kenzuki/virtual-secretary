@@ -13,6 +13,7 @@ import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepositor
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +60,12 @@ public class VoiceProcessingOrchestrator {
 
     // Track errors per stream for auto-escalation
     private final ConcurrentHashMap<String, ErrorTracker> errorTrackers = new ConcurrentHashMap<>();
+
+    // Track last user utterance time per stream for silence detection (Stage 10.1 - Phase 5)
+    private final ConcurrentHashMap<String, Instant> lastUserUtteranceTime = new ConcurrentHashMap<>();
+
+    // Track if silence prompt was already sent per stream (Stage 10.1 - Phase 5)
+    private final ConcurrentHashMap<String, Boolean> silencePromptSent = new ConcurrentHashMap<>();
 
     /**
      * Tracks errors per stream for implementing auto-escalation on repeated failures.
@@ -359,6 +366,23 @@ public class VoiceProcessingOrchestrator {
             Call call = callOpt.get();
             UUID tenantId = call.getTenantId();
 
+            // Update last user utterance time (Stage 10.1 - Phase 5)
+            lastUserUtteranceTime.put(streamSid, Instant.now());
+            silencePromptSent.put(streamSid, false); // Reset silence prompt flag on new utterance
+
+            // Check for conversation timeout (Stage 10.1 - Phase 5)
+            VoiceProcessingMetrics metrics = metricsMap.get(streamSid);
+            if (metrics != null) {
+                Duration conversationDuration = Duration.between(metrics.getCreatedAt(), Instant.now());
+                long maxDurationSeconds = properties.getConversationTimeoutSeconds();
+
+                if (conversationDuration.getSeconds() >= maxDurationSeconds) {
+                    logger.warn("Conversation timeout reached for stream {} ({}s >= {}s)",
+                            streamSid, conversationDuration.getSeconds(), maxDurationSeconds);
+                    return handleConversationTimeout(streamSid, tenantId, conversationId, call, session);
+                }
+            }
+
             // Get or create error tracker
             ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
 
@@ -392,8 +416,7 @@ public class VoiceProcessingOrchestrator {
                 return handleLowConfidence(streamSid, tenantId, conversationId, transcript);
             }
 
-            // Track metrics
-            VoiceProcessingMetrics metrics = metricsMap.get(streamSid);
+            // Track metrics (reuse metrics variable declared above)
             if (metrics != null) {
                 metrics.recordSTTCompleted(pipelineStart);
             }
@@ -811,6 +834,171 @@ public class VoiceProcessingOrchestrator {
     }
 
     /**
+     * Handles conversation timeout when maximum duration is reached.
+     * <p>
+     * Stage 10.1 - Phase 5: Timeout Handling
+     *
+     * @param streamSid      Stream SID
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @param call           Current call
+     * @param session        Media stream session
+     * @return Result with timeout response
+     */
+    private Result<ConversationResponse> handleConversationTimeout(
+            String streamSid,
+            UUID tenantId,
+            UUID conversationId,
+            Call call,
+            MediaStreamSession session
+    ) {
+        logger.warn("Handling conversation timeout for stream {}", streamSid);
+
+        String timeoutMessage = properties.getConversationTimeoutMessage();
+
+        // Speak timeout message
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, timeoutMessage);
+
+        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+            logger.warn("Primary TTS failed for timeout message, trying fallback");
+            twilioTTSFallbackService.speak(streamSid, timeoutMessage);
+        }
+
+        // Wait for TTS
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while waiting for timeout TTS", e);
+        }
+
+        // Execute escalation (offer to connect with consultant)
+        Map<String, Object> context = new HashMap<>();
+        context.put("reason", "conversation_timeout");
+
+        Result<Void> escalationResult = callEscalationService.executeEscalation(
+                call.getId(),
+                tenantId,
+                context
+        );
+
+        if (escalationResult.isFailure()) {
+            logger.error("Escalation failed for timeout on call {}: {}",
+                    call.getId(), escalationResult.getError().orElse("Unknown error"));
+        }
+
+        // Create timeout response
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                timeoutMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                false,
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        logger.info("Conversation timeout handled for call {}", call.getId());
+        return Result.success(response);
+    }
+
+    /**
+     * Handles silence timeout by sending "Are you still there?" prompt.
+     * <p>
+     * Stage 10.1 - Phase 5: Timeout Handling
+     *
+     * @param streamSid      Stream SID
+     * @param tenantId       Tenant ID
+     * @param conversationId Conversation ID
+     * @return Result with silence prompt response
+     */
+    private Result<ConversationResponse> handleSilenceTimeout(
+            String streamSid,
+            UUID tenantId,
+            UUID conversationId
+    ) {
+        logger.info("Handling silence timeout for stream {}", streamSid);
+
+        String silenceMessage = properties.getSilencePromptMessage();
+
+        // Mark that we've sent the silence prompt
+        silencePromptSent.put(streamSid, true);
+
+        // Speak silence prompt
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, silenceMessage);
+
+        if (ttsResult.isFailure()) {
+            logger.error("Failed to speak silence prompt: {}",
+                    ttsResult.getError().orElse("Unknown error"));
+
+            if (properties.isEnableFallbackToTwilioTTS()) {
+                twilioTTSFallbackService.speak(streamSid, silenceMessage);
+            }
+        }
+
+        // Create silence prompt response
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                silenceMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.REQUEST_CLARIFICATION,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.INFO_QUERY,
+                true, // requires clarification
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        return Result.success(response);
+    }
+
+    /**
+     * Handles extended silence by ending the call gracefully.
+     * <p>
+     * Stage 10.1 - Phase 5: Timeout Handling
+     *
+     * @param streamSid      Stream SID
+     * @param conversationId Conversation ID
+     * @return Result with goodbye response
+     */
+    private Result<ConversationResponse> handleExtendedSilence(
+            String streamSid,
+            UUID conversationId
+    ) {
+        logger.warn("Handling extended silence for stream {} - ending call", streamSid);
+
+        String goodbyeMessage = properties.getExtendedSilenceGoodbyeMessage();
+
+        // Speak goodbye message
+        Result<Void> ttsResult = speechSynthesisService.speak(streamSid, goodbyeMessage);
+
+        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+            logger.warn("Primary TTS failed for extended silence goodbye, trying fallback");
+            twilioTTSFallbackService.speak(streamSid, goodbyeMessage);
+        }
+
+        // Wait for TTS
+        try {
+            Thread.sleep(properties.getGoodbyeTTSCompletionWaitMs());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while waiting for extended silence goodbye TTS", e);
+        }
+
+        // Create goodbye response
+        ConversationResponse response = ConversationResponse.of(
+                conversationId,
+                goodbyeMessage,
+                com.worksphere.secretary.conversation.domain.model.ConversationAction.END_CONVERSATION,
+                com.worksphere.secretary.conversation.domain.model.ConversationState.GOODBYE,
+                false,
+                java.util.Collections.emptyMap(),
+                0.0
+        );
+
+        logger.info("Extended silence handled for stream {} - call ending", streamSid);
+        return Result.success(response);
+    }
+
+    /**
      * Finalizes the voice pipeline when a call ends.
      * Cleans up conversation mapping and exports metrics.
      *
@@ -839,8 +1027,87 @@ public class VoiceProcessingOrchestrator {
                         errorTracker.ttsFallbackCount);
             }
 
+            // Clean up timeout tracking (Stage 10.1 - Phase 5)
+            lastUserUtteranceTime.remove(streamSid);
+            silencePromptSent.remove(streamSid);
+
         } finally {
             MDC.clear();
+        }
+    }
+
+    /**
+     * Scheduled task that checks all active streams for silence timeouts.
+     * Runs every 10 seconds.
+     * <p>
+     * Stage 10.1 - Phase 5: Timeout Handling
+     */
+    @Scheduled(fixedDelay = 10000) // Check every 10 seconds
+    public void checkSilenceTimeouts() {
+        Instant now = Instant.now();
+
+        for (Map.Entry<String, Instant> entry : lastUserUtteranceTime.entrySet()) {
+            String streamSid = entry.getKey();
+            Instant lastUtterance = entry.getValue();
+
+            try {
+                Duration silenceDuration = Duration.between(lastUtterance, now);
+                long silenceSeconds = silenceDuration.getSeconds();
+
+                Boolean promptSent = silencePromptSent.getOrDefault(streamSid, false);
+
+                // Check for extended silence (after prompt was sent)
+                if (promptSent && silenceSeconds >= properties.getSilencePromptTimeoutSeconds()) {
+                    logger.warn("Extended silence detected for stream {} ({}s), ending call",
+                            streamSid, silenceSeconds);
+
+                    UUID conversationId = streamToConversationMap.get(streamSid);
+                    if (conversationId != null) {
+                        handleExtendedSilence(streamSid, conversationId);
+                    }
+
+                    // Clean up this stream
+                    lastUserUtteranceTime.remove(streamSid);
+                    silencePromptSent.remove(streamSid);
+                }
+                // Check for initial silence (before prompt sent)
+                else if (!promptSent && silenceSeconds >= properties.getUserSilenceTimeoutSeconds()) {
+                    logger.info("Silence timeout detected for stream {} ({}s), sending prompt",
+                            streamSid, silenceSeconds);
+
+                    UUID conversationId = streamToConversationMap.get(streamSid);
+                    UUID tenantId = getTenantIdForStream(streamSid);
+
+                    if (conversationId != null && tenantId != null) {
+                        handleSilenceTimeout(streamSid, tenantId, conversationId);
+                    }
+                }
+
+            } catch (Exception e) {
+                logger.error("Error checking silence timeout for stream {}", streamSid, e);
+            }
+        }
+    }
+
+    /**
+     * Helper method to get tenant ID for a stream.
+     *
+     * @param streamSid Stream SID
+     * @return Tenant ID or null if not found
+     */
+    private UUID getTenantIdForStream(String streamSid) {
+        try {
+            Optional<MediaStreamSession> sessionOpt = sessionRepository.findByStreamSid(streamSid);
+            if (sessionOpt.isEmpty()) {
+                return null;
+            }
+
+            Optional<Call> callOpt = callRepository.findById(sessionOpt.get().getCallId());
+            return callOpt.map(Call::getTenantId).orElse(null);
+
+        } catch (Exception e) {
+            logger.error("Error getting tenant ID for stream {}", streamSid, e);
+            return null;
         }
     }
 
