@@ -92,7 +92,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentCreated(id, tenantId, customerId, serviceType, timeSlot));
+        registerEvent(new AppointmentCreated(id, tenantId, customerId, serviceType, timeSlot, customerName, customerPhone));
     }
 
     public static Appointment create(
@@ -137,7 +137,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.status = AppointmentStatus.RESCHEDULED;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentRescheduled(this.id, oldTimeSlot, newTimeSlot));
+        registerEvent(new AppointmentRescheduled(this.id, this.tenantId, this.customerId, this.serviceType, oldTimeSlot, newTimeSlot, this.customerName, this.customerPhone));
         return Result.success(this);
     }
 
@@ -158,7 +158,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.cancellationReason = reason;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentCancelled(this.id, reason));
+        registerEvent(new AppointmentCancelled(this.id, this.tenantId, this.customerId, this.serviceType, this.timeSlot, this.customerName, this.customerPhone, reason));
         return Result.success(this);
     }
 

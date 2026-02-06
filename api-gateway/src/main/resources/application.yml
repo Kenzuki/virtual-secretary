@@ -171,3 +171,13 @@ voice:
     core-pool-size: 20    # Baseline threads for ~20 concurrent calls
     max-pool-size: 50     # Peak capacity for burst traffic (2.5x core)
     queue-capacity: 100   # Backlog before rejection
+
+# Webhook Configuration (Etap 11.3 - SMS Notifications)
+webhooks:
+  base-url: ${WEBHOOK_BASE_URL:http://localhost:5678/webhook}
+  max-retries: 5
+  timeout-seconds: 10
+
+  sms:
+    enabled: ${SMS_NOTIFICATIONS_ENABLED:true}
+    from-number: ${TWILIO_SMS_FROM_NUMBER:${telephony.twilio.phone-number}}

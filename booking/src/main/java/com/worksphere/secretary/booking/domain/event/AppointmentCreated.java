@@ -8,6 +8,7 @@ import java.util.UUID;
 
 /**
  * Domain event raised when a new appointment is created.
+ * Contains all data needed for SMS notifications.
  */
 public class AppointmentCreated extends DomainEvent {
     private final UUID appointmentId;
@@ -15,19 +16,25 @@ public class AppointmentCreated extends DomainEvent {
     private final UUID customerId;
     private final ServiceType serviceType;
     private final TimeSlot timeSlot;
+    private final String customerName;
+    private final String customerPhone;
 
     public AppointmentCreated(
             UUID appointmentId,
             UUID tenantId,
             UUID customerId,
             ServiceType serviceType,
-            TimeSlot timeSlot) {
+            TimeSlot timeSlot,
+            String customerName,
+            String customerPhone) {
         super();
         this.appointmentId = appointmentId;
         this.tenantId = tenantId;
         this.customerId = customerId;
         this.serviceType = serviceType;
         this.timeSlot = timeSlot;
+        this.customerName = customerName;
+        this.customerPhone = customerPhone;
     }
 
     public UUID getAppointmentId() {
@@ -48,5 +55,13 @@ public class AppointmentCreated extends DomainEvent {
 
     public TimeSlot getTimeSlot() {
         return timeSlot;
+    }
+
+    public String getCustomerName() {
+        return customerName;
+    }
+
+    public String getCustomerPhone() {
+        return customerPhone;
     }
 }
