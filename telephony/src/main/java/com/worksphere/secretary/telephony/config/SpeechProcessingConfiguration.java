@@ -6,13 +6,24 @@ import com.worksphere.secretary.telephony.application.SpeechSynthesisService;
 import com.worksphere.secretary.telephony.domain.service.TextToSpeechService;
 import com.worksphere.secretary.telephony.infrastructure.elevenlabs.*;
 import com.worksphere.secretary.tenant.application.TenantService;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.io.SocketConfig;
+import org.apache.hc.core5.util.TimeValue;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.socket.client.WebSocketClient;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * Configuration for Speech Processing components (STT and TTS).
@@ -40,10 +51,34 @@ public class SpeechProcessingConfiguration {
 
     /**
      * RestTemplate for ElevenLabs REST API fallback.
+     * Configured with connection pooling for optimal performance.
      */
     @Bean
     public RestTemplate elevenLabsRestTemplate() {
-        return new RestTemplate();
+        PoolingHttpClientConnectionManager connectionManager =
+                PoolingHttpClientConnectionManagerBuilder.create()
+                        .setMaxConnTotal(100)              // Max total connections
+                        .setMaxConnPerRoute(20)            // Max per route (ElevenLabs endpoint)
+                        .setDefaultConnectionConfig(
+                                ConnectionConfig.custom()
+                                        .setConnectTimeout(Timeout.of(5, TimeUnit.SECONDS))
+                                        .setSocketTimeout(Timeout.of(10, TimeUnit.SECONDS))
+                                        .build())
+                        .setDefaultSocketConfig(
+                                SocketConfig.custom()
+                                        .setSoTimeout(Timeout.of(10, TimeUnit.SECONDS))
+                                        .build())
+                        .build();
+
+        CloseableHttpClient httpClient = HttpClients.custom()
+                .setConnectionManager(connectionManager)
+                .evictIdleConnections(TimeValue.ofSeconds(30)) // Cleanup idle connections
+                .build();
+
+        HttpComponentsClientHttpRequestFactory factory =
+                new HttpComponentsClientHttpRequestFactory(httpClient);
+
+        return new RestTemplate(factory);
     }
 
     /**

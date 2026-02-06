@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.application;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -228,5 +229,30 @@ public class VoiceProcessingMetrics {
                 ", callId=" + callId +
                 ", " + getSummary() +
                 '}';
+    }
+
+    /**
+     * Summary record for aggregating metrics across multiple calls.
+     * Used for Prometheus metrics export (Etap 10.3).
+     */
+    public record Summary(
+            double averageSTTLatencyMs,
+            double averageLLMLatencyMs,
+            double averageTTSLatencyMs,
+            double averagePipelineLatencyMs,
+            int totalCalls
+    ) {
+        public static Summary from(List<VoiceProcessingMetrics> metrics) {
+            if (metrics.isEmpty()) {
+                return new Summary(0, 0, 0, 0, 0);
+            }
+            return new Summary(
+                    metrics.stream().mapToDouble(VoiceProcessingMetrics::getAverageSTTLatencyMs).average().orElse(0),
+                    metrics.stream().mapToDouble(VoiceProcessingMetrics::getAverageLLMLatencyMs).average().orElse(0),
+                    metrics.stream().mapToDouble(VoiceProcessingMetrics::getAverageTTSLatencyMs).average().orElse(0),
+                    metrics.stream().mapToDouble(VoiceProcessingMetrics::getAveragePipelineLatencyMs).average().orElse(0),
+                    metrics.size()
+            );
+        }
     }
 }

@@ -19,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -134,7 +136,7 @@ public class VoiceProcessingOrchestrator {
         /**
          * Updates degradation level based on current error counts.
          * Stage 10.1 - Phase 4: Graceful Degradation
-         *
+         * <p>
          * Degradation strategy:
          * - CRITICAL: 3+ consecutive errors of any type
          * - STT errors: no special "faster" threshold (all errors treated equally)
@@ -1254,5 +1256,26 @@ public class VoiceProcessingOrchestrator {
      */
     public Optional<VoiceProcessingMetrics> getMetrics(String streamSid) {
         return Optional.ofNullable(metricsMap.get(streamSid));
+    }
+
+    /**
+     * Gets the number of active calls with metrics.
+     * Used for Prometheus metrics export (Etap 10.3).
+     *
+     * @return Count of active calls
+     */
+    public int getActiveMetricsCount() {
+        return metricsMap.size();
+    }
+
+    /**
+     * Gets aggregated metrics summary across all active calls.
+     * Used for Prometheus metrics export (Etap 10.3).
+     *
+     * @return Summary of metrics
+     */
+    public VoiceProcessingMetrics.Summary getMetricsSummary() {
+        List<VoiceProcessingMetrics> allMetrics = new ArrayList<>(metricsMap.values());
+        return VoiceProcessingMetrics.Summary.from(allMetrics);
     }
 }

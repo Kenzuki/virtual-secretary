@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.repository;
 
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.StreamStatus;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,18 +18,22 @@ public interface MediaStreamSessionRepository extends JpaRepository<MediaStreamS
 
     /**
      * Finds a stream session by Twilio stream SID.
+     * Cached with 1-minute TTL for fast lookup during active streaming.
      *
      * @param streamSid The Twilio stream SID
      * @return Optional containing the session if found
      */
+    @Cacheable(value = "sessions", key = "#streamSid")
     Optional<MediaStreamSession> findByStreamSid(String streamSid);
 
     /**
      * Finds a stream session by call ID.
+     * Cached with 1-minute TTL for fast lookup during active streaming.
      *
      * @param callId The call ID
      * @return Optional containing the session if found
      */
+    @Cacheable(value = "sessions", key = "'call-' + #callId")
     Optional<MediaStreamSession> findByCallId(UUID callId);
 
     /**

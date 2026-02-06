@@ -17,12 +17,22 @@ dependencies {
     // Twilio SDK
     implementation("com.twilio.sdk:twilio:11.3.2")
 
+    // Apache HttpClient 5 for connection pooling (Etap 10.3)
+    implementation("org.apache.httpcomponents.client5:httpclient5:5.2.1")
+
     // MapStruct for DTO mapping
     implementation("org.mapstruct:mapstruct:1.6.3")
     annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
 
     // Logging
     implementation("org.slf4j:slf4j-api")
+
+    // Lombok for cleaner code
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
+
+    // Micrometer for metrics export (Etap 10.3)
+    implementation("io.micrometer:micrometer-core")
 
     // Test dependencies
     testImplementation("org.springframework.boot:spring-boot-starter-test")

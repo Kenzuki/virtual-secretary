@@ -4,6 +4,14 @@ spring:
   profiles:
     active: ${ACTIVE_PROFILE:dev}
 
+  # Cache configuration (Etap 10.3 - Performance Tuning)
+  cache:
+    type: redis
+    redis:
+      time-to-live: 300000  # 5 minutes default (in milliseconds)
+      cache-null-values: false
+      key-prefix: "vsecretary:cache:"
+
   jpa:
     open-in-view: false
     show-sql: false
@@ -70,6 +78,11 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  # Metrics export configuration (Etap 10.3)
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 logging:
   level:
@@ -151,3 +164,10 @@ voice-pipeline:
   processing-error-message: "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem."
   enable-metrics-logging: ${VOICE_PIPELINE_ENABLE_METRICS:true}
   enable-graceful-degradation: ${VOICE_PIPELINE_GRACEFUL_DEGRADATION:true}
+
+# Voice Processing Async Configuration (Etap 10.3)
+voice:
+  async:
+    core-pool-size: 20    # Baseline threads for ~20 concurrent calls
+    max-pool-size: 50     # Peak capacity for burst traffic (2.5x core)
+    queue-capacity: 100   # Backlog before rejection

@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.repository;
 
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallStatus;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,19 +23,23 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
 
     /**
      * Finds a call by Twilio Call SID.
+     * Cached with 10-minute TTL to reduce DB load during active calls.
      *
      * @param twilioCallSid the Twilio Call SID
      * @return Optional containing the call if found
      */
+    @Cacheable(value = "calls", key = "#twilioCallSid")
     Optional<Call> findByTwilioCallSid(String twilioCallSid);
 
     /**
      * Finds a call by ID and tenant ID.
+     * Cached with 10-minute TTL to reduce DB load during active calls.
      *
      * @param id the call ID
      * @param tenantId the tenant ID
      * @return Optional containing the call if found
      */
+    @Cacheable(value = "calls", key = "#id + '-' + #tenantId")
     Optional<Call> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
@@ -214,30 +219,36 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
 
     /**
      * Gets average call duration for completed calls.
+     * Cached with 1-hour TTL as statistics change infrequently.
      *
      * @param tenantId the tenant ID
      * @return average duration in seconds
      */
+    @Cacheable(value = "statistics", key = "'avgDuration-' + #tenantId")
     @Query("SELECT AVG(c.duration) FROM Call c WHERE c.tenantId = :tenantId " +
            "AND c.status = 'COMPLETED' AND c.duration IS NOT NULL")
     Double getAverageDuration(@Param("tenantId") UUID tenantId);
 
     /**
      * Gets total call duration for completed calls.
+     * Cached with 1-hour TTL as statistics change infrequently.
      *
      * @param tenantId the tenant ID
      * @return total duration in seconds
      */
+    @Cacheable(value = "statistics", key = "'totalDuration-' + #tenantId")
     @Query("SELECT SUM(c.duration) FROM Call c WHERE c.tenantId = :tenantId AND c.status = 'COMPLETED'")
     Integer getTotalDuration(@Param("tenantId") UUID tenantId);
 
     /**
      * Finds top callers by call count.
+     * Cached with 1-hour TTL as statistics change infrequently.
      *
      * @param tenantId the tenant ID
      * @param pageable pagination (use to limit results)
      * @return list of [callerId, count] arrays
      */
+    @Cacheable(value = "statistics", key = "'topCallers-' + #tenantId + '-' + #pageable.pageSize")
     @Query("SELECT c.callerId as callerId, COUNT(c) as count " +
            "FROM Call c WHERE c.tenantId = :tenantId " +
            "GROUP BY c.callerId ORDER BY count DESC")
