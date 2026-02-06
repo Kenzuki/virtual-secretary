@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -584,5 +585,321 @@ class EdgeCaseE2ETest {
         // Verify cleanup completed
         assertThat(orchestrator.getConversationId(streamSid)).isEmpty();
         assertThat(orchestrator.getMetrics(streamSid)).isEmpty();
+    }
+
+    // ===================================================================================
+    // Stage 10.2 - Additional Edge Cases
+    // ===================================================================================
+
+    @Test
+    @DisplayName("Edge Case: Context switching - FAQ during booking flow preserves booking state")
+    void testContextSwitching_FAQDuringBooking() {
+        // Initialize
+        orchestrator.initializePipeline(streamSid, testCall.getId());
+        orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
+
+        // Turn 1: User starts booking
+        String utterance1 = "I want to book an appointment";
+        ConversationResponse response1 = ConversationResponse.of(
+                conversation.getId(),
+                "Great! What type of service do you need?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of("intent", "booking"),
+                0.25
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance1)
+        )).thenReturn(Result.success(response1));
+
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.91);
+        assertThat(result1.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
+
+        // Turn 2: User interrupts to ask FAQ
+        String utterance2 = "Wait, what are your hours?";
+        ConversationResponse response2 = ConversationResponse.of(
+                conversation.getId(),
+                "We're open Monday to Friday, 9 AM to 5 PM. Now, back to your booking - what service do you need?",
+                ConversationAction.PROVIDE_INFORMATION,
+                ConversationState.INFO_QUERY,
+                false,
+                Map.of("intent", "booking", "interrupted_for_faq", "true"),
+                0.25
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance2)
+        )).thenReturn(Result.success(response2));
+
+        Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.89);
+        assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.INFO_QUERY);
+
+        // Turn 3: User continues with booking
+        String utterance3 = "OK, I need a haircut for tomorrow at 2 PM";
+        ConversationResponse response3 = ConversationResponse.of(
+                conversation.getId(),
+                "Perfect! Tomorrow at 2 PM for a haircut. May I have your name and phone number?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of("intent", "booking", "service_type", "haircut", "datetime_iso", "2026-02-07T14:00:00"),
+                0.66
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance3)
+        )).thenReturn(Result.success(response3));
+
+        Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.93);
+        assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
+        assertThat(result3.getValue().get().accumulatedSlots())
+                .containsEntry("service_type", "haircut")
+                .containsEntry("datetime_iso", "2026-02-07T14:00:00");
+
+        // Verify booking context was preserved across FAQ interruption
+        verify(conversationService, times(3)).processUtteranceWithOrchestration(any(), any(), any());
+        verify(callEscalationService, never()).executeEscalation(any(), any(), any());
+
+        orchestrator.finalizePipeline(streamSid);
+    }
+
+    @Test
+    @DisplayName("Edge Case: Action failure - booking service down, graceful handling")
+    void testActionFailure_BookingServiceDown() {
+        // Initialize
+        orchestrator.initializePipeline(streamSid, testCall.getId());
+        orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
+
+        // Turn 1: User completes slot filling
+        String utterance1 = "I want to book a haircut for tomorrow at 2 PM, my name is Jan Kowalski, phone +48123456789";
+        ConversationResponse response1 = ConversationResponse.of(
+                conversation.getId(),
+                "Let me book that for you... I'm sorry, our booking system is temporarily unavailable. Would you like me to connect you with someone who can help?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of(
+                        "service_type", "haircut",
+                        "datetime_iso", "2026-02-07T14:00:00",
+                        "customer_name", "Jan Kowalski",
+                        "phone_number", "+48123456789",
+                        "action_failure", "booking_service_unavailable",
+                        "suggested_action", "escalation"
+                ),
+                1.0
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance1)
+        )).thenReturn(Result.success(response1));
+
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.94);
+        assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue().get().accumulatedSlots())
+                .containsEntry("action_failure", "booking_service_unavailable")
+                .containsEntry("suggested_action", "escalation");
+
+        // Verify graceful error handling
+        verify(speechSynthesisService).speak(
+                eq(streamSid),
+                contains("temporarily unavailable")
+        );
+
+        // Verify escalation was offered (not crash)
+        verify(speechSynthesisService).speak(
+                eq(streamSid),
+                contains("connect you with someone")
+        );
+
+        orchestrator.finalizePipeline(streamSid);
+    }
+
+    @Test
+    @DisplayName("Edge Case: Ambiguous input requires multi-turn clarification")
+    void testAmbiguousInput_MultipleInterpretations() {
+        // Initialize
+        orchestrator.initializePipeline(streamSid, testCall.getId());
+        orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
+
+        // Turn 1: User provides ambiguous time
+        String utterance1 = "I want to book for next week";
+        ConversationResponse response1 = ConversationResponse.of(
+                conversation.getId(),
+                "I have several times available next week. Which day would you prefer - Monday, Wednesday, or Friday?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of("ambiguous_input", "date_range", "available_days", "Mon,Wed,Fri"),
+                0.33
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance1)
+        )).thenReturn(Result.success(response1));
+
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.87);
+        assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue().get().accumulatedSlots())
+                .containsEntry("ambiguous_input", "date_range");
+
+        // Turn 2: User clarifies day
+        String utterance2 = "Monday works";
+        ConversationResponse response2 = ConversationResponse.of(
+                conversation.getId(),
+                "Great! What time on Monday would you like? Morning or afternoon?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of("preferred_day", "Monday", "needs_time_clarification", "true"),
+                0.50
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance2)
+        )).thenReturn(Result.success(response2));
+
+        Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.90);
+        assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue().get().accumulatedSlots())
+                .containsEntry("preferred_day", "Monday");
+
+        // Turn 3: User provides specific time
+        String utterance3 = "10 AM";
+        ConversationResponse response3 = ConversationResponse.of(
+                conversation.getId(),
+                "Perfect! Monday at 10 AM. May I have your name?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                Map.of("datetime_iso", "2026-02-10T10:00:00"),
+                0.75
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance3)
+        )).thenReturn(Result.success(response3));
+
+        Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.92);
+        assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue().get().accumulatedSlots())
+                .containsEntry("datetime_iso", "2026-02-10T10:00:00");
+
+        // Verify multi-turn clarification succeeded
+        verify(conversationService, times(3)).processUtteranceWithOrchestration(any(), any(), any());
+        verify(callEscalationService, never()).executeEscalation(any(), any(), any());
+
+        orchestrator.finalizePipeline(streamSid);
+    }
+
+    @Test
+    @DisplayName("Edge Case: Partial LLM response handled gracefully")
+    void testPartialLLMResponse_Recovery() {
+        // Initialize
+        orchestrator.initializePipeline(streamSid, testCall.getId());
+        orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
+
+        // Turn 1: LLM returns incomplete response (e.g., timeout, truncated JSON)
+        String utterance1 = "I need help";
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance1)
+        )).thenReturn(Result.failure("LLM response incomplete or unparseable"));
+
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.88);
+        assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
+
+        // System should handle error gracefully
+        // Note: After LLM error, system might offer escalation depending on degradation level
+        ConversationResponse errorResponse = result1.getValue().get();
+        assertThat(errorResponse.action()).isIn(
+                ConversationAction.REQUEST_CLARIFICATION,
+                ConversationAction.ESCALATE
+        );
+
+        // Turn 2: User repeats, LLM succeeds this time
+        reset(conversationService);
+        reset(speechSynthesisService);
+        when(speechSynthesisService.speak(anyString(), anyString()))
+                .thenReturn(Result.success(null));
+
+        String utterance2 = "I need to book an appointment";
+        ConversationResponse response2 = ConversationResponse.of(
+                conversation.getId(),
+                "Of course! I'd be happy to help you book an appointment. What service do you need?",
+                ConversationAction.CONTINUE_SLOT_FILLING,
+                ConversationState.SLOT_FILLING,
+                false,
+                new HashMap<>(),
+                0.25
+        );
+
+        when(conversationService.processUtteranceWithOrchestration(
+                eq(tenantId), eq(conversation.getId()), eq(utterance2)
+        )).thenReturn(Result.success(response2));
+
+        Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.93);
+        assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
+
+        // Verify conversation recovered after LLM failure
+        verify(speechSynthesisService).speak(eq(streamSid), contains("book an appointment")); // Recovery
+
+        orchestrator.finalizePipeline(streamSid);
+    }
+
+    @Test
+    @DisplayName("Edge Case: Very low confidence on critical slot triggers escalation after retries")
+    void testVeryLowConfidence_CriticalSlot() {
+        // Initialize
+        orchestrator.initializePipeline(streamSid, testCall.getId());
+        orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
+
+        // Turn 1: User provides phone number with very low confidence
+        Result<ConversationResponse> result1 = orchestrator.processTranscript(
+                streamSid,
+                "mumble mumble 123", // Unintelligible phone number
+                0.25 // Very low confidence
+        );
+        assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue().get().action()).isEqualTo(ConversationAction.REQUEST_CLARIFICATION);
+
+        // Turn 2: Second attempt, still low confidence
+        Result<ConversationResponse> result2 = orchestrator.processTranscript(
+                streamSid,
+                "uhh... 456... something",
+                0.30 // Still low
+        );
+        assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue().get().action()).isEqualTo(ConversationAction.REQUEST_CLARIFICATION);
+
+        // Turn 3: Third attempt, still low confidence - triggers escalation (after 3 consecutive low-confidence STT errors)
+        Result<ConversationResponse> result3 = orchestrator.processTranscript(
+                streamSid,
+                "unclear audio",
+                0.28
+        );
+        assertThat(result3.isSuccess()).isTrue();
+
+        // Verify clarification was requested for first 2 attempts
+        verify(speechSynthesisService, times(2)).speak(
+                eq(streamSid),
+                contains("nie dosłyszałem")
+        );
+
+        // Verify escalation was triggered after 3rd low-confidence attempt
+        verify(callEscalationService).executeEscalation(
+                eq(testCall.getId()),
+                eq(tenantId),
+                argThat(context -> {
+                    String reason = (String) context.get("reason");
+                    return reason != null && (reason.contains("auto_escalation") || reason.contains("critical_degradation"));
+                })
+        );
+
+        orchestrator.finalizePipeline(streamSid);
     }
 }
