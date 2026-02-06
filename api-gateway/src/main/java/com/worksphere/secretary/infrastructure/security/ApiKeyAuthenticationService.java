@@ -17,8 +17,9 @@ public class ApiKeyAuthenticationService {
 
     // TODO: Replace with database lookup in production
     private static final String DEMO_API_KEY = "sk_demo_12345";
-    private static final String DEMO_TENANT_ID = "tenant_demo";
-    private static final String DEMO_TENANT_NAME = "Demo Tenant";
+    // This matches the first tenant created by DevDataSeeder (Beauty Salon)
+    private static final String DEMO_TENANT_ID = "550e8400-e29b-41d4-a716-446655440001";
+    private static final String DEMO_TENANT_NAME = "Salon Piękności Afrodyta";
 
     /**
      * Validates API key and returns authentication token.

@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
  * Security configuration for the application.
@@ -21,19 +22,23 @@ public class SecurityConfiguration {
 
     private final ApiKeyAuthenticationService authenticationService;
     private final ApiProperties apiProperties;
+    private final CorsConfigurationSource corsConfigurationSource;
 
     public SecurityConfiguration(
             ApiKeyAuthenticationService authenticationService,
-            ApiProperties apiProperties
+            ApiProperties apiProperties,
+            CorsConfigurationSource corsConfigurationSource
     ) {
         this.authenticationService = authenticationService;
         this.apiProperties = apiProperties;
+        this.corsConfigurationSource = corsConfigurationSource;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
                 .csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )

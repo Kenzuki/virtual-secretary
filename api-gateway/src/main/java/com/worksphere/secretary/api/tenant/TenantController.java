@@ -88,6 +88,7 @@ public class TenantController {
      * Get tenant by ID.
      */
     @GetMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<TenantConfigurationResponse> getTenant(@PathVariable String id) {
         log.debug("Getting tenant: {}", id);
 
@@ -102,6 +103,7 @@ public class TenantController {
      * Get current tenant (based on authentication).
      */
     @GetMapping("/current")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<TenantConfigurationResponse> getCurrentTenant(Authentication authentication) {
         if (authentication == null || !(authentication.getPrincipal() instanceof ApiKeyPrincipal principal)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

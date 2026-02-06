@@ -50,7 +50,8 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private void createBeautySalonTenant() {
-        TenantId tenantId = TenantId.of(UUID.randomUUID());
+        // Use a fixed UUID for demo API key sk_demo_12345
+        TenantId tenantId = TenantId.of(UUID.fromString("550e8400-e29b-41d4-a716-446655440001"));
         TenantConfiguration salon = new TenantConfiguration(tenantId, "Salon Piękności Afrodyta");
 
         salon.setGreetingMessage("Dzień dobry! Tu salon piękności Afrodyta. W czym mogę pomóc?");
