@@ -267,7 +267,13 @@ public class ConversationApplicationService {
         // Update cache
         cache.put(tenantId, conversation);
 
-        // Clear domain events (TODO: publish them)
+        // Store and publish domain events
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+        }
         conversation.clearDomainEvents();
 
         logger.info("Processed user utterance for conversation {}", conversationId);
@@ -311,7 +317,13 @@ public class ConversationApplicationService {
         // Update cache
         cache.put(tenantId, conversation);
 
-        // Clear domain events (TODO: publish them)
+        // Store and publish domain events
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+        }
         conversation.clearDomainEvents();
 
         logger.info("Added assistant response to conversation {}", conversationId);

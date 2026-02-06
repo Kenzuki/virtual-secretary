@@ -1,6 +1,9 @@
 package com.worksphere.secretary.telephony.application;
 
+import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
+import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.repository.CallRepository;
@@ -28,9 +31,17 @@ public class CallService {
     private static final Logger logger = LoggerFactory.getLogger(CallService.class);
 
     private final CallRepository callRepository;
+    private final DomainEventStore eventStore;
+    private final OutboxPublisher outboxPublisher;
 
-    public CallService(CallRepository callRepository) {
+    public CallService(
+            CallRepository callRepository,
+            DomainEventStore eventStore,
+            OutboxPublisher outboxPublisher
+    ) {
         this.callRepository = callRepository;
+        this.eventStore = eventStore;
+        this.outboxPublisher = outboxPublisher;
     }
 
     /**
@@ -66,7 +77,13 @@ public class CallService {
 
         call = callRepository.save(call);
 
-        // TODO (Stage 5.2): Publish domain events
+        // Store and publish domain events
+        List<DomainEvent> events = call.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Call", call.getId().toString(), tenantId.toString());
+            outboxPublisher.publishAll(events, "Call", call.getId().toString(), tenantId.toString());
+            logger.debug("Stored and published {} domain events for call {}", events.size(), call.getId());
+        }
         call.clearDomainEvents();
 
         logger.info("Created incoming call {} with ID {}", twilioCallSid, call.getId());
@@ -112,7 +129,13 @@ public class CallService {
 
         callRepository.save(call);
 
-        // TODO (Stage 5.2): Publish domain events
+        // Store and publish domain events
+        List<DomainEvent> events = call.getDomainEvents();
+        if (!events.isEmpty()) {
+            eventStore.storeAll(events, "Call", call.getId().toString(), call.getTenantId().toString());
+            outboxPublisher.publishAll(events, "Call", call.getId().toString(), call.getTenantId().toString());
+            logger.debug("Stored and published {} domain events for call {}", events.size(), call.getId());
+        }
         call.clearDomainEvents();
 
         logger.info("Updated call {} to status {}", twilioCallSid, status);

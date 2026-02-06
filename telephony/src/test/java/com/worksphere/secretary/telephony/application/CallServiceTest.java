@@ -1,5 +1,7 @@
 package com.worksphere.secretary.telephony.application;
 
+import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
+import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
@@ -7,7 +9,6 @@ import com.worksphere.secretary.telephony.repository.CallRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -28,7 +29,12 @@ class CallServiceTest {
     @Mock
     private CallRepository callRepository;
 
-    @InjectMocks
+    @Mock
+    private DomainEventStore eventStore;
+
+    @Mock
+    private OutboxPublisher outboxPublisher;
+
     private CallService callService;
 
     private UUID tenantId;
@@ -40,6 +46,7 @@ class CallServiceTest {
         tenantId = UUID.randomUUID();
         twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
+        callService = new CallService(callRepository, eventStore, outboxPublisher);
     }
 
     @Test

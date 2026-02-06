@@ -3,6 +3,7 @@ dependencies {
     implementation(project(":domain-core"))
     implementation(project(":conversation"))
     implementation(project(":tenant"))
+    implementation(project(":booking"))  // For event infrastructure
 
     // Spring starters
     implementation("org.springframework.boot:spring-boot-starter-web")
