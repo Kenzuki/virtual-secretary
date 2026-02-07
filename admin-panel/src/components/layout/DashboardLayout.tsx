@@ -17,6 +17,7 @@ export const DashboardLayout = () => {
     { name: 'Dashboard', href: '/dashboard', icon: '📊' },
     { name: 'Tenant Settings', href: '/tenants', icon: '⚙️' },
     { name: 'Call History', href: '/calls', icon: '📞' },
+    { name: 'Appointments', href: '/appointments', icon: '📅' },
     { name: 'Knowledge Base', href: '/knowledge', icon: '📚' },
   ];
 

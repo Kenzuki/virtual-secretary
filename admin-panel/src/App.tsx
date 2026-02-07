@@ -7,6 +7,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TenantsPage } from './features/tenants/TenantsPage';
 import { CallsPage } from './features/calls/CallsPage';
 import { KnowledgePage } from './features/knowledge/KnowledgePage';
+import { AppointmentsPage } from './features/appointments/AppointmentsPage';
 import { ToastProvider, useToast } from './hooks/useToast';
 import { ToastContainer } from '@/components/ui';
 
@@ -44,6 +45,7 @@ function App() {
               <Route path="tenants" element={<TenantsPage />} />
               <Route path="calls" element={<CallsPage />} />
               <Route path="knowledge" element={<KnowledgePage />} />
+              <Route path="appointments" element={<AppointmentsPage />} />
             </Route>
 
             {/* Catch all */}

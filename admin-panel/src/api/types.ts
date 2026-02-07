@@ -175,3 +175,66 @@ export interface FAQRequest {
   answer: string;
   category?: string | null;
 }
+
+// Appointments
+export interface ServiceTypeDto {
+  name: string;
+  durationMinutes: number;
+}
+
+export interface TimeSlotDto {
+  start: string; // ISO 8601 LocalDateTime
+  durationMinutes: number;
+  end: string; // ISO 8601 LocalDateTime
+}
+
+export type AppointmentStatus =
+  | 'SCHEDULED'
+  | 'CONFIRMED'
+  | 'RESCHEDULED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'NO_SHOW';
+
+export interface AppointmentResponse {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  serviceType: ServiceTypeDto;
+  timeSlot: TimeSlotDto;
+  status: AppointmentStatus;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  notes: string | null;
+  cancellationReason: string | null;
+  sourceCallId: string | null;
+  calendarEventId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PagedAppointmentResponse {
+  content: AppointmentResponse[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+export interface RescheduleAppointmentRequest {
+  startTime: string; // ISO 8601 LocalDateTime
+  durationMinutes: number;
+  reason?: string;
+}
+
+export interface CancelAppointmentRequest {
+  reason: string;
+}
+
+export interface AppointmentStatistics {
+  totalAppointments: number;
+  upcomingAppointments: number;
+  completedAppointments: number;
+  cancelledAppointments: number;
+}
