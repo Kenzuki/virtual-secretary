@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
  * Route guard that redirects to login if not authenticated
  */
 export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+  const isAuthenticated = useAuthStore((state) => !!state.apiKey);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

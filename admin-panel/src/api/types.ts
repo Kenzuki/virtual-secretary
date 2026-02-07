@@ -14,14 +14,20 @@ export interface TenantConfiguration {
   faqs: FAQ[];
   calendarIntegration: CalendarIntegration | null;
   voiceSettings: VoiceSettings;
+  greetingMessage: string | null;
+  customSystemPrompt: string | null;
+  monthlyMinutesUsed: number;
+  plan: PricingPlan;
   createdAt: string;
   updatedAt: string;
 }
 
+export type PricingPlan = 'FREE' | 'BASIC' | 'PRO' | 'ENTERPRISE';
+
 export interface BusinessHours {
   dayOfWeek: DayOfWeek;
-  openTime: string; // HH:mm format
-  closeTime: string;
+  openTime: string | null; // HH:mm format
+  closeTime: string | null;
   closed: boolean;
 }
 
@@ -35,11 +41,13 @@ export type DayOfWeek =
   | 'SUNDAY';
 
 export interface ServiceDefinition {
+  id: string;
   name: string;
   description: string;
   durationMinutes: number;
   price: number;
   currency: string;
+  active: boolean;
 }
 
 export interface FAQ {
@@ -126,6 +134,9 @@ export interface UpdateTenantRequest {
   businessHours?: BusinessHours[];
   services?: ServiceDefinition[];
   faqs?: FAQ[];
+  voiceId?: string;
+  greetingMessage?: string;
+  customSystemPrompt?: string;
 }
 
 export interface CreateKnowledgeEntryRequest {
@@ -140,4 +151,27 @@ export interface UpdateKnowledgeEntryRequest {
   content?: string;
   category?: string;
   tags?: string[];
+}
+
+// Request DTOs
+export interface BusinessHoursRequest {
+  dayOfWeek: DayOfWeek;
+  openTime: string | null;
+  closeTime: string | null;
+  closed: boolean;
+}
+
+export interface ServiceRequest {
+  name: string;
+  description: string;
+  durationMinutes: number;
+  price: number;
+  currency: string;
+  active: boolean;
+}
+
+export interface FAQRequest {
+  question: string;
+  answer: string;
+  category?: string | null;
 }

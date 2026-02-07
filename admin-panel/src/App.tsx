@@ -7,6 +7,8 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TenantsPage } from './features/tenants/TenantsPage';
 import { CallsPage } from './features/calls/CallsPage';
 import { KnowledgePage } from './features/knowledge/KnowledgePage';
+import { ToastProvider, useToast } from './hooks/useToast';
+import { ToastContainer } from '@/components/ui';
 
 // Create query client
 const queryClient = new QueryClient({
@@ -22,33 +24,42 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/login" element={<LoginPage />} />
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Public routes */}
+            <Route path="/login" element={<LoginPage />} />
 
-          {/* Protected routes */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <DashboardLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="tenants" element={<TenantsPage />} />
-            <Route path="calls" element={<CallsPage />} />
-            <Route path="knowledge" element={<KnowledgePage />} />
-          </Route>
+            {/* Protected routes */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="tenants" element={<TenantsPage />} />
+              <Route path="calls" element={<CallsPage />} />
+              <Route path="knowledge" element={<KnowledgePage />} />
+            </Route>
 
-          {/* Catch all */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
+            {/* Catch all */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+        <ToastContainerWrapper />
+      </ToastProvider>
     </QueryClientProvider>
   );
+}
+
+// Wrapper component to use toast context
+function ToastContainerWrapper() {
+  const { toasts, removeToast } = useToast();
+  return <ToastContainer toasts={toasts} onClose={removeToast} />;
 }
 
 export default App;
