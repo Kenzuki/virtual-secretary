@@ -1,0 +1,21 @@
+# Test configuration for Conversation Module
+spring:
+  datasource:
+    url: jdbc:h2:mem:conversation-testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;INIT=CREATE DOMAIN IF NOT EXISTS JSONB AS TEXT
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: true
+
+logging:
+  level:
+    com.worksphere.secretary.conversation: DEBUG
+    org.hibernate.SQL: DEBUG

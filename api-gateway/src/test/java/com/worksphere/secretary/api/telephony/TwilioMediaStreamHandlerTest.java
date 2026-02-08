@@ -1,0 +1,276 @@
+package com.worksphere.secretary.api.telephony;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.telephony.application.CallService;
+import com.worksphere.secretary.telephony.application.MediaStreamService;
+import com.worksphere.secretary.telephony.domain.model.Call;
+import com.worksphere.secretary.telephony.domain.model.CallDirection;
+import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
+import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class TwilioMediaStreamHandlerTest {
+
+    @Mock
+    private WebSocketSession session;
+
+    @Mock
+    private MediaStreamService mediaStreamService;
+
+    @Mock
+    private CallService callService;
+
+    private TwilioMediaStreamHandler handler;
+    private ObjectMapper objectMapper;
+
+    @BeforeEach
+    void setUp() {
+        objectMapper = new ObjectMapper();
+        handler = new TwilioMediaStreamHandler(mediaStreamService, callService, objectMapper);
+    }
+
+    @Test
+    void shouldLogWhenConnectionEstablished() {
+        // Given
+        when(session.getId()).thenReturn("test-session-id");
+
+        // When
+        handler.afterConnectionEstablished(session);
+
+        // Then - no exception thrown, session ID logged
+        verify(session).getId();
+    }
+
+    @Test
+    void shouldHandleConnectedEvent() throws Exception {
+        // Given
+        String connectedMessage = """
+                {
+                    "event": "connected",
+                    "protocol": "Call",
+                    "version": "1.0"
+                }
+                """;
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(connectedMessage));
+
+        // Then - connected event only logs, no service calls
+        verifyNoInteractions(mediaStreamService);
+        verifyNoInteractions(callService);
+    }
+
+    @Test
+    void shouldHandleStartEvent() throws Exception {
+        // Given
+        String streamSid = "MZ12345678901234567890123456789012";
+        String twilioCallSid = "CA12345678901234567890123456789012";
+        UUID callId = UUID.randomUUID();
+
+        Call call = Call.initiate(
+                UUID.randomUUID(),
+                TwilioCallSid.of(twilioCallSid),
+                CallerId.of("+48123456789"),
+                null,
+                CallDirection.INBOUND
+        );
+
+        MediaStreamSession streamSession = MediaStreamSession.start(callId, streamSid, twilioCallSid);
+
+        when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
+        when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
+        when(session.getId()).thenReturn("ws-session-id");
+
+        String startMessage = """
+                {
+                    "event": "start",
+                    "start": {
+                        "streamSid": "%s",
+                        "callSid": "%s",
+                        "mediaFormat": {
+                            "encoding": "audio/x-mulaw",
+                            "sampleRate": 8000
+                        },
+                        "tracks": ["inbound"],
+                        "customParameters": {}
+                    }
+                }
+                """.formatted(streamSid, twilioCallSid);
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(startMessage));
+
+        // Then
+        verify(callService).getCallByTwilioSid(any());
+        verify(mediaStreamService).handleConnected(eq(streamSid), any(), eq(twilioCallSid));
+        verify(mediaStreamService).handleStart(eq(streamSid), any());
+    }
+
+    @Test
+    void shouldHandleStartEventWhenCallNotFound() throws Exception {
+        // Given
+        String streamSid = "MZ12345678901234567890123456789012";
+        String twilioCallSid = "CA12345678901234567890123456789012";
+
+        when(callService.getCallByTwilioSid(any())).thenReturn(Optional.empty());
+
+        String startMessage = """
+                {
+                    "event": "start",
+                    "start": {
+                        "streamSid": "%s",
+                        "callSid": "%s",
+                        "mediaFormat": {
+                            "encoding": "audio/x-mulaw",
+                            "sampleRate": 8000
+                        },
+                        "tracks": ["inbound"],
+                        "customParameters": {}
+                    }
+                }
+                """.formatted(streamSid, twilioCallSid);
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(startMessage));
+
+        // Then - handleConnected should not be called when call not found
+        verify(callService).getCallByTwilioSid(any());
+        verify(mediaStreamService, never()).handleConnected(any(), any(), any());
+    }
+
+    @Test
+    void shouldHandleMediaEvent() throws Exception {
+        // Given
+        String mediaMessage = """
+                {
+                    "event": "media",
+                    "media": {
+                        "track": "inbound-stream-sid",
+                        "chunk": 42,
+                        "payload": "dGVzdCBhdWRpbyBkYXRh"
+                    }
+                }
+                """;
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(mediaMessage));
+
+        // Then
+        verify(mediaStreamService).handleMedia(eq("inbound-stream-sid"), eq(42L), eq("dGVzdCBhdWRpbyBkYXRh"));
+    }
+
+    @Test
+    void shouldHandleStopEvent() throws Exception {
+        // Given
+        String streamSid = "MZ12345678901234567890123456789012";
+        String stopMessage = """
+                {
+                    "event": "stop",
+                    "stop": {
+                        "streamSid": "%s"
+                    }
+                }
+                """.formatted(streamSid);
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(stopMessage));
+
+        // Then
+        verify(mediaStreamService).handleStop(streamSid);
+    }
+
+    @Test
+    void shouldHandleUnknownEventGracefully() throws Exception {
+        // Given
+        String unknownMessage = """
+                {
+                    "event": "unknown_event",
+                    "data": "some data"
+                }
+                """;
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(unknownMessage));
+
+        // Then - no exception thrown, no service calls
+        verifyNoInteractions(mediaStreamService);
+        verifyNoInteractions(callService);
+    }
+
+    @Test
+    void shouldHandleMalformedJsonGracefully() throws Exception {
+        // Given
+        String malformedMessage = "not valid json";
+
+        // When
+        handler.handleTextMessage(session, new TextMessage(malformedMessage));
+
+        // Then - no exception propagated
+        verifyNoInteractions(mediaStreamService);
+        verifyNoInteractions(callService);
+    }
+
+    @Test
+    void shouldCleanUpOnConnectionClosed() throws Exception {
+        // Given - first establish a stream via start event
+        String streamSid = "MZclose1234567890123456789012345678";
+        String twilioCallSid = "CA12345678901234567890123456789012";
+        UUID callId = UUID.randomUUID();
+
+        Call call = Call.initiate(
+                UUID.randomUUID(),
+                TwilioCallSid.of(twilioCallSid),
+                CallerId.of("+48123456789"),
+                null,
+                CallDirection.INBOUND
+        );
+
+        MediaStreamSession streamSession = MediaStreamSession.start(callId, streamSid, twilioCallSid);
+
+        when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
+        when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
+        when(session.getId()).thenReturn("ws-session-for-close");
+
+        String startMessage = """
+                {
+                    "event": "start",
+                    "start": {
+                        "streamSid": "%s",
+                        "callSid": "%s",
+                        "mediaFormat": {
+                            "encoding": "audio/x-mulaw",
+                            "sampleRate": 8000
+                        },
+                        "tracks": ["inbound"],
+                        "customParameters": {}
+                    }
+                }
+                """.formatted(streamSid, twilioCallSid);
+
+        handler.handleTextMessage(session, new TextMessage(startMessage));
+
+        // When - connection closed
+        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
+
+        // Then
+        verify(mediaStreamService).handleStop(streamSid);
+    }
+}
