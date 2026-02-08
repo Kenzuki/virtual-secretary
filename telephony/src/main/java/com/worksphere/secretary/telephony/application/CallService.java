@@ -3,10 +3,13 @@ package com.worksphere.secretary.telephony.application;
 import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
 import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.conversation.domain.model.Conversation;
+import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.repository.CallRepository;
+import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -31,15 +34,21 @@ public class CallService {
     private static final Logger logger = LoggerFactory.getLogger(CallService.class);
 
     private final CallRepository callRepository;
+    private final ConversationRepository conversationRepository;
+    private final MediaStreamSessionRepository sessionRepository;
     private final DomainEventStore eventStore;
     private final OutboxPublisher outboxPublisher;
 
     public CallService(
             CallRepository callRepository,
+            ConversationRepository conversationRepository,
+            MediaStreamSessionRepository sessionRepository,
             DomainEventStore eventStore,
             OutboxPublisher outboxPublisher
     ) {
         this.callRepository = callRepository;
+        this.conversationRepository = conversationRepository;
+        this.sessionRepository = sessionRepository;
         this.eventStore = eventStore;
         this.outboxPublisher = outboxPublisher;
     }
@@ -212,6 +221,51 @@ public class CallService {
     public Optional<Call> getCall(UUID callId, UUID tenantId) {
         return callRepository.findByIdAndTenantId(callId, tenantId);
     }
+
+    /**
+     * Retrieves a call with transcript by ID and tenant ID.
+     * This method eagerly loads the conversation and media stream session
+     * to include transcript data in the response.
+     *
+     * @param callId the call ID
+     * @param tenantId the tenant ID
+     * @return Optional containing CallWithTranscript if found
+     */
+    @Transactional(readOnly = true)
+    public Optional<CallWithTranscript> getCallWithTranscript(UUID callId, UUID tenantId) {
+        Optional<Call> callOpt = callRepository.findByIdAndTenantId(callId, tenantId);
+        if (callOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Call call = callOpt.get();
+        Conversation conversation = null;
+        MediaStreamSession session;
+
+        // Fetch conversation if linked
+        if (call.getConversationId() != null) {
+            conversation = conversationRepository
+                .findByIdAndTenantId(call.getConversationId(), tenantId)
+                .orElse(null);
+        }
+
+        // Fetch media stream session for raw transcript
+        session = sessionRepository
+            .findByCallId(callId)
+            .orElse(null);
+
+        return Optional.of(new CallWithTranscript(call, conversation, session));
+    }
+
+    /**
+     * Value object containing Call with its associated Conversation and MediaStreamSession.
+     * Used to pass transcript data from service to controller.
+     */
+    public record CallWithTranscript(
+        Call call,
+        Conversation conversation,
+        MediaStreamSession session
+    ) {}
 
     /**
      * Retrieves all active calls for a tenant.

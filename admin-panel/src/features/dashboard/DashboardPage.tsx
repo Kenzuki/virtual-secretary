@@ -42,7 +42,9 @@ export const DashboardPage = () => {
         <div className="rounded-lg border border-border bg-card p-6">
           <div className="text-sm font-medium text-muted-foreground">Success Rate</div>
           <div className="mt-2 text-3xl font-bold text-foreground">
-            {stats?.successRate ? `${Math.round(stats.successRate * 100)}%` : '0%'}
+            {stats?.totalCalls && stats.totalCalls > 0
+              ? `${Math.round((stats.completedCalls / stats.totalCalls) * 100)}%`
+              : '0%'}
           </div>
         </div>
       </div>

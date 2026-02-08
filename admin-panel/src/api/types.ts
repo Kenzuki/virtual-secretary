@@ -71,19 +71,36 @@ export interface VoiceSettings {
 }
 
 // Call History
+export interface ConversationTurn {
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  timestamp: string;
+  sequenceNumber: number;
+}
+
+export interface CallTranscript {
+  turns: ConversationTurn[];
+  rawTranscript: string | null;
+  confidence: number | null;
+}
+
 export interface CallResponse {
   id: string;
   tenantId: string;
   twilioCallSid: string;
-  phoneNumber: string;
+  callerId: string;
+  recipientNumber: string | null;
   direction: 'INBOUND' | 'OUTBOUND';
   status: CallStatus;
-  startedAt: string;
-  endedAt: string | null;
-  durationSeconds: number;
+  conversationId: string | null;
   recordingUrl: string | null;
-  summary: string | null;
+  recordingDuration: number | null;
+  duration: number | null;
+  startedAt: string;
+  answeredAt: string | null;
+  endedAt: string | null;
   createdAt: string;
+  transcript?: CallTranscript | null;
 }
 
 export type CallStatus =
@@ -102,6 +119,24 @@ export interface PagedCallResponse {
   totalPages: number;
   size: number;
   number: number;
+}
+
+export interface TopCaller {
+  callerId: string;
+  count: number;
+}
+
+export interface CallStatisticsResponse {
+  totalCalls: number;
+  completedCalls: number;
+  failedCalls: number;
+  noAnswerCalls: number;
+  activeCalls: number;
+  callsByStatus: Record<string, number>;
+  averageDuration: number | null;
+  totalDuration: number | null;
+  callsWithRecording: number;
+  topCallers: TopCaller[];
 }
 
 // Knowledge Base

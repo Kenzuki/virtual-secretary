@@ -104,7 +104,7 @@ public class CallController {
     }
 
     /**
-     * Get single call by ID.
+     * Get single call by ID with transcript data.
      * <p>
      * GET /api/telephony/calls/{id}
      */
@@ -128,8 +128,17 @@ public class CallController {
             return ResponseEntity.badRequest().build();
         }
 
-        return callService.getCall(callId, tenantId)
-                .map(callMapper::toResponse)
+        return callService.getCallWithTranscript(callId, tenantId)
+                .map(callWithTranscript -> {
+                    CallTranscriptDto transcript = null;
+                    if (callWithTranscript.conversation() != null || callWithTranscript.session() != null) {
+                        transcript = callMapper.toTranscriptDto(
+                            callWithTranscript.conversation(),
+                            callWithTranscript.session()
+                        );
+                    }
+                    return callMapper.toResponseWithTranscript(callWithTranscript.call(), transcript);
+                })
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

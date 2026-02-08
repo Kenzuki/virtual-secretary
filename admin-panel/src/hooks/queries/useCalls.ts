@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { callsApi } from '@/api/endpoints/calls';
+import type { CallStatus } from '@/api/types';
 
 export const useCalls = (params?: {
   page?: number;
   size?: number;
+  status?: CallStatus | '';
   startDate?: string;
   endDate?: string;
   phoneNumber?: string;

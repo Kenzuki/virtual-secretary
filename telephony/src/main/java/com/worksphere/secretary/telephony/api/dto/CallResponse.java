@@ -20,5 +20,6 @@ public record CallResponse(
     String startedAt,      // ISO-8601 format
     String answeredAt,     // ISO-8601 format
     String endedAt,        // ISO-8601 format
-    String createdAt       // ISO-8601 format
+    String createdAt,      // ISO-8601 format
+    CallTranscriptDto transcript  // null if no conversation
 ) {}
