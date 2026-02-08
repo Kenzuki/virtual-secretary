@@ -7,6 +7,7 @@ import com.worksphere.secretary.telephony.api.dto.CallStatisticsResponse;
 import com.worksphere.secretary.telephony.api.dto.PagedCallResponse;
 import com.worksphere.secretary.telephony.api.mapper.CallMapper;
 import com.worksphere.secretary.telephony.application.CallService;
+import com.worksphere.secretary.telephony.api.dto.CallResponse;
 import com.worksphere.secretary.telephony.domain.model.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,16 +100,17 @@ class CallControllerTest {
 
         Call call = createTestCall();
         UUID callId = call.getId();
+        CallService.CallWithTranscript callWithTranscript = new CallService.CallWithTranscript(call, null, null);
 
-        when(callService.getCall(callId, tenantId)).thenReturn(Optional.of(call));
-        when(callMapper.toResponse(call)).thenReturn(mock(com.worksphere.secretary.telephony.api.dto.CallResponse.class));
+        when(callService.getCallWithTranscript(callId, tenantId)).thenReturn(Optional.of(callWithTranscript));
+        when(callMapper.toResponseWithTranscript(eq(call), any())).thenReturn(mock(CallResponse.class));
 
         // When/Then
         mockMvc.perform(get("/api/telephony/calls/" + callId)
                         .principal(authentication))
                 .andExpect(status().isOk());
 
-        verify(callService).getCall(callId, tenantId);
+        verify(callService).getCallWithTranscript(callId, tenantId);
     }
 
     @Test

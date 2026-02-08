@@ -3,9 +3,11 @@ package com.worksphere.secretary.telephony.application;
 import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
 import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.repository.CallRepository;
+import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +32,12 @@ class CallServiceTest {
     private CallRepository callRepository;
 
     @Mock
+    private ConversationRepository conversationRepository;
+
+    @Mock
+    private MediaStreamSessionRepository sessionRepository;
+
+    @Mock
     private DomainEventStore eventStore;
 
     @Mock
@@ -46,7 +54,7 @@ class CallServiceTest {
         tenantId = UUID.randomUUID();
         twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
-        callService = new CallService(callRepository, eventStore, outboxPublisher);
+        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher);
     }
 
     @Test
