@@ -1,0 +1,156 @@
+package com.worksphere.secretary.integration.application;
+
+import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.integration.domain.CalendarProvider;
+import com.worksphere.secretary.integration.domain.OAuthToken;
+import com.worksphere.secretary.integration.infrastructure.persistence.OAuthTokenRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class OAuthTokenServiceTest {
+
+    @Mock
+    private OAuthTokenRepository tokenRepository;
+
+    private OAuthTokenService service;
+
+    private TenantId tenantId;
+    private CalendarProvider provider;
+
+    @BeforeEach
+    void setUp() {
+        service = new OAuthTokenService(tokenRepository);
+        tenantId = TenantId.generate();
+        provider = CalendarProvider.GOOGLE_CALENDAR;
+    }
+
+    @Test
+    @DisplayName("storeToken should save new token when none exists")
+    void storeTokenShouldSaveNewToken() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.empty());
+        OAuthToken savedToken = new OAuthToken(
+                tenantId, provider, "access-token", "refresh-token",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.save(any(OAuthToken.class))).thenReturn(savedToken);
+
+        Result<OAuthToken> result = service.storeToken(
+                tenantId, provider, "access-token", "refresh-token", 3600L, "calendar"
+        );
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(tokenRepository).save(any(OAuthToken.class));
+    }
+
+    @Test
+    @DisplayName("storeToken should update existing token when one exists")
+    void storeTokenShouldUpdateExistingToken() {
+        OAuthToken existingToken = new OAuthToken(
+                tenantId, provider, "old-token", "old-refresh",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(existingToken));
+        when(tokenRepository.save(any(OAuthToken.class))).thenReturn(existingToken);
+
+        Result<OAuthToken> result = service.storeToken(
+                tenantId, provider, "new-token", "new-refresh", 7200L, "calendar"
+        );
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(existingToken.getAccessToken()).isEqualTo("new-token");
+        verify(tokenRepository).save(existingToken);
+    }
+
+    @Test
+    @DisplayName("getValidAccessToken should return current token when not expired")
+    void getValidAccessTokenShouldReturnCurrentTokenWhenNotExpired() {
+        OAuthToken validToken = new OAuthToken(
+                tenantId, provider, "valid-access-token", "refresh-token",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(validToken));
+
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
+        assertThat(result.getValue().get()).isEqualTo("valid-access-token");
+    }
+
+    @Test
+    @DisplayName("getValidAccessToken should return failure when no token found")
+    void getValidAccessTokenShouldReturnFailureWhenNoToken() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.empty());
+
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent();
+    }
+
+    @Test
+    @DisplayName("revokeAccess should delete token from repository")
+    void revokeAccessShouldDeleteToken() {
+        Result<Void> result = service.revokeAccess(tenantId, provider);
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
+    }
+
+    @Test
+    @DisplayName("hasActiveConnection should return true when token exists")
+    void hasActiveConnectionShouldReturnTrueWhenTokenExists() {
+        when(tokenRepository.existsForTenant(tenantId, provider)).thenReturn(true);
+
+        boolean result = service.hasActiveConnection(tenantId, provider);
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @DisplayName("hasActiveConnection should return false when no token exists")
+    void hasActiveConnectionShouldReturnFalseWhenNoToken() {
+        when(tokenRepository.existsForTenant(tenantId, provider)).thenReturn(false);
+
+        boolean result = service.hasActiveConnection(tenantId, provider);
+
+        assertThat(result).isFalse();
+    }
+
+    @Test
+    @DisplayName("storeToken should return failure when repository throws exception")
+    void storeTokenShouldReturnFailureOnException() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider))
+                .thenThrow(new RuntimeException("DB error"));
+
+        Result<OAuthToken> result = service.storeToken(
+                tenantId, provider, "token", "refresh", 3600L, "scope"
+        );
+
+        assertThat(result.isFailure()).isTrue();
+    }
+
+    @Test
+    @DisplayName("revokeAccess should return failure when repository throws exception")
+    void revokeAccessShouldReturnFailureOnException() {
+        doThrow(new RuntimeException("DB error"))
+                .when(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
+
+        Result<Void> result = service.revokeAccess(tenantId, provider);
+
+        assertThat(result.isFailure()).isTrue();
+    }
+}
