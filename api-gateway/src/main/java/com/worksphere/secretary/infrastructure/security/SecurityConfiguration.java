@@ -71,6 +71,13 @@ public class SecurityConfiguration {
                         auth.anyRequest().permitAll();
                     }
                 })
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Authentication required\"}");
+                        })
+                )
                 .addFilterBefore(
                         apiKeyAuthenticationFilter(),
                         UsernamePasswordAuthenticationFilter.class

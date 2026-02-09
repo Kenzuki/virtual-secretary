@@ -17,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -143,13 +144,43 @@ public class TenantController {
         log.info("Updating tenant: {}", id);
 
         TenantId tenantId = TenantId.of(id);
-        TenantConfiguration updates = tenantMapper.toEntity(request);
+
+        // Fetch existing tenant to avoid creating new entity
+        Optional<TenantConfiguration> existingOpt = tenantService.findById(tenantId);
+        if (existingOpt.isEmpty()) {
+            log.error("Tenant not found: {}", id);
+            return ResponseEntity.notFound().build();
+        }
+
+        // Map fields from request to existing entity
+        TenantConfiguration updates = existingOpt.get();
+        if (request.companyName() != null) {
+            updates.updateCompanyName(request.companyName());
+        }
+        if (request.greetingMessage() != null) {
+            updates.setGreetingMessage(request.greetingMessage());
+        }
+        if (request.voiceId() != null) {
+            updates.setVoiceId(request.voiceId());
+        }
+        if (request.customSystemPrompt() != null) {
+            updates.setCustomSystemPrompt(request.customSystemPrompt());
+        }
+        if (request.calendarConfig() != null) {
+            updates.setCalendarConfig(tenantMapper.toEntity(request.calendarConfig()));
+        }
+        if (request.escalationPolicy() != null) {
+            updates.setEscalationPolicy(tenantMapper.toEntity(request.escalationPolicy()));
+        }
+        if (request.plan() != null) {
+            updates.setPlan(request.plan());
+        }
 
         Result<TenantConfiguration> result = tenantService.updateTenant(tenantId, updates);
 
         if (result.isFailure()) {
             log.error("Failed to update tenant {}: {}", id, result.getError());
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.badRequest().build();
         }
 
         TenantConfigurationResponse response = tenantMapper.toResponse(result.getValue().orElseThrow());

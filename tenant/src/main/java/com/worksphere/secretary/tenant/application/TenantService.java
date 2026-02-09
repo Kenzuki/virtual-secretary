@@ -96,10 +96,10 @@ public class TenantService {
         }
 
         TenantConfiguration tenant = tenantOpt.get();
+
         BusinessHours hours = new BusinessHours(tenantId.value(), day, openTime, closeTime);
         tenant.setBusinessHours(day, hours);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 
@@ -112,10 +112,10 @@ public class TenantService {
         }
 
         TenantConfiguration tenant = tenantOpt.get();
+
         BusinessHours hours = BusinessHours.closed(tenantId.value(), day);
         tenant.setBusinessHours(day, hours);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 
@@ -128,9 +128,9 @@ public class TenantService {
         }
 
         TenantConfiguration tenant = tenantOpt.get();
+
         tenant.addService(service);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 
@@ -143,9 +143,9 @@ public class TenantService {
         }
 
         TenantConfiguration tenant = tenantOpt.get();
+
         tenant.removeService(serviceId);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 
@@ -160,7 +160,6 @@ public class TenantService {
         TenantConfiguration tenant = tenantOpt.get();
         tenant.addFaqEntry(question, answer);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 
@@ -175,7 +174,6 @@ public class TenantService {
         TenantConfiguration tenant = tenantOpt.get();
         tenant.removeFaqEntry(question);
         tenantRepository.save(tenant);
-
         return Result.success(tenant);
     }
 

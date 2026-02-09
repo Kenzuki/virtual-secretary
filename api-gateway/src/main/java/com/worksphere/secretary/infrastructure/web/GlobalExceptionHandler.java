@@ -132,6 +132,11 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         log.error("Unexpected error occurred", ex);
+        System.err.println("=== EXCEPTION ===");
+        System.err.println("Type: " + ex.getClass().getName());
+        System.err.println("Message: " + ex.getMessage());
+        ex.printStackTrace(System.err);
+        System.err.println("=================");
 
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

@@ -45,4 +45,13 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 
+    // E2E Testing (Etap 14.3)
+    testImplementation("io.rest-assured:rest-assured:6.0.0")
+    testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+    testImplementation("com.h2database:h2")
+
+    testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.3"))
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("com.redis:testcontainers-redis")
 }

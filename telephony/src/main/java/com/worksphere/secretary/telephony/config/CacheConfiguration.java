@@ -1,5 +1,6 @@
 package com.worksphere.secretary.telephony.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
@@ -22,9 +23,12 @@ import java.util.Map;
  * - calls: 10-minute TTL for active call lookups
  * - sessions: 1-minute TTL for media stream session lookups
  * - statistics: 1-hour TTL for call statistics queries
+ * <p>
+ * Only active when cache type is set to redis (disabled for tests with cache type none).
  */
 @Configuration
 @EnableCaching
+@ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis")
 public class CacheConfiguration {
 
     @Bean

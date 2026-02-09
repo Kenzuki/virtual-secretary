@@ -1,0 +1,82 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  cache:
+    type: none
+
+telephony:
+  twilio:
+    account-sid: ACtest1234567890test1234567890test12
+    auth-token: test_auth_token
+    phone-number: "+48100000000"
+    webhook-base-url: http://localhost:8080
+    enable-signature-validation: false
+    recording:
+      enabled: false
+      max-duration-seconds: 3600
+    media-streaming:
+      enabled: true
+      buffer-size: 1000
+      audio-send-interval-ms: 20
+
+voice-pipeline:
+  min-confidence-threshold: 0.6
+  max-latency-warning-ms: 2000
+  enable-metrics-logging: false
+  enable-graceful-degradation: true
+
+voice:
+  async:
+    core-pool-size: 2
+    max-pool-size: 5
+    queue-capacity: 10
+
+api:
+  security:
+    api-key-header: X-API-Key
+    require-api-key: true
+
+deepgram:
+  api-key: test_deepgram_key
+  model: nova-2
+  language: pl
+  punctuate: true
+  timeout: 10s
+  websocket:
+    endpoint: ws://localhost:8090/deepgram
+    connect-timeout: 5s
+    max-reconnect-attempts: 3
+    reconnect-delay: 30s
+
+eleven-labs:
+  api-key: test_elevenlabs_key
+  default-voice-id: test_voice_id
+  model: eleven_multilingual_v2
+  voice-settings:
+    stability: 0.5
+    similarity-boost: 0.75
+  websocket:
+    endpoint: ws://localhost:8090/elevenlabs
+    connect-timeout: 5s
+    max-reconnect-attempts: 3
+    reconnect-delay: 2s
+  cache:
+    ttl: 1h
+    key-prefix: "tts:"
+
+logging:
+  level:
+    com.worksphere: DEBUG
+    org.testcontainers: WARN
+    org.flywaydb: WARN
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG
