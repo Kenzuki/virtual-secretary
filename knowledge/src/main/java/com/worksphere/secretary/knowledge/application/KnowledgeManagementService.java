@@ -61,8 +61,9 @@ public class KnowledgeManagementService {
             Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
 
             if (embeddingResult.isSuccess()) {
-                entry.setEmbedding(embeddingResult.getValue().orElseThrow());
-                log.debug("Generated embedding for knowledge entry: {}", entry.getId());
+                entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
+                log.debug("Generated embedding for knowledge entry: {} using model: {}",
+                        entry.getId(), embeddingService.getModelName());
             } else {
                 // Graceful fallback: log warning but don't fail operation
                 log.warn("Failed to generate embedding for knowledge entry {}: {}. " +
@@ -124,8 +125,9 @@ public class KnowledgeManagementService {
                 Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
 
                 if (embeddingResult.isSuccess()) {
-                    entry.setEmbedding(embeddingResult.getValue().orElseThrow());
-                    log.debug("Regenerated embedding for updated knowledge entry: {}", entryId);
+                    entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
+                    log.debug("Regenerated embedding for updated knowledge entry: {} using model: {}",
+                            entryId, embeddingService.getModelName());
                 } else {
                     log.warn("Failed to regenerate embedding for knowledge entry {}: {}. " +
                              "Entry will keep old embedding state.",
@@ -306,19 +308,22 @@ public class KnowledgeManagementService {
 
             if (embeddingsResult.isSuccess()) {
                 Embedding[] embeddings = embeddingsResult.getValue().orElseThrow();
+                String modelName = embeddingService.getModelName();
                 for (int i = 0; i < entries.size(); i++) {
-                    entries.get(i).setEmbedding(embeddings[i]);
+                    entries.get(i).setEmbedding(embeddings[i], modelName);
                 }
-                log.info("Batch generated {} embeddings for bulk import", embeddings.length);
+                log.info("Batch generated {} embeddings for bulk import using model: {}",
+                        embeddings.length, modelName);
             } else {
                 // Fallback: individual generation
                 log.warn("Batch embedding failed: {}. Falling back to individual generation.",
                          embeddingsResult.getError().orElse("Unknown error"));
 
+                String modelName = embeddingService.getModelName();
                 for (int i = 0; i < entries.size(); i++) {
                     Result<Embedding> singleResult = embeddingService.generateEmbedding(textsForEmbedding.get(i));
                     if (singleResult.isSuccess()) {
-                        entries.get(i).setEmbedding(singleResult.getValue().orElseThrow());
+                        entries.get(i).setEmbedding(singleResult.getValue().orElseThrow(), modelName);
                     }
                 }
             }

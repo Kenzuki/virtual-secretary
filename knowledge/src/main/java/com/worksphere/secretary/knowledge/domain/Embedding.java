@@ -24,12 +24,13 @@ public final class Embedding implements ValueObject {
         if (vector == null || vector.length == 0) {
             throw new ValidationException("Embedding vector cannot be null or empty");
         }
-        // OpenAI's text-embedding-ada-002 produces 1536 dimensions
-        // text-embedding-3-small produces 1536 dimensions (default)
-        // text-embedding-3-large produces 3072 dimensions (default)
-        if (vector.length != 1536 && vector.length != 3072) {
+        // Supported dimensions:
+        // OpenAI: 1536 (text-embedding-3-small), 3072 (text-embedding-3-large)
+        // Local models: 384 (all-minilm), 768 (nomic-embed-text), 1024 (mxbai-embed-large)
+        if (vector.length != 384 && vector.length != 768 && vector.length != 1024
+                && vector.length != 1536 && vector.length != 3072) {
             throw new ValidationException(
-                "Embedding vector must be 1536 or 3072 dimensions, got: " + vector.length
+                "Embedding vector must be 384, 768, 1024, 1536, or 3072 dimensions, got: " + vector.length
             );
         }
         return new Embedding(vector);

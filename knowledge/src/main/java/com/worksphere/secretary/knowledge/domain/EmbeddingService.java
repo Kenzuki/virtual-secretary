@@ -39,10 +39,12 @@ public interface EmbeddingService {
      * For example:
      * - OpenAI text-embedding-3-small: 1536 dimensions
      * - OpenAI text-embedding-3-large: 3072 dimensions
+     * - Local mxbai-embed-large: 1024 dimensions
+     * - Local nomic-embed-text: 768 dimensions
      *
      * @return embedding dimension count
      */
-    int getDimensions();
+    int getEmbeddingDimensions();
 
     /**
      * Returns the name of the embedding model being used.

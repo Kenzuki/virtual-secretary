@@ -7,26 +7,36 @@ Semantic search and knowledge base management with vector embeddings.
 ### Semantic Search
 
 Implements two-tier search strategy:
-1. **Primary:** Semantic search using OpenAI embeddings (vector similarity)
+1. **Primary:** Semantic search using embeddings (vector similarity)
 2. **Fallback:** Text search when semantic search fails or returns no results
 
-### Components
+### Embedding Providers
 
 **EmbeddingService** - Interface for generating text embeddings:
 ```java
 public interface EmbeddingService {
     Result<Embedding> generateEmbedding(String text);
-    Result<List<Embedding>> generateEmbeddings(String[] texts);
-    int getDimensions();  // 1536 or 3072
+    Result<Embedding[]> generateEmbeddings(String[] texts);
+    int getEmbeddingDimensions();  // 384, 768, 1024, 1536, or 3072
     String getModelName();
 }
 ```
 
-**OpenAIEmbeddingService** - Implementation using OpenAI API:
-- Models: `text-embedding-3-small` (1536 dims) or `text-embedding-3-large` (3072 dims)
-- Endpoint: `https://api.openai.com/v1/embeddings`
-- Graceful error handling with fallback
-- Configurable timeout (default: 30s)
+**Provider Selection** - Configurable via `embedding.provider`:
+
+1. **OpenAI** (default):
+   - Models: `text-embedding-3-small` (1536 dims) or `text-embedding-3-large` (3072 dims)
+   - Endpoint: `https://api.openai.com/v1/embeddings`
+   - Latency: 200-500ms
+   - Cost: $0.00002/token
+
+2. **Local** (Ollama):
+   - Models: `mxbai-embed-large` (1024 dims), `nomic-embed-text` (768 dims), `multilingual-e5-base` (768 dims)
+   - Endpoint: Local Ollama service
+   - Latency: 50-200ms
+   - Cost: Free (after setup)
+   - Multilingual: `multilingual-e5-base` supports 100+ languages
+   - See [Local Embeddings Guide](../docs/local-embeddings-guide.md) for setup instructions
 
 **KnowledgeSearchService** - Domain service for searching knowledge base:
 ```java
@@ -46,15 +56,37 @@ List<KnowledgeEntry> textSearch(
 
 ### Configuration
 
-```properties
-openai.api-key=${OPENAI_API_KEY}
-openai.embedding-model=text-embedding-3-small
-openai.timeout-ms=30000
+**OpenAI Provider:**
+```yaml
+embedding:
+  provider: OPENAI  # Default
+
+ai:
+  openai:
+    api-key: ${OPENAI_API_KEY}
+    embedding-model: text-embedding-3-small
 ```
 
-Environment variable:
+**Local Provider (Ollama):**
+```yaml
+embedding:
+  provider: LOCAL
+
+  local:
+    api-url: http://ollama:11434
+    model-name: mxbai-embed-large
+    dimensions: 1024
+```
+
+Environment variables:
 ```bash
+# For OpenAI
 export OPENAI_API_KEY="sk-..."
+
+# For Local
+export EMBEDDING_PROVIDER=LOCAL
+export OLLAMA_EMBEDDING_MODEL=mxbai-embed-large
+export OLLAMA_EMBEDDING_DIMENSIONS=1024
 ```
 
 ### Search Strategy in LookupFAQAction
@@ -85,12 +117,16 @@ CREATE TABLE knowledge_entries (
     question TEXT NOT NULL,
     answer TEXT NOT NULL,
     category VARCHAR(100),
-    embedding vector(1536),  -- pgvector extension
+    embedding vector(1536),  -- pgvector extension, supports multiple dimensions
+    embedding_model VARCHAR(100),  -- Tracks model used (e.g., "mxbai-embed-large")
+    embedding_dimensions INTEGER,  -- Tracks vector size (384, 768, 1024, 1536, 3072)
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
 
-CREATE INDEX ON knowledge_entries USING ivfflat (embedding vector_cosine_ops);
+-- Dimension-specific HNSW indexes for optimal performance
+CREATE INDEX ON knowledge_entries USING hnsw (embedding vector_cosine_ops)
+WHERE embedding_dimensions = 1024;  -- One index per dimension
 ```
 
 ### Similarity Thresholds

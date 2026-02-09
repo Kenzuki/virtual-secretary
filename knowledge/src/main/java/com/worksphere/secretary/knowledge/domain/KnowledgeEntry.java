@@ -46,6 +46,20 @@ public class KnowledgeEntry extends AggregateRoot<UUID> {
     @Array(length = 1536)
     private float[] embeddingVector;
 
+    /**
+     * Name of the model that generated the embedding.
+     * Examples: "text-embedding-3-small", "mxbai-embed-large"
+     */
+    @Column(name = "embedding_model", length = 100)
+    private String embeddingModel;
+
+    /**
+     * Dimensions of the embedding vector.
+     * Tracks the actual vector size for mixed embeddings.
+     */
+    @Column(name = "embedding_dimensions")
+    private Integer embeddingDimensions;
+
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
@@ -104,6 +118,13 @@ public class KnowledgeEntry extends AggregateRoot<UUID> {
 
     public void setEmbedding(Embedding embedding) {
         this.embeddingVector = embedding.toArray();
+        this.updatedAt = Instant.now();
+    }
+
+    public void setEmbedding(Embedding embedding, String modelName) {
+        this.embeddingVector = embedding.toArray();
+        this.embeddingModel = modelName;
+        this.embeddingDimensions = embedding.getDimensions();
         this.updatedAt = Instant.now();
     }
 
@@ -220,5 +241,13 @@ public class KnowledgeEntry extends AggregateRoot<UUID> {
 
     public boolean hasEmbedding() {
         return embeddingVector != null && embeddingVector.length > 0;
+    }
+
+    public String getEmbeddingModel() {
+        return embeddingModel;
+    }
+
+    public Integer getEmbeddingDimensions() {
+        return embeddingDimensions;
     }
 }

@@ -105,6 +105,21 @@ api:
     allowed-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS
     allowed-headers: "*"
 
+# Embedding Service Configuration
+embedding:
+  # Provider selection: OPENAI or LOCAL
+  # OPENAI: Uses OpenAI API (requires API key, per-token cost, 200-500ms latency)
+  # LOCAL: Uses Ollama with local models (free, 50-200ms latency, requires Ollama running)
+  provider: ${EMBEDDING_PROVIDER:LOCAL}
+
+  # Local embedding configuration (used when provider=LOCAL)
+  local:
+    api-url: ${OLLAMA_API_URL:http://localhost:11434}
+    model-name: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text-v2-moe}
+    dimensions: ${OLLAMA_EMBEDDING_DIMENSIONS:768}
+    timeout-ms: 30000
+    max-batch-size: 32
+
 # AI Services Configuration (use environment variables for keys)
 ai:
   claude:

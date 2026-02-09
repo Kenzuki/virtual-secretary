@@ -6,6 +6,7 @@ import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -24,8 +25,10 @@ import java.util.Objects;
  * <p>
  * Uses OpenAI's embeddings API to generate vector embeddings for text.
  * Supports text-embedding-3-small (1536 dims) and text-embedding-3-large (3072 dims).
+ * Active when embedding.provider=OPENAI (default).
  */
 @Service
+@ConditionalOnProperty(name = "embedding.provider", havingValue = "OPENAI", matchIfMissing = true)
 public class OpenAIEmbeddingService implements EmbeddingService {
 
     private static final Logger logger = LoggerFactory.getLogger(OpenAIEmbeddingService.class);
@@ -150,7 +153,7 @@ public class OpenAIEmbeddingService implements EmbeddingService {
     }
 
     @Override
-    public int getDimensions() {
+    public int getEmbeddingDimensions() {
         // text-embedding-3-small: 1536 dimensions
         // text-embedding-3-large: 3072 dimensions
         return properties.getEmbeddingModel().contains("large") ? 3072 : 1536;
