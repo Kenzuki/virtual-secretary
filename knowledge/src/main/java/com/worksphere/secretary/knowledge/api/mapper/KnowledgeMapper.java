@@ -26,6 +26,7 @@ public interface KnowledgeMapper {
             entry.getAnswer(),
             entry.getCategory().value(),
             entry.isActive(),
+            entry.hasEmbedding(),
             entry.getMetadata(),
             entry.getCreatedAt(),
             entry.getUpdatedAt()

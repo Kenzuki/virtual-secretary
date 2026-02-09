@@ -1,0 +1,385 @@
+package com.worksphere.secretary.knowledge.application;
+
+import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.knowledge.api.dto.BulkImportRequest;
+import com.worksphere.secretary.knowledge.api.dto.BulkImportResponse;
+import com.worksphere.secretary.knowledge.api.dto.CreateKnowledgeEntryRequest;
+import com.worksphere.secretary.knowledge.api.dto.UpdateKnowledgeEntryRequest;
+import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
+import com.worksphere.secretary.knowledge.domain.Embedding;
+import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
+import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
+import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class KnowledgeManagementServiceTest {
+
+    @Mock
+    private KnowledgeRepository knowledgeRepository;
+
+    @Mock
+    private KnowledgeMapper knowledgeMapper;
+
+    @Mock
+    private EmbeddingService embeddingService;
+
+    private KnowledgeManagementService service;
+    private TenantId tenantId;
+
+    @BeforeEach
+    void setUp() {
+        service = new KnowledgeManagementService(
+            knowledgeRepository, knowledgeMapper, embeddingService
+        );
+        tenantId = TenantId.of(UUID.randomUUID());
+    }
+
+    @Test
+    void testCreateKnowledgeEntry_WithSuccessfulEmbedding() {
+        // Given
+        CreateKnowledgeEntryRequest request = new CreateKnowledgeEntryRequest(
+            "What is REST?",
+            "Representational State Transfer",
+            "general",
+            null
+        );
+
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            request.question(),
+            request.answer(),
+            KnowledgeCategory.of(request.category())
+        );
+
+        Embedding embedding = createTestEmbedding();
+
+        when(knowledgeMapper.toEntity(request, tenantId)).thenReturn(entry);
+        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(embedding));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.createKnowledgeEntry(tenantId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService).generateEmbedding("What is REST? Representational State Transfer");
+        verify(knowledgeRepository).save(entry);
+        assertThat(entry.hasEmbedding()).isTrue();
+    }
+
+    @Test
+    void testCreateKnowledgeEntry_WithEmbeddingFailure_GracefulFallback() {
+        // Given
+        CreateKnowledgeEntryRequest request = new CreateKnowledgeEntryRequest(
+            "What is REST?",
+            "Representational State Transfer",
+            "general",
+            null
+        );
+
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            request.question(),
+            request.answer(),
+            KnowledgeCategory.of(request.category())
+        );
+
+        when(knowledgeMapper.toEntity(request, tenantId)).thenReturn(entry);
+        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.failure("API error"));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.createKnowledgeEntry(tenantId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(knowledgeRepository).save(entry);
+        assertThat(entry.hasEmbedding()).isFalse();
+    }
+
+    @Test
+    void testUpdateKnowledgeEntry_ContentChanged_RegeneratesEmbedding() {
+        // Given
+        UUID entryId = UUID.randomUUID();
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            "Old question?",
+            "Old answer",
+            KnowledgeCategory.of("general")
+        );
+
+        UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
+            "New question?",
+            "New answer",
+            "general",
+            null
+        );
+
+        Embedding embedding = createTestEmbedding();
+
+        when(knowledgeRepository.findById(entryId)).thenReturn(Optional.of(entry));
+        doAnswer(invocation -> {
+            KnowledgeEntry e = invocation.getArgument(1);
+            e.updateQuestion(request.question());
+            e.updateAnswer(request.answer());
+            return null;
+        }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
+        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(embedding));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.updateKnowledgeEntry(tenantId, entryId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService).generateEmbedding("New question? New answer");
+        verify(knowledgeRepository).save(entry);
+    }
+
+    @Test
+    void testUpdateKnowledgeEntry_ContentUnchanged_SkipsEmbedding() {
+        // Given
+        UUID entryId = UUID.randomUUID();
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            "Same question?",
+            "Same answer",
+            KnowledgeCategory.of("general")
+        );
+
+        UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
+            "Same question?",
+            "Same answer",
+            "technical",
+            null
+        );
+
+        when(knowledgeRepository.findById(entryId)).thenReturn(Optional.of(entry));
+        doAnswer(invocation -> {
+            KnowledgeEntry e = invocation.getArgument(1);
+            e.updateCategory(KnowledgeCategory.of(request.category()));
+            return null;
+        }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.updateKnowledgeEntry(tenantId, entryId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService, never()).generateEmbedding(anyString());
+        verify(knowledgeRepository).save(entry);
+    }
+
+    @Test
+    void testUpdateKnowledgeEntry_OnlyCategoryChanged_SkipsEmbedding() {
+        // Given
+        UUID entryId = UUID.randomUUID();
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            "Question?",
+            "Answer",
+            KnowledgeCategory.of("general")
+        );
+
+        UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
+            null,
+            null,
+            "technical",
+            null
+        );
+
+        when(knowledgeRepository.findById(entryId)).thenReturn(Optional.of(entry));
+        doAnswer(invocation -> {
+            KnowledgeEntry e = invocation.getArgument(1);
+            if (request.category() != null) {
+                e.updateCategory(KnowledgeCategory.of(request.category()));
+            }
+            return null;
+        }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.updateKnowledgeEntry(tenantId, entryId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService, never()).generateEmbedding(anyString());
+        verify(knowledgeRepository).save(entry);
+    }
+
+    @Test
+    void testUpdateKnowledgeEntry_EmbeddingFailure_KeepsOldEmbedding() {
+        // Given
+        UUID entryId = UUID.randomUUID();
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            "Old question?",
+            "Old answer",
+            KnowledgeCategory.of("general")
+        );
+        entry.setEmbedding(createTestEmbedding());
+
+        UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
+            "New question?",
+            null,
+            null,
+            null
+        );
+
+        when(knowledgeRepository.findById(entryId)).thenReturn(Optional.of(entry));
+        doAnswer(invocation -> {
+            KnowledgeEntry e = invocation.getArgument(1);
+            e.updateQuestion(request.question());
+            return null;
+        }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
+        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.failure("API error"));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.updateKnowledgeEntry(tenantId, entryId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(entry.hasEmbedding()).isTrue(); // Old embedding kept
+        verify(knowledgeRepository).save(entry);
+    }
+
+    @Test
+    void testBulkImport_BatchEmbeddingSuccess() {
+        // Given
+        List<CreateKnowledgeEntryRequest> entries = Arrays.asList(
+            new CreateKnowledgeEntryRequest("Question 1?", "Answer 1", "general", null),
+            new CreateKnowledgeEntryRequest("Question 2?", "Answer 2", "general", null),
+            new CreateKnowledgeEntryRequest("Question 3?", "Answer 3", "general", null)
+        );
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        KnowledgeEntry entry1 = new KnowledgeEntry(tenantId, "Question 1?", "Answer 1", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry2 = new KnowledgeEntry(tenantId, "Question 2?", "Answer 2", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry3 = new KnowledgeEntry(tenantId, "Question 3?", "Answer 3", KnowledgeCategory.of("general"));
+
+        when(knowledgeMapper.toEntity(entries.get(0), tenantId)).thenReturn(entry1);
+        when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
+        when(knowledgeMapper.toEntity(entries.get(2), tenantId)).thenReturn(entry3);
+
+        Embedding[] embeddings = new Embedding[] {
+            createTestEmbedding(), createTestEmbedding(), createTestEmbedding()
+        };
+        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.success(embeddings));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        BulkImportResponse response = service.bulkImport(tenantId, request);
+
+        // Then
+        assertThat(response.successCount()).isEqualTo(3);
+        assertThat(response.failureCount()).isEqualTo(0);
+        verify(embeddingService, times(1)).generateEmbeddings(any(String[].class));
+        verify(knowledgeRepository, times(3)).save(any(KnowledgeEntry.class));
+    }
+
+    @Test
+    void testBulkImport_BatchFailure_FallbackToIndividual() {
+        // Given
+        List<CreateKnowledgeEntryRequest> entries = Arrays.asList(
+            new CreateKnowledgeEntryRequest("Question 1?", "Answer 1", "general", null),
+            new CreateKnowledgeEntryRequest("Question 2?", "Answer 2", "general", null)
+        );
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        KnowledgeEntry entry1 = new KnowledgeEntry(tenantId, "Question 1?", "Answer 1", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry2 = new KnowledgeEntry(tenantId, "Question 2?", "Answer 2", KnowledgeCategory.of("general"));
+
+        when(knowledgeMapper.toEntity(entries.get(0), tenantId)).thenReturn(entry1);
+        when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
+
+        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.failure("Batch failed"));
+        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(createTestEmbedding()));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        BulkImportResponse response = service.bulkImport(tenantId, request);
+
+        // Then
+        assertThat(response.successCount()).isEqualTo(2);
+        verify(embeddingService).generateEmbeddings(any(String[].class));
+        verify(embeddingService, times(2)).generateEmbedding(anyString());
+        verify(knowledgeRepository, times(2)).save(any(KnowledgeEntry.class));
+    }
+
+    @Test
+    void testBulkImport_IndividualFallbackPartialFailure() {
+        // Given
+        List<CreateKnowledgeEntryRequest> entries = Arrays.asList(
+            new CreateKnowledgeEntryRequest("Question 1?", "Answer 1", "general", null),
+            new CreateKnowledgeEntryRequest("Question 2?", "Answer 2", "general", null),
+            new CreateKnowledgeEntryRequest("Question 3?", "Answer 3", "general", null)
+        );
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        KnowledgeEntry entry1 = new KnowledgeEntry(tenantId, "Question 1?", "Answer 1", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry2 = new KnowledgeEntry(tenantId, "Question 2?", "Answer 2", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry3 = new KnowledgeEntry(tenantId, "Question 3?", "Answer 3", KnowledgeCategory.of("general"));
+
+        when(knowledgeMapper.toEntity(entries.get(0), tenantId)).thenReturn(entry1);
+        when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
+        when(knowledgeMapper.toEntity(entries.get(2), tenantId)).thenReturn(entry3);
+
+        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.failure("Batch failed"));
+        when(embeddingService.generateEmbedding(anyString()))
+            .thenReturn(Result.success(createTestEmbedding()))
+            .thenReturn(Result.failure("Failed"))
+            .thenReturn(Result.failure("Failed"));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        BulkImportResponse response = service.bulkImport(tenantId, request);
+
+        // Then
+        assertThat(response.successCount()).isEqualTo(3);
+        assertThat(entry1.hasEmbedding()).isTrue();
+        assertThat(entry2.hasEmbedding()).isFalse();
+        assertThat(entry3.hasEmbedding()).isFalse();
+        verify(knowledgeRepository, times(3)).save(any(KnowledgeEntry.class));
+    }
+
+    @Test
+    void testBulkImport_EmptyList() {
+        // Given
+        BulkImportRequest request = new BulkImportRequest(List.of());
+
+        // When
+        BulkImportResponse response = service.bulkImport(tenantId, request);
+
+        // Then
+        assertThat(response.successCount()).isEqualTo(0);
+        assertThat(response.failureCount()).isEqualTo(0);
+        verify(embeddingService, never()).generateEmbedding(anyString());
+        verify(embeddingService, never()).generateEmbeddings(any(String[].class));
+        verify(knowledgeRepository, never()).save(any(KnowledgeEntry.class));
+    }
+
+    private Embedding createTestEmbedding() {
+        float[] vector = new float[1536];
+        Arrays.fill(vector, 0.1f);
+        return Embedding.ofUnsafe(vector);
+    }
+}

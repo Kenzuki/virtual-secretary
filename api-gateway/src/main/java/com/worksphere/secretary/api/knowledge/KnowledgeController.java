@@ -6,6 +6,7 @@ import com.worksphere.secretary.infrastructure.security.ApiKeyPrincipal;
 import com.worksphere.secretary.knowledge.api.dto.*;
 import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
 import com.worksphere.secretary.knowledge.application.KnowledgeManagementService;
+import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
@@ -35,15 +36,18 @@ public class KnowledgeController {
     private final KnowledgeManagementService knowledgeManagementService;
     private final KnowledgeSearchService knowledgeSearchService;
     private final KnowledgeMapper knowledgeMapper;
+    private final com.worksphere.secretary.knowledge.domain.EmbeddingService embeddingService;
 
     public KnowledgeController(
             KnowledgeManagementService knowledgeManagementService,
             KnowledgeSearchService knowledgeSearchService,
-            KnowledgeMapper knowledgeMapper
+            KnowledgeMapper knowledgeMapper,
+            com.worksphere.secretary.knowledge.domain.EmbeddingService embeddingService
     ) {
         this.knowledgeManagementService = knowledgeManagementService;
         this.knowledgeSearchService = knowledgeSearchService;
         this.knowledgeMapper = knowledgeMapper;
+        this.embeddingService = embeddingService;
     }
 
     /**
@@ -354,6 +358,47 @@ public class KnowledgeController {
 
         // Return 201 Created if all succeeded
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Performs semantic search on knowledge entries using vector embeddings.
+     */
+    @PostMapping("/semantic-search")
+    public ResponseEntity<List<KnowledgeSearchResultResponse>> semanticSearch(
+            Authentication authentication,
+            @Valid @RequestBody SearchKnowledgeRequest request
+    ) {
+        TenantId tenantId = extractTenantId(authentication);
+        if (tenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        log.debug("Semantic search for tenant {}: query='{}', maxResults={}, threshold={}",
+                  tenantId, request.query(), request.maxResults(), request.similarityThreshold());
+
+        // Generate embedding for query
+        Result<Embedding> embeddingResult = embeddingService.generateEmbedding(request.query());
+
+        if (embeddingResult.isFailure()) {
+            log.warn("Failed to generate embedding for query '{}': {}. Returning empty results.",
+                     request.query(), embeddingResult.getError().orElse("Unknown error"));
+            return ResponseEntity.ok(List.of()); // Graceful: return empty, not error
+        }
+
+        Embedding queryEmbedding = embeddingResult.getValue().orElseThrow();
+
+        // Perform semantic search
+        List<KnowledgeSearchService.KnowledgeSearchResult> results =
+                knowledgeSearchService.semanticSearch(
+                        tenantId, queryEmbedding, request.maxResults(), request.similarityThreshold()
+                );
+
+        List<KnowledgeSearchResultResponse> response = results.stream()
+                .map(knowledgeMapper::toSearchResultResponse)
+                .toList();
+
+        log.info("Semantic search for tenant {} returned {} results", tenantId, response.size());
+        return ResponseEntity.ok(response);
     }
 
     /**

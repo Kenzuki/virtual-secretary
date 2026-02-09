@@ -12,6 +12,7 @@ public record KnowledgeEntryResponse(
         String answer,
         String category,
         boolean isActive,
+        boolean hasEmbedding,
         String metadata,
         Instant createdAt,
         Instant updatedAt

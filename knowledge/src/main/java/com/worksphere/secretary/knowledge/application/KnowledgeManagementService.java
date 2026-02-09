@@ -7,6 +7,8 @@ import com.worksphere.secretary.knowledge.api.dto.BulkImportResponse;
 import com.worksphere.secretary.knowledge.api.dto.CreateKnowledgeEntryRequest;
 import com.worksphere.secretary.knowledge.api.dto.UpdateKnowledgeEntryRequest;
 import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
+import com.worksphere.secretary.knowledge.domain.Embedding;
+import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
@@ -31,13 +33,16 @@ public class KnowledgeManagementService {
 
     private final KnowledgeRepository knowledgeRepository;
     private final KnowledgeMapper knowledgeMapper;
+    private final EmbeddingService embeddingService;
 
     public KnowledgeManagementService(
             KnowledgeRepository knowledgeRepository,
-            KnowledgeMapper knowledgeMapper
+            KnowledgeMapper knowledgeMapper,
+            EmbeddingService embeddingService
     ) {
         this.knowledgeRepository = knowledgeRepository;
         this.knowledgeMapper = knowledgeMapper;
+        this.embeddingService = embeddingService;
     }
 
     /**
@@ -50,10 +55,25 @@ public class KnowledgeManagementService {
     ) {
         try {
             KnowledgeEntry entry = knowledgeMapper.toEntity(request, tenantId);
+
+            // Generate embedding for semantic search
+            String textForEmbedding = request.question() + " " + request.answer();
+            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
+
+            if (embeddingResult.isSuccess()) {
+                entry.setEmbedding(embeddingResult.getValue().orElseThrow());
+                log.debug("Generated embedding for knowledge entry: {}", entry.getId());
+            } else {
+                // Graceful fallback: log warning but don't fail operation
+                log.warn("Failed to generate embedding for knowledge entry {}: {}. " +
+                         "Entry will be saved without embedding (text search only).",
+                         entry.getId(), embeddingResult.getError().orElse("Unknown error"));
+            }
+
             knowledgeRepository.save(entry);
 
-            log.info("Created knowledge entry {} for tenant {}: {}",
-                    entry.getId(), tenantId, request.question());
+            log.info("Created knowledge entry {} for tenant {} (hasEmbedding={}): {}",
+                    entry.getId(), tenantId, entry.hasEmbedding(), request.question());
 
             return Result.success(entry);
         } catch (Exception e) {
@@ -88,10 +108,37 @@ public class KnowledgeManagementService {
         }
 
         try {
+            // Capture old values before mapper updates
+            String oldQuestion = entry.getQuestion();
+            String oldAnswer = entry.getAnswer();
+
             knowledgeMapper.updateEntityFromRequest(request, entry);
+
+            // Check if question or answer changed
+            boolean contentChanged = !oldQuestion.equals(entry.getQuestion()) ||
+                                     !oldAnswer.equals(entry.getAnswer());
+
+            if (contentChanged) {
+                // Regenerate embedding with new content
+                String textForEmbedding = entry.getQuestion() + " " + entry.getAnswer();
+                Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
+
+                if (embeddingResult.isSuccess()) {
+                    entry.setEmbedding(embeddingResult.getValue().orElseThrow());
+                    log.debug("Regenerated embedding for updated knowledge entry: {}", entryId);
+                } else {
+                    log.warn("Failed to regenerate embedding for knowledge entry {}: {}. " +
+                             "Entry will keep old embedding state.",
+                             entryId, embeddingResult.getError().orElse("Unknown error"));
+                }
+            } else {
+                log.debug("Content unchanged for knowledge entry {}, skipping embedding regeneration", entryId);
+            }
+
             knowledgeRepository.save(entry);
 
-            log.info("Updated knowledge entry {} for tenant {}", entryId, tenantId);
+            log.info("Updated knowledge entry {} for tenant {} (contentChanged={}, hasEmbedding={})",
+                    entryId, tenantId, contentChanged, entry.hasEmbedding());
 
             return Result.success(entry);
         } catch (Exception e) {
@@ -226,33 +273,69 @@ public class KnowledgeManagementService {
     public BulkImportResponse bulkImport(TenantId tenantId, BulkImportRequest request) {
         List<BulkImportResponse.ImportError> errors = new ArrayList<>();
         int successCount = 0;
-        int index = 0;
 
         log.info("Starting bulk import of {} entries for tenant {}",
                 request.entries().size(), tenantId);
 
-        for (CreateKnowledgeEntryRequest entryRequest : request.entries()) {
-            try {
-                Result<KnowledgeEntry> result = createKnowledgeEntry(tenantId, entryRequest);
+        // Phase 1: Create entities without embeddings
+        List<KnowledgeEntry> entries = new ArrayList<>();
+        List<String> textsForEmbedding = new ArrayList<>();
+        List<Integer> validIndices = new ArrayList<>();
 
-                if (result.isSuccess()) {
-                    successCount++;
-                } else {
-                    errors.add(new BulkImportResponse.ImportError(
-                            index,
-                            entryRequest.question(),
-                            result.getError().orElse("Unknown error")
-                    ));
-                }
+        for (int i = 0; i < request.entries().size(); i++) {
+            CreateKnowledgeEntryRequest entryRequest = request.entries().get(i);
+            try {
+                KnowledgeEntry entry = knowledgeMapper.toEntity(entryRequest, tenantId);
+                entries.add(entry);
+                textsForEmbedding.add(entryRequest.question() + " " + entryRequest.answer());
+                validIndices.add(i);
             } catch (Exception e) {
                 errors.add(new BulkImportResponse.ImportError(
-                        index,
+                        i,
                         entryRequest.question(),
-                        e.getMessage()
+                        "Failed to create: " + e.getMessage()
                 ));
             }
+        }
 
-            index++;
+        // Phase 2: Batch generate embeddings
+        if (!textsForEmbedding.isEmpty()) {
+            Result<Embedding[]> embeddingsResult = embeddingService.generateEmbeddings(
+                textsForEmbedding.toArray(new String[0])
+            );
+
+            if (embeddingsResult.isSuccess()) {
+                Embedding[] embeddings = embeddingsResult.getValue().orElseThrow();
+                for (int i = 0; i < entries.size(); i++) {
+                    entries.get(i).setEmbedding(embeddings[i]);
+                }
+                log.info("Batch generated {} embeddings for bulk import", embeddings.length);
+            } else {
+                // Fallback: individual generation
+                log.warn("Batch embedding failed: {}. Falling back to individual generation.",
+                         embeddingsResult.getError().orElse("Unknown error"));
+
+                for (int i = 0; i < entries.size(); i++) {
+                    Result<Embedding> singleResult = embeddingService.generateEmbedding(textsForEmbedding.get(i));
+                    if (singleResult.isSuccess()) {
+                        entries.get(i).setEmbedding(singleResult.getValue().orElseThrow());
+                    }
+                }
+            }
+        }
+
+        // Phase 3: Save all entries
+        for (int i = 0; i < entries.size(); i++) {
+            try {
+                knowledgeRepository.save(entries.get(i));
+                successCount++;
+            } catch (Exception e) {
+                errors.add(new BulkImportResponse.ImportError(
+                        validIndices.get(i),
+                        entries.get(i).getQuestion(),
+                        "Failed to save: " + e.getMessage()
+                ));
+            }
         }
 
         int totalRequested = request.entries().size();
