@@ -7,6 +7,7 @@ import com.worksphere.secretary.knowledge.api.dto.*;
 import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
 import com.worksphere.secretary.knowledge.application.KnowledgeManagementService;
 import com.worksphere.secretary.knowledge.domain.Embedding;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
@@ -377,7 +378,10 @@ public class KnowledgeController {
                   tenantId, request.query(), request.maxResults(), request.similarityThreshold());
 
         // Generate embedding for query
-        Result<Embedding> embeddingResult = embeddingService.generateEmbedding(request.query());
+        Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
+                request.query(),
+                EmbeddingType.QUERY
+        );
 
         if (embeddingResult.isFailure()) {
             log.warn("Failed to generate embedding for query '{}': {}. Returning empty results.",

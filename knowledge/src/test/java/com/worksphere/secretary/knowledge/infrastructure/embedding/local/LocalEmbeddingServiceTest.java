@@ -13,8 +13,7 @@ import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LocalEmbeddingServiceTest {
@@ -31,6 +30,13 @@ class LocalEmbeddingServiceTest {
     void setUp() {
         when(mockProperties.getModelName()).thenReturn("mxbai-embed-large");
         when(mockProperties.getDimensions()).thenReturn(1024);
+        lenient().when(mockProperties.getMaxTokens()).thenReturn(512);
+
+        // Mock prefix configuration (disabled by default for backward compatibility)
+        LocalEmbeddingProperties.PrefixConfiguration prefixConfig =
+                new LocalEmbeddingProperties.PrefixConfiguration();
+        prefixConfig.setEnabled(false);
+        lenient().when(mockProperties.getPrefixes()).thenReturn(prefixConfig);
 
         service = new LocalEmbeddingService(mockClient, mockProperties);
     }

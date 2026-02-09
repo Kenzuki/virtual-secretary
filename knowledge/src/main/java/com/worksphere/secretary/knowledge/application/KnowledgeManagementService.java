@@ -9,6 +9,7 @@ import com.worksphere.secretary.knowledge.api.dto.UpdateKnowledgeEntryRequest;
 import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
@@ -58,7 +59,10 @@ public class KnowledgeManagementService {
 
             // Generate embedding for semantic search
             String textForEmbedding = request.question() + " " + request.answer();
-            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
+            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
+                    textForEmbedding,
+                    EmbeddingType.DOCUMENT
+            );
 
             if (embeddingResult.isSuccess()) {
                 entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
@@ -122,7 +126,10 @@ public class KnowledgeManagementService {
             if (contentChanged) {
                 // Regenerate embedding with new content
                 String textForEmbedding = entry.getQuestion() + " " + entry.getAnswer();
-                Result<Embedding> embeddingResult = embeddingService.generateEmbedding(textForEmbedding);
+                Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
+                        textForEmbedding,
+                        EmbeddingType.DOCUMENT
+                );
 
                 if (embeddingResult.isSuccess()) {
                     entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
@@ -303,7 +310,8 @@ public class KnowledgeManagementService {
         // Phase 2: Batch generate embeddings
         if (!textsForEmbedding.isEmpty()) {
             Result<Embedding[]> embeddingsResult = embeddingService.generateEmbeddings(
-                textsForEmbedding.toArray(new String[0])
+                    textsForEmbedding.toArray(new String[0]),
+                    EmbeddingType.DOCUMENT
             );
 
             if (embeddingsResult.isSuccess()) {
@@ -321,7 +329,10 @@ public class KnowledgeManagementService {
 
                 String modelName = embeddingService.getModelName();
                 for (int i = 0; i < entries.size(); i++) {
-                    Result<Embedding> singleResult = embeddingService.generateEmbedding(textsForEmbedding.get(i));
+                    Result<Embedding> singleResult = embeddingService.generateEmbedding(
+                            textsForEmbedding.get(i),
+                            EmbeddingType.DOCUMENT
+                    );
                     if (singleResult.isSuccess()) {
                         entries.get(i).setEmbedding(singleResult.getValue().orElseThrow(), modelName);
                     }

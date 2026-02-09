@@ -119,6 +119,31 @@ embedding:
     dimensions: ${OLLAMA_EMBEDDING_DIMENSIONS:768}
     timeout-ms: 30000
     max-batch-size: 32
+    max-tokens: 512  # Token limit for models like nomic-embed-text
+
+    # Prefix configuration for asymmetric search (disabled by default for backward compatibility)
+    prefixes:
+      enabled: false  # Set to true to enable query/document prefixes
+      query: "search_query: "
+      document: "search_document: "
+
+      # Model-specific prefix overrides
+      model-overrides:
+        nomic-embed-text:
+          query: "search_query: "
+          document: "search_document: "
+        nomic-embed-text-v2-moe:
+          query: "search_query: "
+          document: "search_document: "
+        mxbai-embed-large:
+          query: ""
+          document: ""
+        multilingual-e5-base:
+          query: ""
+          document: ""
+        all-minilm:
+          query: ""
+          document: ""
 
 # AI Services Configuration (use environment variables for keys)
 ai:

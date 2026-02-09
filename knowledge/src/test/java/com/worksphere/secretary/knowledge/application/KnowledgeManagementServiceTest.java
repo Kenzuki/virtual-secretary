@@ -9,6 +9,7 @@ import com.worksphere.secretary.knowledge.api.dto.UpdateKnowledgeEntryRequest;
 import com.worksphere.secretary.knowledge.api.mapper.KnowledgeMapper;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
@@ -71,7 +72,7 @@ class KnowledgeManagementServiceTest {
         Embedding embedding = createTestEmbedding();
 
         when(knowledgeMapper.toEntity(request, tenantId)).thenReturn(entry);
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(embedding));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class))).thenReturn(Result.success(embedding));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
 
         // When
@@ -79,7 +80,7 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(embeddingService).generateEmbedding("What is REST? Representational State Transfer");
+        verify(embeddingService).generateEmbedding("What is REST? Representational State Transfer", EmbeddingType.DOCUMENT);
         verify(knowledgeRepository).save(entry);
         assertThat(entry.hasEmbedding()).isTrue();
     }
@@ -102,7 +103,7 @@ class KnowledgeManagementServiceTest {
         );
 
         when(knowledgeMapper.toEntity(request, tenantId)).thenReturn(entry);
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.failure("API error"));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class))).thenReturn(Result.failure("API error"));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
 
         // When
@@ -141,7 +142,7 @@ class KnowledgeManagementServiceTest {
             e.updateAnswer(request.answer());
             return null;
         }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(embedding));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class))).thenReturn(Result.success(embedding));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
 
         // When
@@ -149,7 +150,7 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(embeddingService).generateEmbedding("New question? New answer");
+        verify(embeddingService).generateEmbedding("New question? New answer", EmbeddingType.DOCUMENT);
         verify(knowledgeRepository).save(entry);
     }
 
@@ -250,7 +251,7 @@ class KnowledgeManagementServiceTest {
             e.updateQuestion(request.question());
             return null;
         }).when(knowledgeMapper).updateEntityFromRequest(request, entry);
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.failure("API error"));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class))).thenReturn(Result.failure("API error"));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
 
         // When
@@ -283,7 +284,7 @@ class KnowledgeManagementServiceTest {
         Embedding[] embeddings = new Embedding[] {
             createTestEmbedding(), createTestEmbedding(), createTestEmbedding()
         };
-        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.success(embeddings));
+        when(embeddingService.generateEmbeddings(any(String[].class), any(EmbeddingType.class))).thenReturn(Result.success(embeddings));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
@@ -292,7 +293,7 @@ class KnowledgeManagementServiceTest {
         // Then
         assertThat(response.successCount()).isEqualTo(3);
         assertThat(response.failureCount()).isEqualTo(0);
-        verify(embeddingService, times(1)).generateEmbeddings(any(String[].class));
+        verify(embeddingService, times(1)).generateEmbeddings(any(String[].class), any(EmbeddingType.class));
         verify(knowledgeRepository, times(3)).save(any(KnowledgeEntry.class));
     }
 
@@ -311,8 +312,8 @@ class KnowledgeManagementServiceTest {
         when(knowledgeMapper.toEntity(entries.get(0), tenantId)).thenReturn(entry1);
         when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
 
-        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.failure("Batch failed"));
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(Result.success(createTestEmbedding()));
+        when(embeddingService.generateEmbeddings(any(String[].class), any(EmbeddingType.class))).thenReturn(Result.failure("Batch failed"));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class))).thenReturn(Result.success(createTestEmbedding()));
         when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
@@ -320,8 +321,8 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(response.successCount()).isEqualTo(2);
-        verify(embeddingService).generateEmbeddings(any(String[].class));
-        verify(embeddingService, times(2)).generateEmbedding(anyString());
+        verify(embeddingService).generateEmbeddings(any(String[].class), any(EmbeddingType.class));
+        verify(embeddingService, times(2)).generateEmbedding(anyString(), any(EmbeddingType.class));
         verify(knowledgeRepository, times(2)).save(any(KnowledgeEntry.class));
     }
 
@@ -343,8 +344,8 @@ class KnowledgeManagementServiceTest {
         when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
         when(knowledgeMapper.toEntity(entries.get(2), tenantId)).thenReturn(entry3);
 
-        when(embeddingService.generateEmbeddings(any(String[].class))).thenReturn(Result.failure("Batch failed"));
-        when(embeddingService.generateEmbedding(anyString()))
+        when(embeddingService.generateEmbeddings(any(String[].class), any(EmbeddingType.class))).thenReturn(Result.failure("Batch failed"));
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class)))
             .thenReturn(Result.success(createTestEmbedding()))
             .thenReturn(Result.failure("Failed"))
             .thenReturn(Result.failure("Failed"));

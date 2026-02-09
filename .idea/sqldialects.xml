@@ -13,6 +13,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V19__create_customers_table.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V1__init_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V20__support_flexible_embedding_dimensions.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V21__alter_embedding_column_to_variable_dimensions.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" dialect="PostgreSQL" />

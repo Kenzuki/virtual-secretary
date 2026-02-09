@@ -3,6 +3,7 @@ package com.worksphere.secretary.knowledge.infrastructure.embedding.local;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,15 +33,19 @@ public class LocalEmbeddingService implements EmbeddingService {
     }
 
     @Override
-    public Result<Embedding> generateEmbedding(String text) {
+    public Result<Embedding> generateEmbedding(String text, EmbeddingType type) {
         if (text == null || text.isBlank()) {
             return Result.failure("Cannot generate embedding for blank text");
         }
 
-        try {
-            log.debug("Generating local embedding for text of length: {}", text.length());
+        // Apply prefix and truncate if needed
+        String processedText = applyPrefixAndTruncate(text, type);
 
-            float[] vector = client.generateEmbedding(text);
+        try {
+            log.debug("Generating local embedding for text of length: {} (type: {})",
+                    processedText.length(), type);
+
+            float[] vector = client.generateEmbedding(processedText);
 
             // Validate dimensions match configuration
             if (vector.length != properties.getDimensions()) {
@@ -69,7 +74,7 @@ public class LocalEmbeddingService implements EmbeddingService {
     }
 
     @Override
-    public Result<Embedding[]> generateEmbeddings(String[] texts) {
+    public Result<Embedding[]> generateEmbeddings(String[] texts, EmbeddingType type) {
         if (texts == null || texts.length == 0) {
             return Result.failure("Cannot generate embeddings for empty text array");
         }
@@ -78,10 +83,15 @@ public class LocalEmbeddingService implements EmbeddingService {
             return Result.failure("Cannot generate embeddings for blank texts");
         }
 
-        try {
-            log.debug("Generating {} local embeddings", texts.length);
+        // Apply prefix to all texts
+        String[] processedTexts = Arrays.stream(texts)
+                .map(text -> applyPrefixAndTruncate(text, type))
+                .toArray(String[]::new);
 
-            var vectors = client.generateEmbeddings(texts);
+        try {
+            log.debug("Generating {} local embeddings (type: {})", texts.length, type);
+
+            var vectors = client.generateEmbeddings(processedTexts);
             Embedding[] embeddings = new Embedding[vectors.size()];
 
             for (int i = 0; i < vectors.size(); i++) {
@@ -123,5 +133,86 @@ public class LocalEmbeddingService implements EmbeddingService {
     @Override
     public int getEmbeddingDimensions() {
         return properties.getDimensions();
+    }
+
+    /**
+     * Applies prefix and truncates text if needed based on configuration.
+     *
+     * @param text the original text
+     * @param type the embedding type (query or document)
+     * @return processed text with optional prefix, possibly truncated
+     */
+    private String applyPrefixAndTruncate(String text, EmbeddingType type) {
+        LocalEmbeddingProperties.PrefixConfiguration config = properties.getPrefixes();
+
+        // Check if prefixes are enabled
+        if (!config.isEnabled()) {
+            return text;
+        }
+
+        // Get prefix for this model and type
+        String prefix = getPrefixForModelAndType(type);
+
+        if (prefix.isEmpty()) {
+            return text;
+        }
+
+        // Truncate text if needed (before applying prefix)
+        String truncated = truncateIfNeeded(text, prefix);
+
+        // Apply prefix
+        String result = prefix + truncated;
+
+        if (truncated.length() < text.length()) {
+            log.warn("Truncated text from {} to {} characters for model {} to fit token limit",
+                    text.length(), truncated.length(), properties.getModelName());
+        }
+
+        return result;
+    }
+
+    /**
+     * Gets the appropriate prefix for the given model and embedding type.
+     *
+     * @param type the embedding type
+     * @return the prefix to use, or empty string if none
+     */
+    private String getPrefixForModelAndType(EmbeddingType type) {
+        String modelName = properties.getModelName();
+        LocalEmbeddingProperties.PrefixConfiguration config = properties.getPrefixes();
+
+        // Check for model-specific override
+        if (config.getModelOverrides().containsKey(modelName)) {
+            LocalEmbeddingProperties.ModelPrefixOverride override =
+                    config.getModelOverrides().get(modelName);
+            return type == EmbeddingType.QUERY ? override.getQuery() : override.getDocument();
+        }
+
+        // Use default prefixes
+        return type == EmbeddingType.QUERY ? config.getQuery() : config.getDocument();
+    }
+
+    /**
+     * Truncates text if it would exceed the token limit when combined with the prefix.
+     * Uses a rough estimation of 1 token ≈ 4 characters to avoid tokenizer dependency.
+     *
+     * @param text the original text
+     * @param prefix the prefix to be added
+     * @return truncated text that fits within token limits
+     */
+    private String truncateIfNeeded(String text, String prefix) {
+        int maxTokens = properties.getMaxTokens();
+
+        // Rough token estimation: 1 token ≈ 4 characters
+        // This is conservative but avoids tokenizer dependency
+        int prefixTokens = prefix.length() / 4;
+        int availableTokens = maxTokens - prefixTokens;
+        int maxChars = availableTokens * 4;
+
+        if (text.length() > maxChars) {
+            return text.substring(0, maxChars);
+        }
+
+        return text;
     }
 }

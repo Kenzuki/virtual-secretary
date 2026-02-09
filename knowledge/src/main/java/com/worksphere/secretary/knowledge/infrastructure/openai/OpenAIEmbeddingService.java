@@ -3,6 +3,7 @@ package com.worksphere.secretary.knowledge.infrastructure.openai;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -48,7 +49,27 @@ public class OpenAIEmbeddingService implements EmbeddingService {
     }
 
     @Override
-    public Result<Embedding> generateEmbedding(String text) {
+    public Result<Embedding> generateEmbedding(String text, EmbeddingType type) {
+        // OpenAI embeddings don't use query/document prefixes
+        // The type parameter is ignored but logged for debugging
+        if (type == EmbeddingType.QUERY) {
+            logger.debug("OpenAI embeddings ignore QUERY/DOCUMENT distinction");
+        }
+
+        return generateEmbeddingInternal(text);
+    }
+
+    @Override
+    public Result<Embedding[]> generateEmbeddings(String[] texts, EmbeddingType type) {
+        // OpenAI embeddings don't use query/document prefixes
+        if (type == EmbeddingType.QUERY) {
+            logger.debug("OpenAI embeddings ignore QUERY/DOCUMENT distinction");
+        }
+
+        return generateEmbeddingsInternal(texts);
+    }
+
+    private Result<Embedding> generateEmbeddingInternal(String text) {
         if (text == null || text.isBlank()) {
             return Result.failure("Text cannot be null or empty");
         }
@@ -97,8 +118,7 @@ public class OpenAIEmbeddingService implements EmbeddingService {
         }
     }
 
-    @Override
-    public Result<Embedding[]> generateEmbeddings(String[] texts) {
+    private Result<Embedding[]> generateEmbeddingsInternal(String[] texts) {
         if (texts == null || texts.length == 0) {
             return Result.failure("Texts array cannot be null or empty");
         }
