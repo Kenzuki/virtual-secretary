@@ -143,11 +143,12 @@ export interface CallStatisticsResponse {
 export interface KnowledgeEntryResponse {
   id: string;
   tenantId: string;
-  title: string;
-  content: string;
-  category: string | null;
-  tags: string[];
-  source: 'MANUAL' | 'IMPORTED' | 'LEARNED';
+  question: string;
+  answer: string;
+  category: string;
+  isActive: boolean;
+  hasEmbedding: boolean;
+  metadata: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -175,17 +176,17 @@ export interface UpdateTenantRequest {
 }
 
 export interface CreateKnowledgeEntryRequest {
-  title: string;
-  content: string;
-  category?: string;
-  tags?: string[];
+  question: string;
+  answer: string;
+  category: string;
+  metadata?: string;
 }
 
 export interface UpdateKnowledgeEntryRequest {
-  title?: string;
-  content?: string;
+  question?: string;
+  answer?: string;
   category?: string;
-  tags?: string[];
+  metadata?: string;
 }
 
 // Request DTOs
