@@ -130,4 +130,75 @@ class CallerIdTest {
         CallerId callerId = CallerId.of("+48123456789");
         assertThat(callerId.toString()).isEqualTo("+48123456789");
     }
+
+    @Test
+    void shouldCreateCallerIdWithTwilioClientFormat() {
+        CallerId callerId = CallerId.of("client:Anonymous");
+
+        assertThat(callerId.identifier()).isEqualTo("client:Anonymous");
+        assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.CLIENT);
+        assertThat(callerId.isClient()).isTrue();
+        assertThat(callerId.isPhoneNumber()).isFalse();
+    }
+
+    @Test
+    void shouldCreateCallerIdWithClientUsername() {
+        CallerId callerId = CallerId.of("client:john_doe-123");
+
+        assertThat(callerId.identifier()).isEqualTo("client:john_doe-123");
+        assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.CLIENT);
+    }
+
+    @Test
+    void shouldAutoDetectPhoneNumberType() {
+        CallerId callerId = CallerId.of("+48123456789");
+
+        assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.PHONE_NUMBER);
+        assertThat(callerId.isPhoneNumber()).isTrue();
+        assertThat(callerId.isClient()).isFalse();
+    }
+
+    @Test
+    void shouldRejectInvalidClientFormat() {
+        assertThatThrownBy(() -> CallerId.of("client:", CallerId.CallerIdType.CLIENT))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Client identifier must match");
+
+        assertThatThrownBy(() -> CallerId.of("client:@invalid", CallerId.CallerIdType.CLIENT))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Client identifier must match");
+    }
+
+    @Test
+    void shouldSupportSIPAddressFormat() {
+        CallerId callerId = CallerId.of("sip:user@domain.com");
+
+        assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.SIP);
+        assertThat(callerId.identifier()).isEqualTo("sip:user@domain.com");
+        assertThat(callerId.isSip()).isTrue();
+    }
+
+    @Test
+    void shouldRejectUnknownFormat() {
+        assertThatThrownBy(() -> CallerId.of("some-weird-format"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Phone number must be in E.164 format");
+    }
+
+    @Test
+    void shouldPreserveBackwardsCompatibilityWithPhoneNumberMethod() {
+        CallerId phoneCallerId = CallerId.of("+48123456789");
+        assertThat(phoneCallerId.phoneNumber()).isEqualTo("+48123456789");
+
+        CallerId clientCallerId = CallerId.of("client:Anonymous");
+        assertThat(clientCallerId.phoneNumber()).isEqualTo("client:Anonymous");
+    }
+
+    @Test
+    void shouldHandleFromRawWithClientIdentifier() {
+        CallerId callerId = CallerId.fromRaw("client:test_user", "48");
+
+        assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.CLIENT);
+        assertThat(callerId.identifier()).isEqualTo("client:test_user");
+    }
 }

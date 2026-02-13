@@ -69,14 +69,12 @@ public class TwilioWebhookController {
         );
 
         // Validate Twilio signature
-        if (twilioProperties.enableSignatureValidation()) {
-            String url = getFullURL(request);
-            if (!signatureValidator.validate(url, twilioParams, signature)) {
-                logger.warn("Invalid Twilio signature for incoming call from IP: {}",
-                        request.getRemoteAddr());
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(generateErrorTwiML("Unauthorized"));
-            }
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for incoming call from IP: {}",
+                    request.getRemoteAddr());
+            return ResponseEntity.ok()
+                    .body(generateErrorTwiML("Nieuprawniony dostęp."));
         }
 
         // Process webhook

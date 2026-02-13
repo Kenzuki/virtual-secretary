@@ -241,13 +241,13 @@ class VoiceProcessingOrchestratorTest {
         return Call.initiate(
                 TENANT_ID,
                 new com.worksphere.secretary.telephony.domain.model.TwilioCallSid("CA12345678901234567890123456789012"),
-                new CallerId(CALLER_NUMBER),
+                CallerId.of(CALLER_NUMBER),
                 "+48987654321",
                 CallDirection.INBOUND
         );
     }
 
     private Conversation createTestConversation() {
-        return Conversation.start(TENANT_ID, new CallerId(CALLER_NUMBER));
+        return Conversation.start(TENANT_ID, CallerId.of(CALLER_NUMBER));
     }
 }

@@ -29,7 +29,7 @@ public class Call extends AggregateRoot<UUID> {
     @Column(name = "twilio_call_sid", nullable = false, unique = true, length = 34)
     private String twilioCallSid;
 
-    @Column(name = "caller_id", nullable = false, length = 20)
+    @Column(name = "caller_id", nullable = false, length = 100)
     private String callerId;
 
     @Column(name = "recipient_number", length = 20)

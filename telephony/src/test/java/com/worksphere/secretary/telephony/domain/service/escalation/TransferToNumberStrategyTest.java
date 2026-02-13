@@ -161,7 +161,7 @@ class TransferToNumberStrategyTest {
         return Call.initiate(
                 TENANT_ID,
                 TwilioCallSid.of(TWILIO_CALL_SID),
-                new CallerId("+9876543210"),
+                CallerId.of("+9876543210"),
                 "+1234567890",
                 CallDirection.INBOUND
         );

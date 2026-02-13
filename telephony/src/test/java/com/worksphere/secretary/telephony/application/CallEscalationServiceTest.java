@@ -381,7 +381,7 @@ class CallEscalationServiceTest {
         return Call.initiate(
                 TENANT_ID,
                 TwilioCallSid.of(TWILIO_CALL_SID),
-                new CallerId(CALLER_NUMBER),
+                CallerId.of(CALLER_NUMBER),
                 "+9876543210",
                 CallDirection.INBOUND
         );

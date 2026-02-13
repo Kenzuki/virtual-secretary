@@ -23,7 +23,7 @@ public class Conversation extends AggregateRoot<UUID> {
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
-    @Column(name = "caller_id", nullable = false, length = 20)
+    @Column(name = "caller_id", nullable = false, length = 100)
     private String callerId;
 
     @Enumerated(EnumType.STRING)
