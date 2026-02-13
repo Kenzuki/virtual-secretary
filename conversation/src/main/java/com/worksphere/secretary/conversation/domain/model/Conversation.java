@@ -4,7 +4,6 @@ import com.worksphere.secretary.conversation.domain.event.ConversationEnded;
 import com.worksphere.secretary.conversation.domain.event.ConversationStarted;
 import com.worksphere.secretary.conversation.domain.event.StateTransitioned;
 import com.worksphere.secretary.conversation.domain.event.TurnAdded;
-import com.worksphere.secretary.conversation.infrastructure.persistence.SlotMapConverter;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
 import jakarta.persistence.*;
@@ -45,7 +44,7 @@ public class Conversation extends AggregateRoot<UUID> {
     private List<Turn> turns = new ArrayList<>();
 
     @Column(name = "accumulated_slots", columnDefinition = "jsonb")
-    @Convert(converter = SlotMapConverter.class)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     private Map<String, String> accumulatedSlots = new HashMap<>();
 
     @Embedded
