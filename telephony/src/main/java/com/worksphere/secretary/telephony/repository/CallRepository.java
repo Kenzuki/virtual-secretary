@@ -28,7 +28,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param twilioCallSid the Twilio Call SID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#twilioCallSid")
+    @Cacheable(value = "calls", key = "#twilioCallSid", unless = "#result == null || !#result.isPresent()")
     Optional<Call> findByTwilioCallSid(String twilioCallSid);
 
     /**
@@ -39,7 +39,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param tenantId the tenant ID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#id + '-' + #tenantId")
+    @Cacheable(value = "calls", key = "#id + '-' + #tenantId", unless = "#result == null || !#result.isPresent()")
     Optional<Call> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
@@ -224,7 +224,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param tenantId the tenant ID
      * @return average duration in seconds
      */
-    @Cacheable(value = "statistics", key = "'avgDuration-' + #tenantId")
+    @Cacheable(value = "statistics", key = "'avgDuration-' + #tenantId", unless = "#result == null")
     @Query("SELECT AVG(c.duration) FROM Call c WHERE c.tenantId = :tenantId " +
            "AND c.status = 'COMPLETED' AND c.duration IS NOT NULL")
     Double getAverageDuration(@Param("tenantId") UUID tenantId);
@@ -236,7 +236,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param tenantId the tenant ID
      * @return total duration in seconds
      */
-    @Cacheable(value = "statistics", key = "'totalDuration-' + #tenantId")
+    @Cacheable(value = "statistics", key = "'totalDuration-' + #tenantId", unless = "#result == null")
     @Query("SELECT SUM(c.duration) FROM Call c WHERE c.tenantId = :tenantId AND c.status = 'COMPLETED'")
     Integer getTotalDuration(@Param("tenantId") UUID tenantId);
 

@@ -23,7 +23,7 @@ public interface MediaStreamSessionRepository extends JpaRepository<MediaStreamS
      * @param streamSid The Twilio stream SID
      * @return Optional containing the session if found
      */
-    @Cacheable(value = "sessions", key = "#streamSid")
+    @Cacheable(value = "sessions", key = "#streamSid", unless = "#result == null || !#result.isPresent()")
     Optional<MediaStreamSession> findByStreamSid(String streamSid);
 
     /**
@@ -33,7 +33,7 @@ public interface MediaStreamSessionRepository extends JpaRepository<MediaStreamS
      * @param callId The call ID
      * @return Optional containing the session if found
      */
-    @Cacheable(value = "sessions", key = "'call-' + #callId")
+    @Cacheable(value = "sessions", key = "'call-' + #callId", unless = "#result == null || !#result.isPresent()")
     Optional<MediaStreamSession> findByCallId(UUID callId);
 
     /**
