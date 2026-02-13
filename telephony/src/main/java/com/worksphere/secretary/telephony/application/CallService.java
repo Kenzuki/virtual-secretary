@@ -12,6 +12,7 @@ import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -62,6 +63,11 @@ public class CallService {
      * @return the created Call
      */
     @Transactional
+    @CacheEvict(
+            value = "calls",
+            key = "#twilioCallSid.value()",
+            condition = "#result != null"
+    )
     public Call createIncomingCall(
             UUID tenantId,
             TwilioCallSid twilioCallSid,
@@ -107,6 +113,10 @@ public class CallService {
      * @param duration the call duration (null if not applicable)
      */
     @Transactional
+    @CacheEvict(
+            value = "calls",
+            key = "#twilioCallSid.value()"
+    )
     public void updateCallStatus(
             TwilioCallSid twilioCallSid,
             CallStatus status,
@@ -158,6 +168,10 @@ public class CallService {
      * @param durationSeconds the duration in seconds
      */
     @Transactional
+    @CacheEvict(
+            value = "calls",
+            key = "#twilioCallSid.value()"
+    )
     public void attachRecording(
             TwilioCallSid twilioCallSid,
             String recordingUrl,
@@ -184,6 +198,10 @@ public class CallService {
      * @param conversationId the conversation ID
      */
     @Transactional
+    @CacheEvict(
+            value = "calls",
+            key = "#twilioCallSid.value()"
+    )
     public void linkConversation(TwilioCallSid twilioCallSid, UUID conversationId) {
         logger.info("Linking call {} to conversation {}", twilioCallSid, conversationId);
 
@@ -407,6 +425,10 @@ public class CallService {
      * @return Result indicating success or failure
      */
     @Transactional
+    @CacheEvict(
+            value = "calls",
+            key = "#callId + '-' + #tenantId"
+    )
     public Result<Void> deleteRecording(UUID callId, UUID tenantId) {
         logger.info("Deleting recording for call {} (tenant {})", callId, tenantId);
 
