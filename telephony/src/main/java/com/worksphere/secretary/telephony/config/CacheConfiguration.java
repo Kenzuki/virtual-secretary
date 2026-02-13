@@ -37,9 +37,10 @@ public class CacheConfiguration {
         GenericJacksonJsonRedisSerializer serializer = new GenericJacksonJsonRedisSerializer(objectMapper);
 
         // Default cache configuration with 5-minute TTL
+        // NOTE: Removed disableCachingNullValues() to allow caching empty Optionals
+        // This is a temporary workaround for Jackson/SpEL incompatibility with Optional.isPresent()
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(5))
-                .disableCachingNullValues()
                 .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(serializer));
 
         // Specific cache configurations with optimized TTLs
