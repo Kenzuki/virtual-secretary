@@ -158,14 +158,14 @@ export const CallsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {data?.content.length === 0 && (
+                {data?.calls.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">
                       No calls found
                     </td>
                   </tr>
                 )}
-                {data?.content.map((call) => (
+                {data?.calls.map((call) => (
                   <tr key={call.id} className="hover:bg-muted/50">
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-foreground">
                       {format(new Date(call.startedAt), 'MMM dd, yyyy HH:mm')}

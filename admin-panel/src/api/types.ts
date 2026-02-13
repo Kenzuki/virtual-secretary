@@ -114,11 +114,13 @@ export type CallStatus =
   | 'CANCELED';
 
 export interface PagedCallResponse {
-  content: CallResponse[];
+  calls: CallResponse[];
+  page: number;
+  size: number;
   totalElements: number;
   totalPages: number;
-  size: number;
-  number: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
 }
 
 export interface TopCaller {

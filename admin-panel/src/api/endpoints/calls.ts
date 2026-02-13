@@ -18,7 +18,7 @@ export const callsApi = {
       ? { ...params, status: undefined }
       : params;
 
-    const response = await apiClient.get<PagedCallResponse>('/calls', { params: filteredParams });
+    const response = await apiClient.get<PagedCallResponse>('/telephony/calls', { params: filteredParams });
     return response.data;
   },
 
@@ -26,7 +26,7 @@ export const callsApi = {
    * Get a specific call by ID with transcript
    */
   getById: async (callId: string): Promise<CallResponse> => {
-    const response = await apiClient.get<CallResponse>(`/calls/${callId}`);
+    const response = await apiClient.get<CallResponse>(`/telephony/calls/${callId}`);
     return response.data;
   },
 
@@ -34,7 +34,7 @@ export const callsApi = {
    * Get call statistics for tenant
    */
   getStatistics: async (): Promise<CallStatisticsResponse> => {
-    const response = await apiClient.get<CallStatisticsResponse>('/calls/statistics');
+    const response = await apiClient.get<CallStatisticsResponse>('/telephony/calls/statistics');
     return response.data;
   },
 };
