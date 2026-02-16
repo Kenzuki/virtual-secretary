@@ -40,9 +40,6 @@ class ErrorRecoveryIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
@@ -69,15 +66,16 @@ class ErrorRecoveryIntegrationTest {
         testCall.answer(); // Transition to IN_PROGRESS
 
         // Create test session using testCall's ID
-        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
+        MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties for fast error escalation
         properties = new VoicePipelineProperties();
@@ -116,7 +114,8 @@ class ErrorRecoveryIntegrationTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -171,6 +170,8 @@ class ErrorRecoveryIntegrationTest {
 
         // Then: Success resets error counter
         assertThat(result2.isSuccess()).isTrue();
+
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
     }
 

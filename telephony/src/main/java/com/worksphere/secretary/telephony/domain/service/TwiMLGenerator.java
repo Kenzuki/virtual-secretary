@@ -5,6 +5,8 @@ import com.twilio.twiml.voice.Gather;
 import com.twilio.twiml.voice.Hangup;
 import com.twilio.twiml.voice.Pause;
 import com.twilio.twiml.voice.Say;
+import com.twilio.twiml.voice.Start;
+import com.twilio.twiml.voice.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -59,14 +61,14 @@ public class TwiMLGenerator {
 
         try {
             VoiceResponse response = new VoiceResponse.Builder()
-                    .say(new Say.Builder("Połączono ze wirtualnym sekretarzem.")
+                    .say(new Say.Builder("Połączono z wirtualnym sekretarzem.")
                             .language(Say.Language.PL_PL)
                             .voice(Say.Voice.WOMAN)
                             .build())
-                    .start(new com.twilio.twiml.voice.Start.Builder()
-                            .stream(new com.twilio.twiml.voice.Stream.Builder()
+                    .start(new Start.Builder()
+                            .stream(new Stream.Builder()
                                     .url(streamUrl)
-                                    .track(com.twilio.twiml.voice.Stream.Track.BOTH_TRACKS)
+                                    .track(Stream.Track.BOTH_TRACKS)
                                     .build())
                             .build())
                     .pause(new Pause.Builder().length(60).build())  // Keep call alive

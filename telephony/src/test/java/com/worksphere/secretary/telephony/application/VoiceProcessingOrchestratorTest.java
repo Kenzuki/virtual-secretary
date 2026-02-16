@@ -43,6 +43,9 @@ class VoiceProcessingOrchestratorTest {
     @Mock
     private CallEscalationService callEscalationService;
 
+    @Mock
+    private MediaStreamService mediaStreamService;
+
     private VoiceProcessingOrchestrator orchestrator;
 
     private static final String STREAM_SID = "test-stream-sid";
@@ -65,7 +68,8 @@ class VoiceProcessingOrchestratorTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 

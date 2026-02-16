@@ -41,16 +41,11 @@ class ScenarioBasedE2ETest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
-    private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
     private UUID tenantId;
     private String streamSid;
     private Call testCall;
-    private MediaStreamSession testSession;
     private Conversation conversation;
 
     @BeforeEach
@@ -66,19 +61,20 @@ class ScenarioBasedE2ETest {
                 .build();
 
         testCall = setup.getCall();
-        testSession = setup.getSession();
+        MediaStreamSession testSession = setup.getSession();
         conversation = setup.getConversation();
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties
-        properties = new VoicePipelineProperties();
+        VoicePipelineProperties properties = new VoicePipelineProperties();
         properties.setMinConfidenceThreshold(0.6);
         properties.setDefaultGreetingMessage("Witam w wirtualnym sekretariacie. W czym mogę pomóc?");
         properties.setUseAIGeneratedGreeting(false);
@@ -115,7 +111,8 @@ class ScenarioBasedE2ETest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -342,6 +339,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.92);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
         assertThat(result1.getValue().get().accumulatedSlots()).containsEntry("service_type", "haircut");
 
@@ -368,6 +366,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.88);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().accumulatedSlots())
                 .containsEntry("datetime_iso", "2026-02-07T14:00:00")
                 .containsEntry("availability", "available");
@@ -391,6 +390,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.95);
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().currentState()).isEqualTo(ConversationState.CONFIRMATION);
         assertThat(result3.getValue().get().completionPercentage()).isEqualTo(1.0);
 
@@ -417,6 +417,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result4 = orchestrator.processTranscript(streamSid, utterance4, 0.97);
         assertThat(result4.isSuccess()).isTrue();
+        assertThat(result4.getValue()).isPresent();
         assertThat(result4.getValue().get().action()).isEqualTo(ConversationAction.EXECUTE_BOOKING);
         assertThat(result4.getValue().get().accumulatedSlots())
                 .containsEntry("appointmentId", "APPT-12345")
@@ -460,6 +461,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.90);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().accumulatedSlots())
                 .containsEntry("availability", "unavailable")
                 .containsEntry("alternatives", "11:00,14:00,16:00");
@@ -486,6 +488,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.93);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().accumulatedSlots())
                 .containsEntry("datetime_iso", "2026-02-07T11:00:00")
                 .containsEntry("availability", "available");
@@ -512,6 +515,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.96);
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().action()).isEqualTo(ConversationAction.EXECUTE_BOOKING);
         assertThat(result3.getValue().get().accumulatedSlots()).containsEntry("appointmentId", "APPT-67890");
 
@@ -552,6 +556,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.89);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().accumulatedSlots())
                 .containsEntry("availability", "unavailable")
                 .containsEntry("reason", "fully_booked");
@@ -622,6 +627,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.94);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.CONFIRMATION);
         assertThat(result2.getValue().get().accumulatedSlots())
                 .containsEntry("existing_customer", "true")
@@ -652,6 +658,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.98);
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().action()).isEqualTo(ConversationAction.EXECUTE_BOOKING);
         assertThat(result3.getValue().get().accumulatedSlots()).containsEntry("appointmentId", "APPT-54321");
 
@@ -740,6 +747,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.91);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().accumulatedSlots())
                 .containsEntry("faq_not_found", "true")
                 .containsEntry("suggested_action", "escalation");
@@ -768,6 +776,7 @@ class ScenarioBasedE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.96);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().action()).isEqualTo(ConversationAction.ESCALATE);
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.ESCALATION);
 

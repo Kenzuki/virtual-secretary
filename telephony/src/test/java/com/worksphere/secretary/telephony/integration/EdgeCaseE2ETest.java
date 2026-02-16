@@ -48,6 +48,7 @@ class EdgeCaseE2ETest {
     private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
+    private MediaStreamService mediaStreamService;
 
     private UUID tenantId;
     private String streamSid;
@@ -75,7 +76,7 @@ class EdgeCaseE2ETest {
         conversation = Conversation.start(tenantId, testCall.getCallerId());
 
         // Create test session
-        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA12345678901234567890123456789012");
+        MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA12345678901234567890123456789012");
 
         // Mock dependencies
         callRepository = mock(CallRepository.class);
@@ -84,6 +85,7 @@ class EdgeCaseE2ETest {
         speechSynthesisService = mock(SpeechSynthesisService.class);
         twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties with default values
         properties = new VoicePipelineProperties();
@@ -127,7 +129,8 @@ class EdgeCaseE2ETest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -164,6 +167,7 @@ class EdgeCaseE2ETest {
 
         // Verify conversation ended gracefully
         assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get().currentState()).isEqualTo(ConversationState.GOODBYE);
 
         orchestrator.finalizePipeline(streamSid);
@@ -188,7 +192,8 @@ class EdgeCaseE2ETest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
 
         // Initialize
@@ -458,7 +463,8 @@ class EdgeCaseE2ETest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
 
         // Initialize
@@ -541,6 +547,7 @@ class EdgeCaseE2ETest {
 
         // At threshold should be accepted (not trigger clarification)
         assertThat(resultAtThreshold.isSuccess()).isTrue();
+        assertThat(resultAtThreshold.getValue()).isPresent();
         assertThat(resultAtThreshold.getValue().get().action())
                 .isEqualTo(ConversationAction.PROVIDE_INFORMATION);
         verify(conversationService).processUtteranceWithOrchestration(any(), any(), eq("unclear speech"));
@@ -615,6 +622,7 @@ class EdgeCaseE2ETest {
         )).thenReturn(Result.success(response1));
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.91);
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Turn 2: User interrupts to ask FAQ
@@ -635,6 +643,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.89);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.INFO_QUERY);
 
         // Turn 3: User continues with booking
@@ -655,6 +664,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.93);
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
         assertThat(result3.getValue().get().accumulatedSlots())
                 .containsEntry("service_type", "haircut")
@@ -699,6 +709,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.94);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().accumulatedSlots())
                 .containsEntry("action_failure", "booking_service_unavailable")
                 .containsEntry("suggested_action", "escalation");
@@ -743,6 +754,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.87);
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().accumulatedSlots())
                 .containsEntry("ambiguous_input", "date_range");
 
@@ -764,6 +776,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.90);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().accumulatedSlots())
                 .containsEntry("preferred_day", "Monday");
 
@@ -785,6 +798,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.92);
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().accumulatedSlots())
                 .containsEntry("datetime_iso", "2026-02-10T10:00:00");
 
@@ -843,6 +857,7 @@ class EdgeCaseE2ETest {
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.93);
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Verify conversation recovered after LLM failure
@@ -865,6 +880,7 @@ class EdgeCaseE2ETest {
                 0.25 // Very low confidence
         );
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().action()).isEqualTo(ConversationAction.REQUEST_CLARIFICATION);
 
         // Turn 2: Second attempt, still low confidence
@@ -874,6 +890,7 @@ class EdgeCaseE2ETest {
                 0.30 // Still low
         );
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().action()).isEqualTo(ConversationAction.REQUEST_CLARIFICATION);
 
         // Turn 3: Third attempt, still low confidence - triggers escalation (after 3 consecutive low-confidence STT errors)

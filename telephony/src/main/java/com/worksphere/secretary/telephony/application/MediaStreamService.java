@@ -21,7 +21,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Orchestrates media streaming sessions.
@@ -40,6 +43,26 @@ public class MediaStreamService {
     private final CallRepository callRepository;
     private final VoiceProcessingOrchestrator voiceProcessingOrchestrator;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
+
+    // Mark event tracking: markName -> CompletableFuture for TTS completion detection
+    private final ConcurrentHashMap<String, CompletableFuture<Void>> pendingMarks = new ConcurrentHashMap<>();
+
+    // Outgoing audio sequence counters per stream (independent of session entity)
+    private final ConcurrentHashMap<String, AtomicLong> outgoingSequenceCounters = new ConcurrentHashMap<>();
+
+    // Streams pending termination after goodbye/escalation
+    private final ConcurrentHashMap<String, Boolean> pendingTerminations = new ConcurrentHashMap<>();
+
+    // Callback for sending mark messages through the WebSocket handler
+    private volatile MarkSender markSender;
+
+    /**
+     * Functional interface for sending Twilio mark messages through the WebSocket.
+     */
+    @FunctionalInterface
+    public interface MarkSender {
+        void sendMark(String streamSid, String markName);
+    }
 
     public MediaStreamService(
             MediaStreamSessionRepository sessionRepository,
@@ -220,8 +243,9 @@ public class MediaStreamService {
                 return;
             }
 
-            // Create audio chunk with next sequence number
-            long sequenceNumber = session.getTotalAudioChunksSent();
+            // Create audio chunk with next sequence number from atomic counter
+            AtomicLong counter = outgoingSequenceCounters.computeIfAbsent(streamSid, _ -> new AtomicLong(0));
+            long sequenceNumber = counter.getAndIncrement();
             AudioChunk chunk = new AudioChunk(streamSid, sequenceNumber, audioData, java.time.Instant.now());
 
             boolean buffered = audioBufferManager.bufferOutgoing(chunk);
@@ -231,6 +255,129 @@ public class MediaStreamService {
         } finally {
             MDC.clear();
         }
+    }
+
+    /**
+     * Sets the callback for sending mark messages through the WebSocket.
+     * Called by the handler layer during initialization.
+     *
+     * @param markSender The mark sender callback
+     */
+    public void setMarkSender(MarkSender markSender) {
+        this.markSender = markSender;
+    }
+
+    /**
+     * Registers a pending mark and returns a future that completes when Twilio
+     * sends back the corresponding mark event (audio playback completed).
+     *
+     * @param markName Unique mark name
+     * @return CompletableFuture that completes when mark is received
+     */
+    public CompletableFuture<Void> registerMark(String markName) {
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        pendingMarks.put(markName, future);
+        return future;
+    }
+
+    /**
+     * Sends a mark message to Twilio and registers a future for it.
+     * Combines sending the mark and registering the await in one operation.
+     *
+     * @param streamSid Stream SID
+     * @param markName  Unique mark name
+     * @return CompletableFuture that completes when the mark event is received
+     */
+    public CompletableFuture<Void> sendMarkAndRegister(String streamSid, String markName) {
+        CompletableFuture<Void> future = registerMark(markName);
+
+        if (markSender != null) {
+            markSender.sendMark(streamSid, markName);
+        } else {
+            logger.warn("No mark sender registered, mark {} will not be sent", markName);
+            future.complete(null); // Complete immediately as fallback
+        }
+
+        return future;
+    }
+
+    /**
+     * Called when a mark event is received from Twilio, indicating that
+     * all audio up to this mark has been played to the caller.
+     *
+     * @param markName The mark name from Twilio
+     */
+    public void handleMark(String markName) {
+        CompletableFuture<Void> future = pendingMarks.remove(markName);
+        if (future != null) {
+            future.complete(null);
+            logger.debug("Mark received and future completed: {}", markName);
+        } else {
+            logger.debug("Mark received but no pending future: {}", markName);
+        }
+    }
+
+    /**
+     * Awaits a mark event with a timeout fallback.
+     * If the mark is not received within the timeout, the future completes exceptionally
+     * but the caller can still continue.
+     *
+     * @param markName  Unique mark name
+     * @param timeoutMs Timeout in milliseconds
+     * @return true if mark was received, false if timed out
+     */
+    public boolean awaitMark(String markName, long timeoutMs) {
+        CompletableFuture<Void> future = pendingMarks.get(markName);
+        if (future == null) {
+            logger.warn("No pending mark registered: {}", markName);
+            return false;
+        }
+
+        try {
+            future.get(timeoutMs, TimeUnit.MILLISECONDS);
+            return true;
+        } catch (Exception e) {
+            logger.debug("Mark await timed out or failed: {} ({}ms)", markName, timeoutMs);
+            pendingMarks.remove(markName);
+            return false;
+        }
+    }
+
+    /**
+     * Records that an outgoing audio chunk was sent to Twilio for a given stream.
+     *
+     * @param streamSid Twilio stream SID
+     */
+    public void recordSentChunk(String streamSid) {
+        MediaStreamSession session = activeSessions.get(streamSid);
+        if (session != null) {
+            session.recordSentChunk();
+            // Batch persist: save every 100 chunks to avoid excessive DB writes
+            if (session.getTotalAudioChunksSent() % 100 == 0) {
+                sessionRepository.save(session);
+            }
+        }
+    }
+
+    /**
+     * Marks a stream as pending termination (after goodbye/escalation).
+     * The WebSocket handler checks this and closes the connection.
+     *
+     * @param streamSid Twilio stream SID
+     */
+    public void markPendingTermination(String streamSid) {
+        pendingTerminations.put(streamSid, true);
+        logger.info("Stream {} marked for pending termination", streamSid);
+    }
+
+    /**
+     * Checks if a stream is pending termination.
+     *
+     * @param streamSid Twilio stream SID
+     * @return true if the stream should be terminated
+     */
+    public boolean isPendingTermination(String streamSid) {
+        return pendingTerminations.getOrDefault(streamSid, false);
     }
 
     /**
@@ -270,6 +417,11 @@ public class MediaStreamService {
             voiceProcessingOrchestrator.finalizePipeline(streamSid);
 
             audioBufferManager.clearBuffers(streamSid);
+
+            // Clean up mark tracking and termination state
+            pendingMarks.entrySet().removeIf(e -> e.getKey().startsWith(streamSid));
+            outgoingSequenceCounters.remove(streamSid);
+            pendingTerminations.remove(streamSid);
         } finally {
             MDC.clear();
         }
@@ -296,6 +448,11 @@ public class MediaStreamService {
             }
 
             audioBufferManager.clearBuffers(streamSid);
+
+            // Clean up mark tracking and termination state
+            pendingMarks.entrySet().removeIf(e -> e.getKey().startsWith(streamSid));
+            outgoingSequenceCounters.remove(streamSid);
+            pendingTerminations.remove(streamSid);
         } finally {
             MDC.clear();
         }
@@ -347,7 +504,7 @@ public class MediaStreamService {
     }
 
     /**
-     * Scheduled task to cleanup stale sessions.
+     * Scheduled task to clean up stale sessions.
      * Runs every minute and removes sessions that have been active for more than 5 minutes.
      */
     @Scheduled(fixedRate = 60000) // Every 1 minute

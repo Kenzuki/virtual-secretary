@@ -13,6 +13,7 @@ import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepositor
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Orchestrates the complete voice processing pipeline.
@@ -53,6 +55,7 @@ public class VoiceProcessingOrchestrator {
     private final MediaStreamSessionRepository sessionRepository;
     private final VoicePipelineProperties properties;
     private final CallEscalationService callEscalationService;
+    private final MediaStreamService mediaStreamService;
 
     // Track active conversations per stream
     private final ConcurrentHashMap<String, UUID> streamToConversationMap = new ConcurrentHashMap<>();
@@ -68,6 +71,9 @@ public class VoiceProcessingOrchestrator {
 
     // Track if silence prompt was already sent per stream (Stage 10.1 - Phase 5)
     private final ConcurrentHashMap<String, Boolean> silencePromptSent = new ConcurrentHashMap<>();
+
+    // Counter for generating unique mark names
+    private final AtomicLong markCounter = new AtomicLong(0);
 
     /**
      * Tracks errors per stream for implementing auto-escalation on repeated failures.
@@ -184,7 +190,8 @@ public class VoiceProcessingOrchestrator {
             CallRepository callRepository,
             MediaStreamSessionRepository sessionRepository,
             VoicePipelineProperties properties,
-            CallEscalationService callEscalationService
+            CallEscalationService callEscalationService,
+            @Lazy MediaStreamService mediaStreamService
     ) {
         this.conversationService = conversationService;
         this.speechSynthesisService = speechSynthesisService;
@@ -193,6 +200,7 @@ public class VoiceProcessingOrchestrator {
         this.sessionRepository = sessionRepository;
         this.properties = properties;
         this.callEscalationService = callEscalationService;
+        this.mediaStreamService = mediaStreamService;
     }
 
     /**
@@ -249,7 +257,7 @@ public class VoiceProcessingOrchestrator {
                         ttsResult.getError().orElse("Unknown error"));
 
                 // Track TTS error
-                ErrorTracker tracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
+                ErrorTracker tracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
                 tracker.recordTTSError();
 
                 return Result.failure("Failed to send greeting: " + ttsResult.getError().orElse("Unknown error"));
@@ -386,7 +394,7 @@ public class VoiceProcessingOrchestrator {
             }
 
             // Get or create error tracker
-            ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, k -> new ErrorTracker());
+            ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
 
             // Check if already escalated - skip further processing
             // Note: We check degradation levels AFTER errors are recorded, not at the start
@@ -546,6 +554,26 @@ public class VoiceProcessingOrchestrator {
     }
 
     /**
+     * Sends a mark message to Twilio and waits for it to be played back.
+     * This replaces Thread.sleep() for reliable TTS completion detection.
+     * Falls back to Thread.sleep() if mark is not received within timeout.
+     *
+     * @param streamSid Stream SID
+     * @param timeoutMs Maximum time to wait for the mark event
+     */
+    private void awaitTTSCompletion(String streamSid, long timeoutMs) {
+        String markName = streamSid + "-tts-" + markCounter.getAndIncrement();
+        mediaStreamService.sendMarkAndRegister(streamSid, markName);
+        boolean received = mediaStreamService.awaitMark(markName, timeoutMs);
+
+        if (received) {
+            logger.debug("TTS completion confirmed via mark for stream {}", streamSid);
+        } else {
+            logger.debug("Mark timeout for stream {}, TTS may still be playing", streamSid);
+        }
+    }
+
+    /**
      * Handles low confidence transcripts by requesting clarification.
      *
      * @param streamSid      Stream SID
@@ -664,13 +692,8 @@ public class VoiceProcessingOrchestrator {
                     ttsResult.getError().orElse("Unknown error"));
         }
 
-        // Wait for TTS
-        try {
-            Thread.sleep(2500);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.warn("Interrupted while waiting for auto-escalation TTS", e);
-        }
+        // Wait for TTS completion via mark event (fallback timeout: 5s)
+        awaitTTSCompletion(streamSid, 5000);
 
         // Execute escalation
         Map<String, Object> context = new HashMap<>();
@@ -699,6 +722,9 @@ public class VoiceProcessingOrchestrator {
                 java.util.Collections.emptyMap(),
                 0.0
         );
+
+        // Signal call termination after escalation
+        mediaStreamService.markPendingTermination(streamSid);
 
         logger.info("Auto-escalation executed successfully for call {}", call.getId());
         return Result.success(response);
@@ -793,13 +819,8 @@ public class VoiceProcessingOrchestrator {
             }
         }
 
-        // Wait for TTS
-        try {
-            Thread.sleep(3000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.warn("Interrupted while waiting for critical degradation TTS", e);
-        }
+        // Wait for TTS completion via mark event (fallback timeout: 5s)
+        awaitTTSCompletion(streamSid, 5000);
 
         // Execute forced escalation
         Map<String, Object> context = new HashMap<>();
@@ -830,6 +851,9 @@ public class VoiceProcessingOrchestrator {
                 java.util.Collections.emptyMap(),
                 0.0
         );
+
+        // Signal call termination after critical escalation
+        mediaStreamService.markPendingTermination(streamSid);
 
         logger.info("Critical degradation escalation executed successfully for call {}", call.getId());
         return Result.success(response);
@@ -866,13 +890,8 @@ public class VoiceProcessingOrchestrator {
             twilioTTSFallbackService.speak(streamSid, timeoutMessage);
         }
 
-        // Wait for TTS
-        try {
-            Thread.sleep(3000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.warn("Interrupted while waiting for timeout TTS", e);
-        }
+        // Wait for TTS completion via mark event (fallback timeout: 5s)
+        awaitTTSCompletion(streamSid, 5000);
 
         // Execute escalation (offer to connect with consultant)
         Map<String, Object> context = new HashMap<>();
@@ -899,6 +918,9 @@ public class VoiceProcessingOrchestrator {
                 java.util.Collections.emptyMap(),
                 0.0
         );
+
+        // Signal call termination after timeout escalation
+        mediaStreamService.markPendingTermination(streamSid);
 
         logger.info("Conversation timeout handled for call {}", call.getId());
         return Result.success(response);
@@ -977,13 +999,11 @@ public class VoiceProcessingOrchestrator {
             twilioTTSFallbackService.speak(streamSid, goodbyeMessage);
         }
 
-        // Wait for TTS
-        try {
-            Thread.sleep(properties.getGoodbyeTTSCompletionWaitMs());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.warn("Interrupted while waiting for extended silence goodbye TTS", e);
-        }
+        // Wait for TTS completion via mark event (fallback timeout matches configured wait time)
+        awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
+
+        // Signal call termination
+        mediaStreamService.markPendingTermination(streamSid);
 
         // Create goodbye response
         ConversationResponse response = ConversationResponse.of(
@@ -1152,14 +1172,8 @@ public class VoiceProcessingOrchestrator {
                 // Continue with escalation anyway
             }
 
-            // 2. Wait for TTS to complete (approximate duration)
-            // TTS takes roughly 2-3 seconds for typical farewell messages
-            try {
-                Thread.sleep(2500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                logger.warn("Interrupted while waiting for TTS completion", e);
-            }
+            // 2. Wait for TTS completion via mark event (fallback timeout: 5s)
+            awaitTTSCompletion(streamSid, 5000);
 
             // 3. Execute escalation
             // Pass accumulated slots as context metadata
@@ -1175,6 +1189,9 @@ public class VoiceProcessingOrchestrator {
                         call.getId(), escalationResult.getError().orElse("Unknown error"));
                 return Result.failure("Escalation failed: " + escalationResult.getError().orElse("Unknown error"));
             }
+
+            // Signal call termination after escalation
+            mediaStreamService.markPendingTermination(streamSid);
 
             logger.info("Escalation executed successfully for call {}", call.getId());
             return Result.success(response);
@@ -1218,18 +1235,12 @@ public class VoiceProcessingOrchestrator {
                 // Continue with termination anyway
             }
 
-            // 2. Wait for TTS to complete
-            long waitTimeMs = properties.getGoodbyeTTSCompletionWaitMs();
-            try {
-                Thread.sleep(waitTimeMs);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                logger.warn("Interrupted while waiting for goodbye TTS completion", e);
-            }
+            // 2. Wait for TTS completion via mark event (fallback timeout matches configured wait time)
+            awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
 
-            // 3. Signal that call is ready for termination
-            // The MediaStreamService will handle the actual stream stop
-            logger.info("Goodbye message completed for stream {}, call ready for termination", streamSid);
+            // 3. Signal call termination - handler will close WebSocket after buffer drains
+            mediaStreamService.markPendingTermination(streamSid);
+            logger.info("Goodbye message completed for stream {}, call marked for termination", streamSid);
             return Result.success(response);
 
         } catch (Exception e) {

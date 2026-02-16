@@ -39,7 +39,6 @@ class HappyPathIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
@@ -70,8 +69,9 @@ class HappyPathIntegrationTest {
         MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties
         properties = new VoicePipelineProperties();
@@ -107,7 +107,8 @@ class HappyPathIntegrationTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 

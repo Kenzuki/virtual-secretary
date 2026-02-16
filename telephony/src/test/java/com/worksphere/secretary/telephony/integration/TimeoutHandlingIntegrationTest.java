@@ -40,10 +40,6 @@ class TimeoutHandlingIntegrationTest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
-    private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
     private UUID tenantId;
@@ -69,18 +65,19 @@ class TimeoutHandlingIntegrationTest {
         testCall.answer();
 
         // Create test session
-        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
+        MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties with SHORT timeouts for testing
-        properties = new VoicePipelineProperties();
+        VoicePipelineProperties properties = new VoicePipelineProperties();
         properties.setMinConfidenceThreshold(0.6);
         properties.setConversationTimeoutSeconds(5); // 5 seconds for testing
         properties.setUserSilenceTimeoutSeconds(2); // 2 seconds for testing
@@ -118,7 +115,8 @@ class TimeoutHandlingIntegrationTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -169,6 +167,8 @@ class TimeoutHandlingIntegrationTest {
 
         // And: Response indicates escalation
         assertThat(result.isSuccess()).isTrue();
+
+        assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get().action()).isEqualTo(ConversationAction.ESCALATE);
     }
 

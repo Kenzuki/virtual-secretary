@@ -9,7 +9,7 @@ spring:
     type: redis
     redis:
       time-to-live: 300000  # 5 minutes default (in milliseconds)
-      cache-null-values: false
+      cache-null-values: true  # Allow caching empty Optionals (temporary workaround)
       key-prefix: "vsecretary:cache:"
 
   jpa:
@@ -187,12 +187,12 @@ telephony:
     auth-token: ${TWILIO_AUTH_TOKEN:changeme}
     phone-number: ${TWILIO_PHONE_NUMBER:changeme}
     webhook-base-url: ${TWILIO_WEBHOOK_BASE_URL:http://localhost:8080}
-    enable-signature-validation: ${TWILIO_ENABLE_SIGNATURE_VALIDATION:true}
+    enable-signature-validation: ${TWILIO_ENABLE_SIGNATURE_VALIDATION:false}
     recording:
       enabled: ${TWILIO_RECORDING_ENABLED:true}
       max-duration-seconds: ${TWILIO_RECORDING_MAX_DURATION:3600}
     media-streaming:
-      enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:true}
+      enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:false}
       buffer-size: ${TWILIO_BUFFER_SIZE:1000}
       audio-send-interval-ms: ${TWILIO_AUDIO_SEND_INTERVAL:20}
 

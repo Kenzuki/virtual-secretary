@@ -43,12 +43,8 @@ class PerformanceLoadTest {
 
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
-    private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
     private CallRepository callRepository;
     private MediaStreamSessionRepository sessionRepository;
-    private VoicePipelineProperties properties;
-    private CallEscalationService callEscalationService;
 
     private UUID tenantId;
 
@@ -60,12 +56,13 @@ class PerformanceLoadTest {
         callRepository = mock(CallRepository.class);
         sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
-        speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
-        callEscalationService = mock(CallEscalationService.class);
+        SpeechSynthesisService speechSynthesisService = mock(SpeechSynthesisService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        CallEscalationService callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties
-        properties = new VoicePipelineProperties();
+        VoicePipelineProperties properties = new VoicePipelineProperties();
         properties.setMinConfidenceThreshold(0.6);
         properties.setMaxLatencyWarningMs(2000);
         properties.setDefaultGreetingMessage("Test greeting");
@@ -94,7 +91,8 @@ class PerformanceLoadTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -335,7 +333,7 @@ class PerformanceLoadTest {
                 });
             }
 
-            latch.await(30, TimeUnit.SECONDS);
+            boolean _ = latch.await(30, TimeUnit.SECONDS);
         }
 
         long totalTimeMs = Duration.between(start, Instant.now()).toMillis();
@@ -354,69 +352,70 @@ class PerformanceLoadTest {
     // Helper methods
 
     private PerformanceReport executeConcurrentCallTest(int concurrentCalls, int utterancesPerCall) throws Exception {
-        ExecutorService executor = Executors.newFixedThreadPool(Math.min(concurrentCalls, 50));
-        CountDownLatch startLatch = new CountDownLatch(1);
-        CountDownLatch completionLatch = new CountDownLatch(concurrentCalls);
+        try (ExecutorService executor = Executors.newFixedThreadPool(Math.min(concurrentCalls, 50))) {
+            CountDownLatch startLatch = new CountDownLatch(1);
+            CountDownLatch completionLatch = new CountDownLatch(concurrentCalls);
 
-        AtomicInteger successCount = new AtomicInteger(0);
-        AtomicInteger failureCount = new AtomicInteger(0);
-        ConcurrentLinkedQueue<Long> latencies = new ConcurrentLinkedQueue<>();
+            AtomicInteger successCount = new AtomicInteger(0);
+            AtomicInteger failureCount = new AtomicInteger(0);
+            ConcurrentLinkedQueue<Long> latencies = new ConcurrentLinkedQueue<>();
 
-        Instant overallStart = Instant.now();
+            Instant overallStart = Instant.now();
 
-        // Submit all tasks
-        IntStream.range(0, concurrentCalls).forEach(i -> {
-            executor.submit(() -> {
-                try {
-                    startLatch.await(); // Wait for synchronized start
+            // Submit all tasks
+            IntStream.range(0, concurrentCalls).forEach(i -> {
+                executor.submit(() -> {
+                    try {
+                        startLatch.await(); // Wait for synchronized start
 
-                    Instant callStart = Instant.now();
-                    boolean success = processTestCall("MS-perf-test-" + i, utterancesPerCall);
-                    long callLatency = Duration.between(callStart, Instant.now()).toMillis();
+                        Instant callStart = Instant.now();
+                        boolean success = processTestCall("MS-perf-test-" + i, utterancesPerCall);
+                        long callLatency = Duration.between(callStart, Instant.now()).toMillis();
 
-                    if (success) {
-                        successCount.incrementAndGet();
-                    } else {
+                        if (success) {
+                            successCount.incrementAndGet();
+                        } else {
+                            failureCount.incrementAndGet();
+                        }
+                        latencies.add(callLatency);
+                    } catch (Exception e) {
                         failureCount.incrementAndGet();
+                    } finally {
+                        completionLatch.countDown();
                     }
-                    latencies.add(callLatency);
-                } catch (Exception e) {
-                    failureCount.incrementAndGet();
-                } finally {
-                    completionLatch.countDown();
-                }
+                });
             });
-        });
 
-        // Start all tasks simultaneously
-        startLatch.countDown();
+            // Start all tasks simultaneously
+            startLatch.countDown();
 
-        // Wait for completion (max 60 seconds)
-        boolean completed = completionLatch.await(60, TimeUnit.SECONDS);
-        executor.shutdown();
+            // Wait for completion (max 60 seconds)
+            boolean completed = completionLatch.await(60, TimeUnit.SECONDS);
+            executor.shutdown();
 
-        long totalDuration = Duration.between(overallStart, Instant.now()).toMillis();
+            long totalDuration = Duration.between(overallStart, Instant.now()).toMillis();
 
-        // Calculate metrics
-        List<Long> latencyList = new ArrayList<>(latencies);
-        Collections.sort(latencyList);
+            // Calculate metrics
+            List<Long> latencyList = new ArrayList<>(latencies);
+            Collections.sort(latencyList);
 
-        PerformanceReport report = new PerformanceReport();
-        report.totalCalls = concurrentCalls;
-        report.successfulCalls = successCount.get();
-        report.failedCalls = failureCount.get();
-        report.averageLatencyMs = latencyList.stream().mapToLong(Long::longValue).average().orElse(0);
-        report.minLatencyMs = latencyList.isEmpty() ? 0 : latencyList.get(0);
-        report.maxLatencyMs = latencyList.isEmpty() ? 0 : latencyList.get(latencyList.size() - 1);
-        report.p50LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get(latencyList.size() / 2);
-        report.p95LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get((int) (latencyList.size() * 0.95));
-        report.p99LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get((int) (latencyList.size() * 0.99));
-        report.totalDurationMs = totalDuration;
-        report.throughputCallsPerSecond = (concurrentCalls / (totalDuration / 1000.0));
-        report.failureRate = (double) failureCount.get() / concurrentCalls;
-        report.allCompleted = completed;
+            PerformanceReport report = new PerformanceReport();
+            report.totalCalls = concurrentCalls;
+            report.successfulCalls = successCount.get();
+            report.failedCalls = failureCount.get();
+            report.averageLatencyMs = latencyList.stream().mapToLong(Long::longValue).average().orElse(0);
+            report.minLatencyMs = latencyList.isEmpty() ? 0 : latencyList.getFirst();
+            report.maxLatencyMs = latencyList.isEmpty() ? 0 : latencyList.getLast();
+            report.p50LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get(latencyList.size() / 2);
+            report.p95LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get((int) (latencyList.size() * 0.95));
+            report.p99LatencyMs = latencyList.isEmpty() ? 0 : latencyList.get((int) (latencyList.size() * 0.99));
+            report.totalDurationMs = totalDuration;
+            report.throughputCallsPerSecond = (concurrentCalls / (totalDuration / 1000.0));
+            report.failureRate = (double) failureCount.get() / concurrentCalls;
+            report.allCompleted = completed;
 
-        return report;
+            return report;
+        }
     }
 
     private boolean processTestCall(String streamSid, int utteranceCount) {
@@ -436,12 +435,11 @@ class PerformanceLoadTest {
 
             // Process utterances
             for (int i = 0; i < utteranceCount; i++) {
-                final int utteranceIndex = i;
                 ConversationResponse response = ConversationResponse.of(
                         conversation.getId(),
-                        "Response " + utteranceIndex,
-                        utteranceIndex == utteranceCount - 1 ? ConversationAction.END_CONVERSATION : ConversationAction.PROVIDE_INFORMATION,
-                        utteranceIndex == utteranceCount - 1 ? ConversationState.GOODBYE : ConversationState.INFO_QUERY,
+                        "Response " + i,
+                        i == utteranceCount - 1 ? ConversationAction.END_CONVERSATION : ConversationAction.PROVIDE_INFORMATION,
+                        i == utteranceCount - 1 ? ConversationState.GOODBYE : ConversationState.INFO_QUERY,
                         false,
                         new HashMap<>(),
                         0.0
@@ -456,7 +454,7 @@ class PerformanceLoadTest {
 
                 Result<ConversationResponse> result = orchestrator.processTranscript(
                         streamSid,
-                        "Utterance " + utteranceIndex,
+                        "Utterance " + i,
                         0.90
                 );
                 if (result.isFailure()) return false;

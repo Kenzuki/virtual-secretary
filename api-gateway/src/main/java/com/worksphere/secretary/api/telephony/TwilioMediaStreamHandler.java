@@ -8,6 +8,7 @@ import com.worksphere.secretary.telephony.domain.model.AudioChunk;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.StreamMetadata;
+import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,8 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import jakarta.annotation.PostConstruct;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -46,6 +49,12 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
         this.objectMapper = objectMapper;
     }
 
+    @PostConstruct
+    void init() {
+        // Register mark sender callback so the telephony module can send marks through WebSocket
+        mediaStreamService.setMarkSender(this::sendMark);
+    }
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         logger.info("WebSocket connection established: {}", session.getId());
@@ -61,6 +70,7 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                 case "connected" -> handleConnected(json);
                 case "start" -> handleStart(session, json);
                 case "media" -> handleMedia(json);
+                case "mark" -> handleMarkEvent(json);
                 case "stop" -> handleStop(json);
                 default -> logger.debug("Unknown event: {}", event);
             }
@@ -126,7 +136,7 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
 
             // Find the associated call
             Optional<Call> callOpt = callService.getCallByTwilioSid(
-                    com.worksphere.secretary.telephony.domain.model.TwilioCallSid.of(twilioCallSid)
+                    TwilioCallSid.of(twilioCallSid)
             );
             if (callOpt.isEmpty()) {
                 logger.error("Call not found for Twilio call SID: {}", twilioCallSid);
@@ -165,8 +175,8 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
      * Decodes and buffers incoming audio data.
      */
     private void handleMedia(JsonNode json) {
+        String streamSid = json.get("streamSid").asText();
         JsonNode media = json.get("media");
-        String streamSid = media.get("track").asText();
         long sequenceNumber = media.get("chunk").asLong();
         String payload = media.get("payload").asText();
 
@@ -184,8 +194,7 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
      * Cleans up the stream session.
      */
     private void handleStop(JsonNode json) {
-        JsonNode stop = json.get("stop");
-        String streamSid = stop.get("streamSid").asText();
+        String streamSid = json.get("streamSid").asText();
 
         MDC.put("streamSid", streamSid);
 
@@ -199,8 +208,42 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
     }
 
     /**
+     * Handles the 'mark' event from Twilio.
+     * Twilio sends this when all audio before the mark has been played to the caller.
+     */
+    private void handleMarkEvent(JsonNode json) {
+        String streamSid = json.get("streamSid").asText();
+        JsonNode mark = json.get("mark");
+        String markName = mark.get("name").asText();
+
+        logger.debug("Mark received: stream={}, name={}", streamSid, markName);
+        mediaStreamService.handleMark(markName);
+
+        // Check if this stream is pending termination after the mark
+        if (mediaStreamService.isPendingTermination(streamSid)) {
+            logger.info("Stream {} pending termination after mark, closing WebSocket", streamSid);
+            WebSocketSession session = activeWebSockets.remove(streamSid);
+            if (session != null && session.isOpen()) {
+                try {
+                    session.close(CloseStatus.NORMAL);
+                } catch (IOException e) {
+                    logger.error("Error closing WebSocket for stream {}", streamSid, e);
+                }
+            }
+            mediaStreamService.handleStop(streamSid);
+        }
+    }
+
+    /**
+     * Maximum number of audio chunks to drain per stream per 20ms tick.
+     * Reduces latency for cached TTS responses while preventing excessive sends.
+     */
+    private static final int MAX_CHUNKS_PER_TICK = 10;
+
+    /**
      * Scheduled task to send outgoing audio to Twilio.
      * Runs every 20ms (50 Hz) to maintain real-time audio flow.
+     * Drains up to MAX_CHUNKS_PER_TICK chunks per stream per tick.
      */
     @Scheduled(fixedRate = 20)
     public void sendOutgoingAudio() {
@@ -212,25 +255,66 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                 continue;
             }
 
-            // Poll for outgoing audio chunks
-            Optional<AudioChunk> chunkOpt = mediaStreamService.pollOutgoingAudio(streamSid);
+            // Drain multiple chunks per tick to reduce latency for cached responses
+            int chunksSent = 0;
+            Optional<AudioChunk> chunkOpt;
 
-            if (chunkOpt.isEmpty()) {
-                continue;
+            while (chunksSent < MAX_CHUNKS_PER_TICK &&
+                    (chunkOpt = mediaStreamService.pollOutgoingAudio(streamSid)).isPresent()) {
+
+                AudioChunk chunk = chunkOpt.get();
+
+                try {
+                    String mediaMessage = buildMediaMessage(streamSid, chunk);
+                    webSocketSession.sendMessage(new TextMessage(mediaMessage));
+                    mediaStreamService.recordSentChunk(streamSid);
+                    chunksSent++;
+                } catch (IOException e) {
+                    logger.error("Error sending outgoing audio to stream {}", streamSid, e);
+                    break;
+                }
             }
 
-            AudioChunk chunk = chunkOpt.get();
-
-            try {
-                // Build Twilio media message
-                String mediaMessage = buildMediaMessage(streamSid, chunk);
-                webSocketSession.sendMessage(new TextMessage(mediaMessage));
-
-                logger.debug("Sent outgoing audio: stream={}, seq={}, size={}",
-                        streamSid, chunk.sequenceNumber(), chunk.size());
-            } catch (IOException e) {
-                logger.error("Error sending outgoing audio to stream {}", streamSid, e);
+            if (chunksSent > 0) {
+                logger.debug("Sent {} outgoing audio chunks for stream {}", chunksSent, streamSid);
             }
+
+            // If no more audio and stream is pending termination, close it
+            if (chunksSent == 0 && mediaStreamService.isPendingTermination(streamSid)) {
+                logger.info("Stream {} buffer drained and pending termination, closing WebSocket", streamSid);
+                activeWebSockets.remove(streamSid);
+                if (webSocketSession.isOpen()) {
+                    try {
+                        webSocketSession.close(CloseStatus.NORMAL);
+                    } catch (IOException e) {
+                        logger.error("Error closing WebSocket for stream {}", streamSid, e);
+                    }
+                }
+                mediaStreamService.handleStop(streamSid);
+            }
+        }
+    }
+
+    /**
+     * Sends a mark message to Twilio for a given stream.
+     * When Twilio finishes playing all preceding audio, it sends back a mark event.
+     *
+     * @param streamSid Stream SID
+     * @param markName  Unique mark name
+     */
+    public void sendMark(String streamSid, String markName) {
+        WebSocketSession session = activeWebSockets.get(streamSid);
+        if (session == null || !session.isOpen()) {
+            logger.warn("Cannot send mark: no active WebSocket for stream {}", streamSid);
+            return;
+        }
+
+        try {
+            String markMessage = buildMarkMessage(streamSid, markName);
+            session.sendMessage(new TextMessage(markMessage));
+            logger.debug("Sent mark to stream {}: {}", streamSid, markName);
+        } catch (IOException e) {
+            logger.error("Error sending mark to stream {}", streamSid, e);
         }
     }
 
@@ -247,5 +331,20 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                     }
                 }
                 """, streamSid, chunk.toBase64());
+    }
+
+    /**
+     * Builds a Twilio mark message JSON.
+     */
+    private String buildMarkMessage(String streamSid, String markName) {
+        return String.format("""
+                {
+                    "event": "mark",
+                    "streamSid": "%s",
+                    "mark": {
+                        "name": "%s"
+                    }
+                }
+                """, streamSid, markName);
     }
 }

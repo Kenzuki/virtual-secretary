@@ -41,15 +41,12 @@ class GracefulDegradationTest {
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
     private TwilioTTSFallbackService twilioTTSFallbackService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
     private UUID tenantId;
     private String streamSid;
     private Call testCall;
-    private MediaStreamSession testSession;
     private Conversation conversation;
 
     @BeforeEach
@@ -69,15 +66,16 @@ class GracefulDegradationTest {
         testCall.answer();
 
         // Create test session
-        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
+        MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA-test-call-sid");
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
         twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties
         properties = new VoicePipelineProperties();
@@ -113,7 +111,8 @@ class GracefulDegradationTest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -215,7 +214,7 @@ class GracefulDegradationTest {
         // When: Process 3 transcripts (to reach critical threshold)
         orchestrator.processTranscript(streamSid, "First", 0.9);
         orchestrator.processTranscript(streamSid, "Second", 0.9);
-        Result<ConversationResponse> result = orchestrator.processTranscript(streamSid, "Third", 0.9);
+        orchestrator.processTranscript(streamSid, "Third", 0.9);
 
         // Then: Critical escalation is forced
         verify(callEscalationService).executeEscalation(
@@ -315,7 +314,7 @@ class GracefulDegradationTest {
         when(speechSynthesisService.speak(anyString(), anyString()))
                 .thenReturn(Result.success(null));
 
-        ConversationResponse clarificationResponse = ConversationResponse.of(
+        ConversationResponse.of(
                 conversation.getId(),
                 properties.getLowConfidenceClarificationMessage(),
                 ConversationAction.REQUEST_CLARIFICATION,
@@ -328,7 +327,7 @@ class GracefulDegradationTest {
         // When: Process 3 low confidence transcripts (STT errors reach CRITICAL threshold)
         orchestrator.processTranscript(streamSid, "mumble", 0.3);
         orchestrator.processTranscript(streamSid, "more mumble", 0.2);
-        Result<ConversationResponse> result = orchestrator.processTranscript(streamSid, "still mumbling", 0.4);
+        orchestrator.processTranscript(streamSid, "still mumbling", 0.4);
 
         // Then: Critical degradation escalation is triggered on 3rd STT error
         verify(callEscalationService).executeEscalation(

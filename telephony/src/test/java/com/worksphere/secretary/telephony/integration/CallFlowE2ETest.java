@@ -48,9 +48,6 @@ class CallFlowE2ETest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
-    private TwilioTTSFallbackService twilioTTSFallbackService;
-    private CallRepository callRepository;
-    private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
 
@@ -80,15 +77,16 @@ class CallFlowE2ETest {
         conversation = Conversation.start(tenantId, testCall.getCallerId());
 
         // Create test session
-        testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA12345678901234567890123456789012");
+        MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA12345678901234567890123456789012");
 
         // Mock dependencies
-        callRepository = mock(CallRepository.class);
-        sessionRepository = mock(MediaStreamSessionRepository.class);
+        CallRepository callRepository = mock(CallRepository.class);
+        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
+        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
 
         // Configure properties
         properties = new VoicePipelineProperties();
@@ -130,7 +128,8 @@ class CallFlowE2ETest {
                 callRepository,
                 sessionRepository,
                 properties,
-                callEscalationService
+                callEscalationService,
+                mediaStreamService
         );
     }
 
@@ -384,6 +383,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().currentState()).isEqualTo(ConversationState.GOODBYE);
 
         // Verify error was recovered and no escalation occurred (only 1 error)
@@ -424,6 +424,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result1.isSuccess()).isTrue();
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Stage 2: Low confidence utterance (background noise, unclear speech)
@@ -467,6 +468,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result3.isSuccess()).isTrue();
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().action()).isEqualTo(ConversationAction.PROCEED_TO_CONFIRMATION);
 
         // Stage 4: User confirms
@@ -494,6 +496,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result4.isSuccess()).isTrue();
+        assertThat(result4.getValue()).isPresent();
         assertThat(result4.getValue().get().action()).isEqualTo(ConversationAction.EXECUTE_CANCEL);
         assertThat(result4.getValue().get().currentState()).isEqualTo(ConversationState.CONFIRMATION);
 
@@ -522,6 +525,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result5.isSuccess()).isTrue();
+        assertThat(result5.getValue()).isPresent();
         assertThat(result5.getValue().get().currentState()).isEqualTo(ConversationState.GOODBYE);
 
         orchestrator.finalizePipeline(streamSid);
@@ -603,6 +607,7 @@ class CallFlowE2ETest {
         );
 
         assertThat(result2.isSuccess()).isTrue();
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Verify conversation recovered and continued normally
@@ -640,6 +645,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response1));
 
         Result<ConversationResponse> result1 = orchestrator.processTranscript(streamSid, utterance1, 0.89);
+        assertThat(result1.getValue()).isPresent();
         assertThat(result1.getValue().get().currentState()).isEqualTo(ConversationState.INFO_QUERY);
 
         // Stage 2: Transition to APPOINTMENT_BOOKING
@@ -661,6 +667,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response2));
 
         Result<ConversationResponse> result2 = orchestrator.processTranscript(streamSid, utterance2, 0.93);
+        assertThat(result2.getValue()).isPresent();
         assertThat(result2.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Stage 3: User provides additional info
@@ -682,6 +689,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response3));
 
         Result<ConversationResponse> result3 = orchestrator.processTranscript(streamSid, utterance3, 0.96);
+        assertThat(result3.getValue()).isPresent();
         assertThat(result3.getValue().get().currentState()).isEqualTo(ConversationState.SLOT_FILLING);
 
         // Stage 4: User realizes they need to check calendar - asks for info first
@@ -703,6 +711,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response4));
 
         Result<ConversationResponse> result4 = orchestrator.processTranscript(streamSid, utterance4, 0.90);
+        assertThat(result4.getValue()).isPresent();
         assertThat(result4.getValue().get().currentState()).isEqualTo(ConversationState.INFO_QUERY);
 
         // Stage 5: Back to booking
@@ -724,6 +733,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response5));
 
         Result<ConversationResponse> result5 = orchestrator.processTranscript(streamSid, utterance5, 0.95);
+        assertThat(result5.getValue()).isPresent();
         assertThat(result5.getValue().get().action()).isEqualTo(ConversationAction.PROCEED_TO_CONFIRMATION);
 
         // Stage 6: Confirmation
@@ -745,6 +755,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response6));
 
         Result<ConversationResponse> result6 = orchestrator.processTranscript(streamSid, utterance6, 0.97);
+        assertThat(result6.getValue()).isPresent();
         assertThat(result6.getValue().get().currentState()).isEqualTo(ConversationState.CONFIRMATION);
         assertThat(result6.getValue().get().action()).isEqualTo(ConversationAction.EXECUTE_BOOKING);
 
@@ -767,6 +778,7 @@ class CallFlowE2ETest {
         )).thenReturn(Result.success(response7));
 
         Result<ConversationResponse> result7 = orchestrator.processTranscript(streamSid, utterance7, 0.98);
+        assertThat(result7.getValue()).isPresent();
         assertThat(result7.getValue().get().currentState()).isEqualTo(ConversationState.GOODBYE);
 
         orchestrator.finalizePipeline(streamSid);
