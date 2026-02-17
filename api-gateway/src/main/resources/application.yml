@@ -211,6 +211,18 @@ voice-pipeline:
 
 # Voice Processing Configuration
 voice:
+  stt:
+    provider: ${STT_PROVIDER:whisper}
+    whisper:
+      base-url: ${WHISPER_STT_URL:http://localhost:8090}
+      model: ${WHISPER_STT_MODEL:Systran/faster-whisper-tiny}
+      language: pl
+      request-timeout: 30s
+      silence-detection:
+        silence-threshold-ms: 700
+        min-utterance-duration-ms: 300
+        max-buffer-duration-ms: 15000
+        silence-amplitude-threshold: 200
   tts:
     provider: ${TTS_PROVIDER:piper}
   async:

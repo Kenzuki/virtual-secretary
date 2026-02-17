@@ -6,8 +6,6 @@ import com.worksphere.secretary.telephony.domain.model.TranscriptSegment;
 import com.worksphere.secretary.telephony.domain.service.SpeechToTextService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -17,7 +15,6 @@ import java.util.function.Consumer;
  * Deepgram implementation of Speech-to-Text service.
  * Manages WebSocket connections and transcript accumulation per stream.
  */
-@Service
 public class DeepgramSpeechToTextService implements SpeechToTextService {
 
     private static final Logger logger = LoggerFactory.getLogger(DeepgramSpeechToTextService.class);

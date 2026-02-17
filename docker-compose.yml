@@ -91,6 +91,26 @@ services:
     profiles:
       - piper
 
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    container_name: virtual-secretary-speaches
+    ports:
+      - "${SPEACHES_PORT:-8090}:8000"
+    volumes:
+      - speaches_models:/home/ubuntu/.cache/huggingface/hub
+    environment:
+      - WHISPER__MODEL=Systran/faster-whisper-tiny
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - virtual-secretary-network
+    profiles:
+      - whisper
+
 volumes:
   postgres_data:
     driver: local
@@ -99,6 +119,8 @@ volumes:
   ollama_data:
     driver: local
   piper_data:
+    driver: local
+  speaches_models:
     driver: local
 
 networks:

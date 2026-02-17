@@ -5,7 +5,6 @@ import com.worksphere.secretary.telephony.config.DeepgramProperties;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -25,7 +24,6 @@ import java.util.function.Consumer;
  * WebSocket client for Deepgram Streaming API.
  * Manages multiple concurrent connections (one per stream session).
  */
-@Component
 public class DeepgramWebSocketClient {
 
     private static final Logger logger = LoggerFactory.getLogger(DeepgramWebSocketClient.class);
@@ -105,7 +103,7 @@ public class DeepgramWebSocketClient {
             BinaryMessage message = new BinaryMessage(ByteBuffer.wrap(audioData));
             session.sendMessage(message);
 
-            long seq = sequenceCounters.compute(streamSid, (k, v) -> (v == null ? 0 : v) + 1);
+            long seq = sequenceCounters.compute(streamSid, (_, v) -> (v == null ? 0 : v) + 1);
             if (seq % 100 == 0) {
                 logger.trace("Sent audio chunk to Deepgram: stream={}, seq={}, bytes={}",
                         streamSid, seq, audioData.length);
