@@ -70,14 +70,22 @@ services:
       - virtual-secretary-network
 
   piper-tts:
-    image: lscr.io/linuxserver/piper:latest
+    build:
+      context: ./piper-tts-server
+      dockerfile: Dockerfile
     container_name: virtual-secretary-piper-tts
     ports:
       - "${PIPER_TTS_PORT:-10200}:10200"
     environment:
-      - PIPER_VOICE=pl_PL-darkman-medium
+      - PIPER_DEFAULT_VOICE=pl_PL-darkman-medium
     volumes:
-      - piper_data:/config
+      - piper_data:/app/models
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:10200/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     networks:
       - virtual-secretary-network
     profiles:
