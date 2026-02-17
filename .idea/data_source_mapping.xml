@@ -29,5 +29,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/test/java/com/worksphere/secretary/api/e2e/base/AbstractApiE2ETest.java" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/java/com/worksphere/secretary/knowledge/infrastructure/persistence/KnowledgeRepositoryIntegrationTest.java" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/knowledge/src/test/resources/db/migration/V1__test_init.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$APPLICATION_CONFIG_DIR$/consoles/db/1ab369ac-2799-4273-bb08-9c328ec3839b/console.sql" value="1ab369ac-2799-4273-bb08-9c328ec3839b" />
+    <file url="file://$APPLICATION_CONFIG_DIR$/consoles/db/1ab369ac-2799-4273-bb08-9c328ec3839b/console_1.sql" value="1ab369ac-2799-4273-bb08-9c328ec3839b" />
   </component>
 </project>

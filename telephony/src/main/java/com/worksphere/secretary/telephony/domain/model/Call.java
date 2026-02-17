@@ -1,5 +1,8 @@
 package com.worksphere.secretary.telephony.domain.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
@@ -21,14 +24,17 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "calls")
+@JsonIgnoreProperties({"domainEvents"})
 public class Call extends AggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
+    @JsonProperty
     @Column(name = "twilio_call_sid", nullable = false, unique = true, length = 34)
     private String twilioCallSid;
 
+    @JsonProperty
     @Column(name = "caller_id", nullable = false, length = 100)
     private String callerId;
 
@@ -257,10 +263,12 @@ public class Call extends AggregateRoot<UUID> {
         return tenantId;
     }
 
+    @JsonIgnore
     public TwilioCallSid getTwilioCallSid() {
         return TwilioCallSid.of(twilioCallSid);
     }
 
+    @JsonIgnore
     public CallerId getCallerId() {
         return CallerId.of(callerId);
     }

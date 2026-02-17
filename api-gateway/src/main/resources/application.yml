@@ -212,7 +212,7 @@ voice-pipeline:
 # Voice Processing Configuration
 voice:
   tts:
-    provider: ${TTS_PROVIDER:elevenlabs}
+    provider: ${TTS_PROVIDER:piper}
   async:
     core-pool-size: 20    # Baseline threads for ~20 concurrent calls
     max-pool-size: 50     # Peak capacity for burst traffic (2.5x core)

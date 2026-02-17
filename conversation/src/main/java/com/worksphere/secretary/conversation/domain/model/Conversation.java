@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.event.StateTransitioned;
 import com.worksphere.secretary.conversation.domain.event.TurnAdded;
 import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -140,6 +141,7 @@ public class Conversation extends AggregateRoot<UUID> {
         return tenantId;
     }
 
+    @JsonIgnore
     public CallerId getCallerId() {
         return CallerId.of(callerId);
     }
@@ -160,6 +162,7 @@ public class Conversation extends AggregateRoot<UUID> {
         return endedAt;
     }
 
+    @JsonIgnore
     public boolean isActive() {
         return !state.isTerminal() && endedAt == null;
     }
@@ -263,6 +266,7 @@ public class Conversation extends AggregateRoot<UUID> {
      *
      * @return the accumulated slots
      */
+    @JsonIgnore
     public ConversationSlot getAccumulatedSlots() {
         return ConversationSlot.of(new HashMap<>(accumulatedSlots));
     }
@@ -309,6 +313,7 @@ public class Conversation extends AggregateRoot<UUID> {
      *
      * @return the turn count
      */
+    @JsonIgnore
     public int getTurnCount() {
         return turns.size();
     }
