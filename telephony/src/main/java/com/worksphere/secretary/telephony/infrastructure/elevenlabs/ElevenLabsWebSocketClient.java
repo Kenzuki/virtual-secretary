@@ -5,7 +5,6 @@ import com.worksphere.secretary.telephony.config.ElevenLabsProperties;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -26,7 +25,6 @@ import java.util.function.Consumer;
  * WebSocket client for ElevenLabs Streaming API.
  * Manages multiple concurrent connections (one per stream session).
  */
-@Component
 public class ElevenLabsWebSocketClient {
 
     private static final Logger logger = LoggerFactory.getLogger(ElevenLabsWebSocketClient.class);
@@ -177,7 +175,7 @@ public class ElevenLabsWebSocketClient {
             try {
                 byte[] audioData = message.getPayload().array();
 
-                long seq = sequenceCounters.compute(streamSid, (k, v) -> (v == null ? 0 : v) + 1);
+                long seq = sequenceCounters.compute(streamSid, (_, v) -> (v == null ? 0 : v) + 1);
                 if (seq % 100 == 0) {
                     logger.trace("Received audio chunk from ElevenLabs: stream={}, seq={}, bytes={}",
                             streamSid, seq, audioData.length);

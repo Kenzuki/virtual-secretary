@@ -2,8 +2,6 @@ package com.worksphere.secretary.telephony.infrastructure.elevenlabs;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,7 +12,6 @@ import java.util.concurrent.atomic.AtomicReference;
  * Implements the circuit breaker pattern: CLOSED → OPEN → HALF_OPEN.
  * Tracks failures per operation type to prevent cascading failures.
  */
-@Component
 public class ElevenLabsCircuitBreaker {
 
     private static final Logger logger = LoggerFactory.getLogger(ElevenLabsCircuitBreaker.class);
@@ -48,7 +45,7 @@ public class ElevenLabsCircuitBreaker {
      * @return true if request should be allowed, false if blocked
      */
     public boolean allowRequest(OperationType type) {
-        CircuitState circuit = circuits.computeIfAbsent(type, k -> new CircuitState());
+        CircuitState circuit = circuits.computeIfAbsent(type, _ -> new CircuitState());
         return circuit.allowRequest();
     }
 
@@ -58,7 +55,7 @@ public class ElevenLabsCircuitBreaker {
      * @param type Operation type
      */
     public void recordSuccess(OperationType type) {
-        CircuitState circuit = circuits.computeIfAbsent(type, k -> new CircuitState());
+        CircuitState circuit = circuits.computeIfAbsent(type, _ -> new CircuitState());
         circuit.recordSuccess();
     }
 
@@ -68,7 +65,7 @@ public class ElevenLabsCircuitBreaker {
      * @param type Operation type
      */
     public void recordFailure(OperationType type) {
-        CircuitState circuit = circuits.computeIfAbsent(type, k -> new CircuitState());
+        CircuitState circuit = circuits.computeIfAbsent(type, _ -> new CircuitState());
         circuit.recordFailure();
     }
 

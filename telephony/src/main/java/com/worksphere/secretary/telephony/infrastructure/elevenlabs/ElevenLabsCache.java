@@ -8,8 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Component;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -21,7 +19,6 @@ import java.util.Optional;
  * Redis-based cache for ElevenLabs TTS audio chunks.
  * Uses SHA-256 hashing for cache keys based on text, voice ID, and voice settings.
  */
-@Component
 public class ElevenLabsCache {
 
     private static final Logger logger = LoggerFactory.getLogger(ElevenLabsCache.class);

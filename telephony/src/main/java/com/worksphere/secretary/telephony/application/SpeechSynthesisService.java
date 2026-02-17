@@ -2,12 +2,11 @@ package com.worksphere.secretary.telephony.application;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
-import com.worksphere.secretary.telephony.config.ElevenLabsProperties;
+import com.worksphere.secretary.telephony.config.TTSProviderProperties;
 import com.worksphere.secretary.telephony.domain.service.TextToSpeechService;
 import com.worksphere.secretary.tenant.application.TenantService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -16,19 +15,18 @@ import java.util.UUID;
  * Application service for orchestrating speech synthesis operations.
  * Handles tenant voice selection, TTS session lifecycle, and text-to-speech conversion.
  */
-@Service
 public class SpeechSynthesisService {
 
     private static final Logger logger = LoggerFactory.getLogger(SpeechSynthesisService.class);
 
     private final TextToSpeechService textToSpeechService;
     private final TenantService tenantService;
-    private final ElevenLabsProperties properties;
+    private final TTSProviderProperties properties;
 
     public SpeechSynthesisService(
             TextToSpeechService textToSpeechService,
             TenantService tenantService,
-            ElevenLabsProperties properties
+            TTSProviderProperties properties
     ) {
         this.textToSpeechService = textToSpeechService;
         this.tenantService = tenantService;

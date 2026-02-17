@@ -69,12 +69,28 @@ services:
     networks:
       - virtual-secretary-network
 
+  piper-tts:
+    image: lscr.io/linuxserver/piper:latest
+    container_name: virtual-secretary-piper-tts
+    ports:
+      - "${PIPER_TTS_PORT:-10200}:10200"
+    environment:
+      - PIPER_VOICE=pl_PL-darkman-medium
+    volumes:
+      - piper_data:/config
+    networks:
+      - virtual-secretary-network
+    profiles:
+      - piper
+
 volumes:
   postgres_data:
     driver: local
   redis_data:
     driver: local
   ollama_data:
+    driver: local
+  piper_data:
     driver: local
 
 networks:

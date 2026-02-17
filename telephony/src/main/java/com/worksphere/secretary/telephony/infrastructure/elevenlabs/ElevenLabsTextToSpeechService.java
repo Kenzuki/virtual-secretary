@@ -7,8 +7,6 @@ import com.worksphere.secretary.telephony.domain.model.AudioChunk;
 import com.worksphere.secretary.telephony.domain.service.TextToSpeechService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +22,6 @@ import java.util.regex.Pattern;
  * ElevenLabs implementation of TextToSpeechService.
  * Handles WebSocket-based streaming TTS with Redis caching and circuit breaker fallback.
  */
-@Service
 public class ElevenLabsTextToSpeechService implements TextToSpeechService {
 
     private static final Logger logger = LoggerFactory.getLogger(ElevenLabsTextToSpeechService.class);
@@ -220,7 +217,7 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
      * Buffers cached audio chunks to the outgoing buffer.
      */
     private void bufferCachedAudio(String streamSid, List<byte[]> chunks) {
-        AtomicLong counter = sequenceCounters.computeIfAbsent(streamSid, k -> new AtomicLong(0));
+        AtomicLong counter = sequenceCounters.computeIfAbsent(streamSid, _ -> new AtomicLong(0));
 
         for (byte[] audioData : chunks) {
             long sequence = counter.getAndIncrement();
@@ -245,7 +242,7 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
             }
 
             // Buffer the audio
-            AtomicLong counter = sequenceCounters.computeIfAbsent(streamSid, k -> new AtomicLong(0));
+            AtomicLong counter = sequenceCounters.computeIfAbsent(streamSid, _ -> new AtomicLong(0));
             long sequence = counter.getAndIncrement();
             AudioChunk chunk = new AudioChunk(streamSid, sequence, audioData, Instant.now());
             audioBufferManager.bufferOutgoing(chunk);

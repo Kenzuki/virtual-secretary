@@ -19,7 +19,7 @@ public record ElevenLabsProperties(
         @NotNull VoiceSettings voiceSettings,
         @NotNull WebSocketConfig websocket,
         @NotNull CacheConfig cache
-) {
+) implements TTSProviderProperties {
     public ElevenLabsProperties {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalArgumentException("ElevenLabs API key must not be blank");

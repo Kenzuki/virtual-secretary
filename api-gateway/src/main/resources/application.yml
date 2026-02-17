@@ -66,6 +66,10 @@ spring:
     cache:
       ttl: 1h
       key-prefix: "tts:"
+  piper-tts:
+    base-url: ${PIPER_TTS_URL:http://localhost:10200}
+    default-voice-id: ${PIPER_VOICE_ID:pl_PL-darkman-medium}
+    request-timeout: 10s
 
 server:
   port: 8080
@@ -205,8 +209,10 @@ voice-pipeline:
   enable-metrics-logging: ${VOICE_PIPELINE_ENABLE_METRICS:true}
   enable-graceful-degradation: ${VOICE_PIPELINE_GRACEFUL_DEGRADATION:true}
 
-# Voice Processing Async Configuration (Etap 10.3)
+# Voice Processing Configuration
 voice:
+  tts:
+    provider: ${TTS_PROVIDER:elevenlabs}
   async:
     core-pool-size: 20    # Baseline threads for ~20 concurrent calls
     max-pool-size: 50     # Peak capacity for burst traffic (2.5x core)
