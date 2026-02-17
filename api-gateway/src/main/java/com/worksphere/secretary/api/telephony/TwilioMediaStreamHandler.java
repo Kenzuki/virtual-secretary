@@ -1,5 +1,6 @@
 package com.worksphere.secretary.api.telephony;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.telephony.application.CallService;
@@ -23,6 +24,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import jakarta.annotation.PostConstruct;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -150,7 +152,8 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
             String codec = mediaFormat.path("encoding").asText();
             int sampleRate = mediaFormat.path("sampleRate").asInt();
             String track = start.path("tracks").get(0).asText();
-            JsonNode customParameters = start.path("customParameters");
+            Map<String, Object> customParameters = objectMapper.convertValue(
+                    start.path("customParameters"), new TypeReference<>() {});
 
             StreamMetadata metadata = new StreamMetadata(codec, sampleRate, track, customParameters);
 

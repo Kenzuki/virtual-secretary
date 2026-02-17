@@ -3,9 +3,9 @@ package com.worksphere.secretary.telephony.domain.service;
 import com.twilio.twiml.VoiceResponse;
 import com.twilio.twiml.voice.Gather;
 import com.twilio.twiml.voice.Hangup;
+import com.twilio.twiml.voice.Connect;
 import com.twilio.twiml.voice.Pause;
 import com.twilio.twiml.voice.Say;
-import com.twilio.twiml.voice.Start;
 import com.twilio.twiml.voice.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,13 +65,11 @@ public class TwiMLGenerator {
                             .language(Say.Language.PL_PL)
                             .voice(Say.Voice.WOMAN)
                             .build())
-                    .start(new Start.Builder()
+                    .connect(new Connect.Builder()
                             .stream(new Stream.Builder()
                                     .url(streamUrl)
-                                    .track(Stream.Track.BOTH_TRACKS)
                                     .build())
                             .build())
-                    .pause(new Pause.Builder().length(60).build())  // Keep call alive
                     .build();
 
             return response.toXml();

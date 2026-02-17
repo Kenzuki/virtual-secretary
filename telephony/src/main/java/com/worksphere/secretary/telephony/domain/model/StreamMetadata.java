@@ -1,11 +1,11 @@
 package com.worksphere.secretary.telephony.domain.model;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -26,13 +26,13 @@ public class StreamMetadata {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "custom_parameters", columnDefinition = "jsonb")
-    private JsonNode customParameters;
+    private Map<String, Object> customParameters;
 
     protected StreamMetadata() {
         // JPA constructor
     }
 
-    public StreamMetadata(String codec, Integer sampleRate, String track, JsonNode customParameters) {
+    public StreamMetadata(String codec, Integer sampleRate, String track, Map<String, Object> customParameters) {
         this.codec = codec;
         this.sampleRate = sampleRate;
         this.track = track;
@@ -58,7 +58,7 @@ public class StreamMetadata {
         return track;
     }
 
-    public JsonNode getCustomParameters() {
+    public Map<String, Object> getCustomParameters() {
         return customParameters;
     }
 
