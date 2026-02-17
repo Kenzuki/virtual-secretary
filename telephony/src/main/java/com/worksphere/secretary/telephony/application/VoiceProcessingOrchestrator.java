@@ -222,31 +222,18 @@ public class VoiceProcessingOrchestrator {
         try {
             logger.info("Sending initial greeting for stream {}, conversation {}", streamSid, conversationId);
 
-            String greetingMessage;
+            String greetingMessage = properties.getDefaultGreetingMessage();
+            logger.debug("Using default greeting message");
 
-            // Use AI-generated greeting if enabled
-            if (properties.isUseAIGeneratedGreeting()) {
-                // Try to generate contextual greeting using conversation service
-                Result<ConversationResponse> greetingResult = conversationService.processUtteranceWithOrchestration(
-                        tenantId,
-                        conversationId,
-                        "[SYSTEM: Generate initial greeting for caller]"
-                );
-
-                if (greetingResult.isSuccess()) {
-                    ConversationResponse response = greetingResult.getValue().orElseThrow();
-                    greetingMessage = response.responseText();
-                    logger.debug("Using AI-generated greeting");
-                } else {
-                    // Fallback to default greeting
-                    logger.warn("Failed to generate AI greeting, using default: {}",
-                            greetingResult.getError().orElse("Unknown error"));
-                    greetingMessage = properties.getDefaultGreetingMessage();
+            // Record greeting in conversation history as assistant turn
+            try {
+                Result<?> historyResult = conversationService.addAssistantResponse(tenantId, conversationId, greetingMessage);
+                if (historyResult != null && historyResult.isFailure()) {
+                    logger.warn("Failed to record greeting in conversation history: {}",
+                            historyResult.getError().orElse("Unknown error"));
                 }
-            } else {
-                // Use default greeting
-                greetingMessage = properties.getDefaultGreetingMessage();
-                logger.debug("Using default greeting message");
+            } catch (Exception e) {
+                logger.warn("Error recording greeting in conversation history: {}", e.getMessage());
             }
 
             // Send greeting through TTS

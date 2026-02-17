@@ -66,7 +66,7 @@ public class VoicePipelineProperties {
      * Whether to use AI-generated contextual greetings.
      * If false, always uses defaultGreetingMessage.
      */
-    private boolean useAIGeneratedGreeting = true;
+    private boolean useAIGeneratedGreeting = false;
 
     /**
      * Default goodbye message to use.

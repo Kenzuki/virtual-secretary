@@ -1,5 +1,6 @@
 package com.worksphere.secretary.telephony.application;
 
+import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.AudioChunk;
@@ -158,7 +159,7 @@ public class MediaStreamService {
             }
 
             // Initialize Voice Pipeline (Stage 8.3)
-            Result<com.worksphere.secretary.conversation.domain.model.Conversation> pipelineResult =
+            Result<Conversation> pipelineResult =
                     voiceProcessingOrchestrator.initializePipeline(streamSid, session.getCallId());
             if (pipelineResult.isFailure()) {
                 logger.error("Failed to initialize voice pipeline: {}",
@@ -167,8 +168,7 @@ public class MediaStreamService {
                 logger.debug("Voice pipeline initialized successfully");
 
                 // Send initial greeting (Stage 10.1 - Phase 1)
-                com.worksphere.secretary.conversation.domain.model.Conversation conversation =
-                        pipelineResult.getValue().orElseThrow();
+                Conversation conversation = pipelineResult.getValue().orElseThrow();
                 Result<Void> greetingResult = voiceProcessingOrchestrator.sendInitialGreeting(
                         streamSid,
                         call.getTenantId(),
