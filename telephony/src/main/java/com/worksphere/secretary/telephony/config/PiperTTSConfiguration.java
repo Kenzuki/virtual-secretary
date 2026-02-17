@@ -9,6 +9,7 @@ import com.worksphere.secretary.telephony.infrastructure.piper.PiperTextToSpeech
 import com.worksphere.secretary.tenant.application.TenantService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
@@ -23,8 +24,11 @@ import org.springframework.web.client.RestTemplate;
 public class PiperTTSConfiguration {
 
     @Bean
-    public RestTemplate piperRestTemplate() {
-        return new RestTemplate();
+    public RestTemplate piperRestTemplate(RestTemplateBuilder restTemplateBuilder, PiperTTSProperties properties) {
+        return restTemplateBuilder
+                .connectTimeout(properties.requestTimeout())
+                .readTimeout(properties.requestTimeout())
+                .build();
     }
 
     @Bean
