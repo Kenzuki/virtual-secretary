@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:virtual_secretary}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:virtual_secretary}?stringtype=unspecified
     username: ${POSTGRES_USER:secretary_user}
     password: ${POSTGRES_PASSWORD:dev_password}
     driver-class-name: org.postgresql.Driver

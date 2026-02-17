@@ -23,6 +23,7 @@ public class Conversation extends AggregateRoot<UUID> {
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("callerId")
     @Column(name = "caller_id", nullable = false, length = 100)
     private String callerId;
 
