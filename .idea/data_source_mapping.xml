@@ -15,6 +15,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V20__support_flexible_embedding_dimensions.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V21__alter_embedding_column_to_variable_dimensions.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V22__extend_caller_id_column.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V23__change_conversation_turns_id_to_uuid.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" value="7f8c1c13-b499-4849-8834-5344e92fcd45" />

@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS conversations (
 );
 
 CREATE TABLE IF NOT EXISTS conversation_turns (
-    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id UUID NOT NULL PRIMARY KEY,
     conversation_id UUID NOT NULL,
     tenant_id UUID NOT NULL,
     sequence_number INTEGER NOT NULL,

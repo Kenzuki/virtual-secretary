@@ -21,7 +21,7 @@ import java.util.UUID;
                 @Index(name = "idx_turn_tenant", columnList = "tenant_id"),
                 @Index(name = "idx_turn_timestamp", columnList = "timestamp")
         })
-public class Turn extends Entity<Long> {
+public class Turn extends Entity<UUID> {
 
     @Column(name = "conversation_id", nullable = false, insertable = false, updatable = false)
     private UUID conversationId;
@@ -57,7 +57,7 @@ public class Turn extends Entity<Long> {
     }
 
     private Turn(
-            Long id,
+            UUID id,
             UUID conversationId,
             UUID tenantId,
             int sequenceNumber,
@@ -102,7 +102,7 @@ public class Turn extends Entity<Long> {
             Confidence confidence
     ) {
         return new Turn(
-                null,  // ID will be generated
+                UUID.randomUUID(),
                 conversationId,
                 tenantId,
                 sequenceNumber,
@@ -131,7 +131,7 @@ public class Turn extends Entity<Long> {
             String response
     ) {
         return new Turn(
-                null,  // ID will be generated
+                UUID.randomUUID(),
                 conversationId,
                 tenantId,
                 sequenceNumber,
@@ -205,7 +205,7 @@ public class Turn extends Entity<Long> {
 
     @Override
     public String toString() {
-        return String.format("Turn{id=%d, seq=%d, role=%s, content='%s', intent=%s}",
+        return String.format("Turn{id=%s, seq=%d, role=%s, content='%s', intent=%s}",
                 id, sequenceNumber, role, content.substring(0, Math.min(50, content.length())), intent);
     }
 }
