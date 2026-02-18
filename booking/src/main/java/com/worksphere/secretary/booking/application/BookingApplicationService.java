@@ -100,13 +100,14 @@ public class BookingApplicationService {
     // ===========================
 
     /**
-     * Finds an appointment by ID.
+     * Finds an appointment by ID, scoped to a tenant.
      *
+     * @param tenantId      The tenant ID
      * @param appointmentId The appointment ID
-     * @return Optional containing the appointment if found
+     * @return Optional containing the appointment if found and owned by the tenant
      */
-    public Optional<Appointment> findAppointmentById(UUID appointmentId) {
-        return queryService.findById(appointmentId);
+    public Optional<Appointment> findAppointmentById(UUID tenantId, UUID appointmentId) {
+        return queryService.findById(tenantId, appointmentId);
     }
 
     /**
@@ -211,23 +212,25 @@ public class BookingApplicationService {
     }
 
     /**
-     * Finds appointments by source call ID.
+     * Finds appointments by source call ID, scoped to a tenant.
      *
+     * @param tenantId     The tenant ID
      * @param sourceCallId The source call ID
-     * @return List of appointments
+     * @return List of appointments owned by the tenant
      */
-    public List<Appointment> findAppointmentsBySourceCall(String sourceCallId) {
-        return queryService.findBySourceCallId(sourceCallId);
+    public List<Appointment> findAppointmentsBySourceCall(UUID tenantId, String sourceCallId) {
+        return queryService.findBySourceCallId(tenantId, sourceCallId);
     }
 
     /**
-     * Finds appointment by calendar event ID.
+     * Finds appointment by calendar event ID, scoped to a tenant.
      *
+     * @param tenantId        The tenant ID
      * @param calendarEventId The calendar event ID
-     * @return Optional containing the appointment if found
+     * @return Optional containing the appointment if found and owned by the tenant
      */
-    public Optional<Appointment> findAppointmentByCalendarEventId(String calendarEventId) {
-        return queryService.findByCalendarEventId(calendarEventId);
+    public Optional<Appointment> findAppointmentByCalendarEventId(UUID tenantId, String calendarEventId) {
+        return queryService.findByCalendarEventId(tenantId, calendarEventId);
     }
 
     // ===========================
@@ -251,13 +254,14 @@ public class BookingApplicationService {
     }
 
     /**
-     * Checks if an appointment can be rescheduled.
+     * Checks if an appointment can be rescheduled, scoped to a tenant.
      *
+     * @param tenantId      The tenant ID
      * @param appointmentId The appointment ID
      * @return true if rescheduling is allowed
      */
-    public boolean canRescheduleAppointment(UUID appointmentId) {
-        Optional<Appointment> appointmentOpt = queryService.findById(appointmentId);
+    public boolean canRescheduleAppointment(UUID tenantId, UUID appointmentId) {
+        Optional<Appointment> appointmentOpt = queryService.findById(tenantId, appointmentId);
         return appointmentOpt
                 .filter(bookingService::canReschedule)
                 .isPresent();

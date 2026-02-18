@@ -55,9 +55,9 @@ class AppointmentQueryServiceTest {
     @Test
     @DisplayName("findById should return appointment when found")
     void findByIdShouldReturnAppointmentWhenFound() {
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdAndTenantId(appointmentId, tenantId)).thenReturn(Optional.of(appointment));
 
-        Optional<Appointment> result = service.findById(appointmentId);
+        Optional<Appointment> result = service.findById(tenantId, appointmentId);
 
         assertThat(result).isPresent();
         assertThat(result.get()).isEqualTo(appointment);
@@ -66,9 +66,9 @@ class AppointmentQueryServiceTest {
     @Test
     @DisplayName("findById should return empty when not found")
     void findByIdShouldReturnEmptyWhenNotFound() {
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.empty());
+        when(appointmentRepository.findByIdAndTenantId(appointmentId, tenantId)).thenReturn(Optional.empty());
 
-        Optional<Appointment> result = service.findById(appointmentId);
+        Optional<Appointment> result = service.findById(tenantId, appointmentId);
 
         assertThat(result).isEmpty();
     }
@@ -155,21 +155,21 @@ class AppointmentQueryServiceTest {
     @DisplayName("findBySourceCallId should return matching appointments")
     void findBySourceCallIdShouldReturnMatchingAppointments() {
         String callId = "call-123";
-        when(appointmentRepository.findBySourceCallId(callId)).thenReturn(List.of(appointment));
+        when(appointmentRepository.findByTenantIdAndSourceCallId(tenantId, callId)).thenReturn(List.of(appointment));
 
-        List<Appointment> result = service.findBySourceCallId(callId);
+        List<Appointment> result = service.findBySourceCallId(tenantId, callId);
 
         assertThat(result).hasSize(1);
-        verify(appointmentRepository).findBySourceCallId(callId);
+        verify(appointmentRepository).findByTenantIdAndSourceCallId(tenantId, callId);
     }
 
     @Test
     @DisplayName("findByCalendarEventId should return appointment when found")
     void findByCalendarEventIdShouldReturnAppointment() {
         String eventId = "google-event-123";
-        when(appointmentRepository.findByCalendarEventId(eventId)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByTenantIdAndCalendarEventId(tenantId, eventId)).thenReturn(Optional.of(appointment));
 
-        Optional<Appointment> result = service.findByCalendarEventId(eventId);
+        Optional<Appointment> result = service.findByCalendarEventId(tenantId, eventId);
 
         assertThat(result).isPresent();
     }

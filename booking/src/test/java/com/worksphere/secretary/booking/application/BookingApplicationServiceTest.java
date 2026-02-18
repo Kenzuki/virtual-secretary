@@ -115,20 +115,20 @@ class BookingApplicationServiceTest {
     @Test
     @DisplayName("findAppointmentById should return found appointment")
     void findAppointmentByIdShouldReturnFound() {
-        when(queryService.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        when(queryService.findById(tenantId, appointmentId)).thenReturn(Optional.of(appointment));
 
-        Optional<Appointment> result = service.findAppointmentById(appointmentId);
+        Optional<Appointment> result = service.findAppointmentById(tenantId, appointmentId);
 
         assertThat(result).isPresent();
-        verify(queryService).findById(appointmentId);
+        verify(queryService).findById(tenantId, appointmentId);
     }
 
     @Test
     @DisplayName("findAppointmentById should return empty when not found")
     void findAppointmentByIdShouldReturnEmptyWhenNotFound() {
-        when(queryService.findById(appointmentId)).thenReturn(Optional.empty());
+        when(queryService.findById(tenantId, appointmentId)).thenReturn(Optional.empty());
 
-        Optional<Appointment> result = service.findAppointmentById(appointmentId);
+        Optional<Appointment> result = service.findAppointmentById(tenantId, appointmentId);
 
         assertThat(result).isEmpty();
     }
@@ -176,9 +176,9 @@ class BookingApplicationServiceTest {
     @Test
     @DisplayName("canRescheduleAppointment should return false when appointment not found")
     void canRescheduleAppointmentShouldReturnFalseWhenNotFound() {
-        when(queryService.findById(appointmentId)).thenReturn(Optional.empty());
+        when(queryService.findById(tenantId, appointmentId)).thenReturn(Optional.empty());
 
-        boolean result = service.canRescheduleAppointment(appointmentId);
+        boolean result = service.canRescheduleAppointment(tenantId, appointmentId);
 
         assertThat(result).isFalse();
     }
@@ -186,10 +186,10 @@ class BookingApplicationServiceTest {
     @Test
     @DisplayName("canRescheduleAppointment should return result from booking service")
     void canRescheduleAppointmentShouldReturnBookingServiceResult() {
-        when(queryService.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        when(queryService.findById(tenantId, appointmentId)).thenReturn(Optional.of(appointment));
         when(bookingService.canReschedule(appointment)).thenReturn(true);
 
-        boolean result = service.canRescheduleAppointment(appointmentId);
+        boolean result = service.canRescheduleAppointment(tenantId, appointmentId);
 
         assertThat(result).isTrue();
     }

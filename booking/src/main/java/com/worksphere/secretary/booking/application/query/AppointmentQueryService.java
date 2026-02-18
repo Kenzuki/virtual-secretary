@@ -28,13 +28,14 @@ public class AppointmentQueryService {
     }
 
     /**
-     * Finds an appointment by its ID.
+     * Finds an appointment by its ID, scoped to a tenant.
      *
+     * @param tenantId      The tenant ID
      * @param appointmentId The appointment ID
-     * @return Optional containing the appointment if found
+     * @return Optional containing the appointment if found and owned by the tenant
      */
-    public Optional<Appointment> findById(UUID appointmentId) {
-        return appointmentRepository.findById(appointmentId);
+    public Optional<Appointment> findById(UUID tenantId, UUID appointmentId) {
+        return appointmentRepository.findByIdAndTenantId(appointmentId, tenantId);
     }
 
     /**
@@ -146,24 +147,26 @@ public class AppointmentQueryService {
     }
 
     /**
-     * Finds appointments by source call ID.
+     * Finds appointments by source call ID, scoped to a tenant.
      * Useful for tracking which appointments were created from which call.
      *
+     * @param tenantId     The tenant ID
      * @param sourceCallId The source call ID
-     * @return List of appointments created from that call
+     * @return List of appointments created from that call owned by the tenant
      */
-    public List<Appointment> findBySourceCallId(String sourceCallId) {
-        return appointmentRepository.findBySourceCallId(sourceCallId);
+    public List<Appointment> findBySourceCallId(UUID tenantId, String sourceCallId) {
+        return appointmentRepository.findByTenantIdAndSourceCallId(tenantId, sourceCallId);
     }
 
     /**
-     * Finds appointments by calendar event ID.
+     * Finds appointments by calendar event ID, scoped to a tenant.
      * Useful for syncing with external calendar systems.
      *
+     * @param tenantId        The tenant ID
      * @param calendarEventId The calendar event ID
-     * @return Optional containing the appointment if found
+     * @return Optional containing the appointment if found and owned by the tenant
      */
-    public Optional<Appointment> findByCalendarEventId(String calendarEventId) {
-        return appointmentRepository.findByCalendarEventId(calendarEventId);
+    public Optional<Appointment> findByCalendarEventId(UUID tenantId, String calendarEventId) {
+        return appointmentRepository.findByTenantIdAndCalendarEventId(tenantId, calendarEventId);
     }
 }

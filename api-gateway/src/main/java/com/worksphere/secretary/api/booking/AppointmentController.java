@@ -147,22 +147,13 @@ public class AppointmentController {
             return ResponseEntity.badRequest().build();
         }
 
-        Optional<Appointment> appointmentOpt = bookingService.findAppointmentById(appointmentId);
+        Optional<Appointment> appointmentOpt = bookingService.findAppointmentById(tenantId, appointmentId);
 
         if (appointmentOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
-        Appointment appointment = appointmentOpt.get();
-
-        // Verify tenant ownership
-        if (!appointment.getTenantId().equals(tenantId)) {
-            log.warn("Tenant {} attempted to access appointment {} from tenant {}",
-                    tenantId, appointmentId, appointment.getTenantId());
-            return ResponseEntity.notFound().build();
-        }
-
-        AppointmentResponse response = appointmentMapper.toResponse(appointment);
+        AppointmentResponse response = appointmentMapper.toResponse(appointmentOpt.get());
         return ResponseEntity.ok(response);
     }
 

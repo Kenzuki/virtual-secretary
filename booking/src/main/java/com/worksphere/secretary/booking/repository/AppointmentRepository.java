@@ -89,6 +89,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     List<Appointment> findBySourceCallId(String sourceCallId);
 
     /**
+     * Find appointments by source call ID for a specific tenant.
+     */
+    List<Appointment> findByTenantIdAndSourceCallId(UUID tenantId, String sourceCallId);
+
+    /**
      * Find appointment by calendar event ID.
      */
     Optional<Appointment> findByCalendarEventId(String calendarEventId);
