@@ -1,6 +1,7 @@
 package com.worksphere.secretary.integration.domain;
 
 import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.integration.infrastructure.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.Objects;
@@ -27,10 +28,12 @@ public class OAuthToken {
     @Column(nullable = false, length = 50)
     private CalendarProvider provider;
 
-    @Column(nullable = false, length = 2048)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String accessToken;
 
-    @Column(length = 2048)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(columnDefinition = "TEXT")
     private String refreshToken;
 
     @Column(nullable = false)
