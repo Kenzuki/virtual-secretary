@@ -4,6 +4,7 @@ import com.worksphere.secretary.conversation.domain.action.Action;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.model.Turn;
+import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
@@ -17,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static com.worksphere.secretary.conversation.domain.model.TurnRole.USER;
+
 /**
  * Action for looking up frequently asked questions from the knowledge base.
  * <p>
@@ -25,9 +28,11 @@ import java.util.Objects;
  * as the primary method, with fallback to text search if embeddings fail.
  * <p>
  * Search strategy:
- * 1. Generate embedding for user query
- * 2. Perform semantic search using vector similarity
- * 3. If semantic search fails or returns no results, fallback to text search
+ * <ol>
+ * <li>Generate embedding for user query</li>
+ * <li>Perform semantic search using vector similarity</li>
+ * <li>If semantic search fails or returns no results, fallback to text search</li>
+ * </ol>
  * <p>
  * The action returns the most relevant answer found, or a failure
  * if no relevant information is available.
@@ -71,7 +76,7 @@ public class LookupFAQAction implements Action<String> {
             String userQuery = extractUserQuery(context);
             if (userQuery == null || userQuery.isBlank()) {
                 logger.warn("No user query found in conversation context");
-                return ActionResult.failure("Unable to determine what information you're looking for");
+                return ActionResult.failure("Nie udało mi się ustalić informacji, której potrzebujesz.");
             }
 
             logger.debug("Searching knowledge base with query: {}", userQuery);
@@ -115,7 +120,8 @@ public class LookupFAQAction implements Action<String> {
             if (textResults.isEmpty()) {
                 logger.info("No knowledge entries found for query: {}", userQuery);
                 return ActionResult.failure(
-                        "I couldn't find information about that. Would you like to speak with someone from our team?"
+                        "Nie udało mi się znaleźć odpowiedzi na Twoje pytanie." +
+                                " Czy chcesz porozmawiać z kimś z naszego zespołu?"
                 );
             }
 
@@ -138,7 +144,7 @@ public class LookupFAQAction implements Action<String> {
 
         } catch (Exception e) {
             logger.error("Failed to lookup FAQ: {}", e.getMessage(), e);
-            return ActionResult.failure("I'm having trouble accessing our knowledge base right now");
+            return ActionResult.failure("Aktualnie mam problem z ustaleniem odpowiedzi na Twoje pytanie.");
         }
     }
 
@@ -170,7 +176,7 @@ public class LookupFAQAction implements Action<String> {
         // Find the last user turn
         for (int i = turns.size() - 1; i >= 0; i--) {
             Turn turn = turns.get(i);
-            if (turn.getRole() == com.worksphere.secretary.conversation.domain.model.TurnRole.USER) {
+            if (turn.getRole() == USER) {
                 String text = turn.getContent();
                 if (text != null && !text.isBlank()) {
                     return text.trim();
@@ -193,7 +199,7 @@ public class LookupFAQAction implements Action<String> {
      * @return List of search results with similarity scores, or empty list if failed
      */
     private List<KnowledgeSearchService.KnowledgeSearchResult> performSemanticSearch(
-            com.worksphere.secretary.domain.common.TenantId tenantId,
+            TenantId tenantId,
             String userQuery
     ) {
         try {

@@ -4,7 +4,6 @@ import com.worksphere.secretary.conversation.application.ConversationApplication
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.domain.model.Conversation;
-import com.worksphere.secretary.conversation.domain.model.ConversationAction;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
@@ -28,6 +27,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+
+import static com.worksphere.secretary.conversation.domain.model.ConversationAction.*;
+import static com.worksphere.secretary.conversation.domain.model.ConversationState.*;
+import static java.util.Collections.emptyMap;
 
 /**
  * Orchestrates the complete voice processing pipeline.
@@ -157,7 +160,7 @@ public class VoiceProcessingOrchestrator {
                 currentLevel = DegradationLevel.CRITICAL;
             }
             // Moderate: 2 consecutive errors or many total errors
-            else if (maxErrors >= 2 || totalErrors > 5) {
+            else if (maxErrors == 2 || totalErrors > 5) {
                 currentLevel = DegradationLevel.MODERATE;
             }
             // Minor: Using TTS fallback or 1 error
@@ -450,13 +453,13 @@ public class VoiceProcessingOrchestrator {
             }
 
             // Handle escalation request
-            if (response.action() == ConversationAction.ESCALATE) {
+            if (response.action() == ESCALATE) {
                 logger.info("Escalation requested for stream {}", streamSid);
                 return handleEscalation(streamSid, session, call, tenantId, response);
             }
 
             // Handle goodbye state (Stage 10.1 - Phase 2)
-            if (response.currentState() == com.worksphere.secretary.conversation.domain.model.ConversationState.GOODBYE) {
+            if (response.currentState() == GOODBYE) {
                 logger.info("Conversation ending for stream {}", streamSid);
                 return handleGoodbye(streamSid, response);
             }
@@ -591,10 +594,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 clarificationMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.REQUEST_CLARIFICATION,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.INFO_QUERY,
+                REQUEST_CLARIFICATION,
+                INFO_QUERY,
                 true, // requires clarification
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -633,10 +636,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 errorMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                ESCALATE,
+                ESCALATION,
                 false,
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -703,10 +706,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 escalationMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                ESCALATE,
+                ESCALATION,
                 false,
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -753,10 +756,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 offerMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.REQUEST_CLARIFICATION,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.INFO_QUERY,
+                REQUEST_CLARIFICATION,
+                INFO_QUERY,
                 true, // requires clarification
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -832,10 +835,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 criticalMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                ESCALATE,
+                ESCALATION,
                 false,
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -899,10 +902,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 timeoutMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.ESCALATE,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.ESCALATION,
+                ESCALATE,
+                ESCALATION,
                 false,
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -951,10 +954,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 silenceMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.REQUEST_CLARIFICATION,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.INFO_QUERY,
+                REQUEST_CLARIFICATION,
+                INFO_QUERY,
                 true, // requires clarification
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
@@ -996,10 +999,10 @@ public class VoiceProcessingOrchestrator {
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 goodbyeMessage,
-                com.worksphere.secretary.conversation.domain.model.ConversationAction.END_CONVERSATION,
-                com.worksphere.secretary.conversation.domain.model.ConversationState.GOODBYE,
+                END_CONVERSATION,
+                GOODBYE,
                 false,
-                java.util.Collections.emptyMap(),
+                emptyMap(),
                 0.0
         );
 
