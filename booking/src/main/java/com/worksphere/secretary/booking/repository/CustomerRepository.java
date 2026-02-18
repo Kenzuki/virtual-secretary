@@ -16,23 +16,6 @@ import java.util.UUID;
 public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     /**
-     * Find customer by phone number.
-     * Phone numbers should be globally unique.
-     *
-     * @param phoneNumber Customer phone number
-     * @return Optional containing customer if found
-     */
-    Optional<Customer> findByPhoneNumber(String phoneNumber);
-
-    /**
-     * Find customer by email.
-     *
-     * @param email Customer email
-     * @return Optional containing customer if found
-     */
-    Optional<Customer> findByEmail(String email);
-
-    /**
      * Find customer by phone number and tenant ID for tenant isolation.
      *
      * @param tenantId    Tenant ID
@@ -57,22 +40,6 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
      * @return List of customers
      */
     List<Customer> findByTenantId(UUID tenantId);
-
-    /**
-     * Check if a customer with the given phone number exists.
-     *
-     * @param phoneNumber Customer phone number
-     * @return True if exists, false otherwise
-     */
-    boolean existsByPhoneNumber(String phoneNumber);
-
-    /**
-     * Check if a customer with the given email exists.
-     *
-     * @param email Customer email
-     * @return True if exists, false otherwise
-     */
-    boolean existsByEmail(String email);
 
     /**
      * Count total customers for a tenant.
