@@ -1,6 +1,9 @@
 package com.worksphere.secretary.config;
 
 import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.infrastructure.security.ApiKey;
+import com.worksphere.secretary.infrastructure.security.ApiKeyHasher;
+import com.worksphere.secretary.infrastructure.security.ApiKeyRepository;
 import com.worksphere.secretary.tenant.domain.*;
 import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
 import org.jspecify.annotations.NonNull;
@@ -26,10 +29,14 @@ public class DevDataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevDataSeeder.class);
 
-    private final TenantRepository tenantRepository;
+    private static final String DEMO_API_KEY = "sk_demo_12345";
 
-    public DevDataSeeder(TenantRepository tenantRepository) {
+    private final TenantRepository tenantRepository;
+    private final ApiKeyRepository apiKeyRepository;
+
+    public DevDataSeeder(TenantRepository tenantRepository, ApiKeyRepository apiKeyRepository) {
         this.tenantRepository = tenantRepository;
+        this.apiKeyRepository = apiKeyRepository;
     }
 
     @Override
@@ -37,6 +44,7 @@ public class DevDataSeeder implements CommandLineRunner {
     public void run(String @NonNull ... args) {
         if (tenantRepository.count() > 0) {
             log.info("Database already contains tenant data. Skipping seeding.");
+            seedDemoApiKey(UUID.fromString("550e8400-e29b-41d4-a716-446655440001"));
             return;
         }
 
@@ -45,6 +53,8 @@ public class DevDataSeeder implements CommandLineRunner {
         createBeautySalonTenant();
         createDentalClinicTenant();
         createLegalOfficeTenant();
+
+        seedDemoApiKey(UUID.fromString("550e8400-e29b-41d4-a716-446655440001"));
 
         log.info("Development data seeding completed. Created {} tenants.", tenantRepository.count());
     }
@@ -192,6 +202,14 @@ public class DevDataSeeder implements CommandLineRunner {
 
         tenantRepository.save(legalOffice);
         log.info("Created tenant: {} (ID: {})", legalOffice.getCompanyName(), legalOffice.getId());
+    }
+
+    private void seedDemoApiKey(UUID demoTenantId) {
+        String hash = ApiKeyHasher.hash(DEMO_API_KEY);
+        if (apiKeyRepository.findByKeyHash(hash).isEmpty()) {
+            apiKeyRepository.save(ApiKey.create(demoTenantId, hash, "Demo API Key", null));
+            log.info("Seeded demo API key for tenant {}", demoTenantId);
+        }
     }
 
     private void addWeekdayHours(TenantConfiguration tenant, UUID tenantId, LocalTime openTime, LocalTime closeTime) {

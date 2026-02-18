@@ -18,6 +18,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
@@ -27,7 +31,7 @@ import static io.restassured.RestAssured.given;
  * Base class for REST Assured E2E tests.
  * Provides TestContainers (PostgreSQL), WireMock, and auth helpers.
  * <p>
- * Authentication is in-memory (MVP): sk_demo_12345 → tenant 550e8400-e29b-41d4-a716-446655440001
+ * Authentication is database-backed via api_keys table.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -143,6 +147,16 @@ public abstract class AbstractApiE2ETest {
             );
         }
 
+        String keyHash = computeSha256Hex(TEST_API_KEY);
+        Integer keyCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM api_keys WHERE key_hash = ?", Integer.class, keyHash);
+        if (keyCount == null || keyCount == 0) {
+            jdbcTemplate.update(
+                    "INSERT INTO api_keys (id, tenant_id, key_hash, name, created_at) " +
+                    "VALUES (gen_random_uuid(), ?, ?, 'Test API Key', NOW())",
+                    TEST_TENANT_ID, keyHash);
+        }
+
         return TEST_TENANT_ID;
     }
 
@@ -153,6 +167,17 @@ public abstract class AbstractApiE2ETest {
         jdbcTemplate.execute("DELETE FROM knowledge_entries WHERE true");
         jdbcTemplate.execute("DELETE FROM appointments WHERE true");
         jdbcTemplate.execute("DELETE FROM calls WHERE true");
+        jdbcTemplate.execute("DELETE FROM api_keys WHERE true");
+    }
+
+    private static String computeSha256Hex(String input) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm not available", e);
+        }
     }
 
     /**

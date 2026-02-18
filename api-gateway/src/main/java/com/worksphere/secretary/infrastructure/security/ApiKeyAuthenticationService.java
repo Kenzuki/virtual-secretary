@@ -1,5 +1,7 @@
 package com.worksphere.secretary.infrastructure.security;
 
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
+import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -10,38 +12,47 @@ import java.util.List;
 
 /**
  * Service for validating API keys and creating authentication tokens.
- * In MVP, this uses in-memory validation. In production, this should query database.
+ * Authentication is database-backed via api_keys table.
  */
 @Service
 public class ApiKeyAuthenticationService {
 
-    // TODO: Replace with database lookup in production
-    private static final String DEMO_API_KEY = "sk_demo_12345";
-    // This matches the first tenant created by DevDataSeeder (Beauty Salon)
-    private static final String DEMO_TENANT_ID = "550e8400-e29b-41d4-a716-446655440001";
-    private static final String DEMO_TENANT_NAME = "Salon Piękności Afrodyta";
+    private final ApiKeyRepository apiKeyRepository;
+    private final TenantRepository tenantRepository;
+
+    public ApiKeyAuthenticationService(ApiKeyRepository apiKeyRepository, TenantRepository tenantRepository) {
+        this.apiKeyRepository = apiKeyRepository;
+        this.tenantRepository = tenantRepository;
+    }
 
     /**
      * Validates API key and returns authentication token.
      *
      * @param apiKey the API key to validate
      * @return authenticated token
-     * @throws BadCredentialsException if API key is invalid
+     * @throws BadCredentialsException if API key is invalid, expired, or tenant not found
      */
     public Authentication authenticate(String apiKey) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new BadCredentialsException("API key is missing");
         }
 
-        // TODO: Replace with actual database lookup
-        if (!DEMO_API_KEY.equals(apiKey)) {
-            throw new BadCredentialsException("Invalid API key");
+        String keyHash = ApiKeyHasher.hash(apiKey);
+        ApiKey apiKeyEntity = apiKeyRepository.findByKeyHash(keyHash)
+                .orElseThrow(() -> new BadCredentialsException("Invalid API key"));
+
+        if (apiKeyEntity.isExpired()) {
+            throw new BadCredentialsException("API key has expired");
         }
+
+        String tenantName = tenantRepository.findById(apiKeyEntity.getTenantId())
+                .map(TenantConfiguration::getCompanyName)
+                .orElseThrow(() -> new BadCredentialsException("Tenant not found for API key"));
 
         ApiKeyPrincipal principal = new ApiKeyPrincipal(
                 apiKey,
-                DEMO_TENANT_ID,
-                DEMO_TENANT_NAME
+                apiKeyEntity.getTenantId().toString(),
+                tenantName
         );
 
         return new UsernamePasswordAuthenticationToken(
