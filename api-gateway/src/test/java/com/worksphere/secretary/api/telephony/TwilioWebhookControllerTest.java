@@ -36,7 +36,7 @@ class TwilioWebhookControllerTest {
     @Test
     void shouldHandleIncomingCallAndReturnTwiML() throws Exception {
         // Given
-        when(twilioProperties.enableSignatureValidation()).thenReturn(false);
+        when(signatureValidator.validate(any(), any(), any())).thenReturn(true);
         String twiml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Connect><Stream url=\"wss://test.com\"/></Connect></Response>";
         when(webhookService.handleIncomingCall(any())).thenReturn(Result.success(twiml));
 
@@ -52,7 +52,7 @@ class TwilioWebhookControllerTest {
     @Test
     void shouldReturnErrorTwiMLWhenIncomingCallFails() throws Exception {
         // Given
-        when(twilioProperties.enableSignatureValidation()).thenReturn(false);
+        when(signatureValidator.validate(any(), any(), any())).thenReturn(true);
         when(webhookService.handleIncomingCall(any())).thenReturn(Result.failure("Call processing failed"));
 
         // When/Then

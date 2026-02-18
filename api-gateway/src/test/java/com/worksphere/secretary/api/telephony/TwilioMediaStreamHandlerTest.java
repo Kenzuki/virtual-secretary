@@ -39,11 +39,10 @@ class TwilioMediaStreamHandlerTest {
     private CallService callService;
 
     private TwilioMediaStreamHandler handler;
-    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
+        ObjectMapper objectMapper = new ObjectMapper();
         handler = new TwilioMediaStreamHandler(mediaStreamService, callService, objectMapper);
     }
 
@@ -60,7 +59,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleConnectedEvent() throws Exception {
+    void shouldHandleConnectedEvent() {
         // Given
         String connectedMessage = """
                 {
@@ -79,7 +78,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleStartEvent() throws Exception {
+    void shouldHandleStartEvent() {
         // Given
         String streamSid = "MZ12345678901234567890123456789012";
         String twilioCallSid = "CA12345678901234567890123456789012";
@@ -125,7 +124,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleStartEventWhenCallNotFound() throws Exception {
+    void shouldHandleStartEventWhenCallNotFound() {
         // Given
         String streamSid = "MZ12345678901234567890123456789012";
         String twilioCallSid = "CA12345678901234567890123456789012";
@@ -157,35 +156,38 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleMediaEvent() throws Exception {
+    void shouldHandleMediaEvent() {
         // Given
+        String streamSid = "MZ12345678901234567890123456789012";
         String mediaMessage = """
                 {
                     "event": "media",
+                    "streamSid": "%s",
                     "media": {
-                        "track": "inbound-stream-sid",
+                        "track": "inbound",
                         "chunk": 42,
                         "payload": "dGVzdCBhdWRpbyBkYXRh"
                     }
                 }
-                """;
+                """.formatted(streamSid);
 
         // When
         handler.handleTextMessage(session, new TextMessage(mediaMessage));
 
         // Then
-        verify(mediaStreamService).handleMedia(eq("inbound-stream-sid"), eq(42L), eq("dGVzdCBhdWRpbyBkYXRh"));
+        verify(mediaStreamService).handleMedia(eq(streamSid), eq(42L), eq("dGVzdCBhdWRpbyBkYXRh"));
     }
 
     @Test
-    void shouldHandleStopEvent() throws Exception {
+    void shouldHandleStopEvent() {
         // Given
         String streamSid = "MZ12345678901234567890123456789012";
         String stopMessage = """
                 {
                     "event": "stop",
+                    "streamSid": "%s",
                     "stop": {
-                        "streamSid": "%s"
+                        "accountSid": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                     }
                 }
                 """.formatted(streamSid);
@@ -198,7 +200,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleUnknownEventGracefully() throws Exception {
+    void shouldHandleUnknownEventGracefully() {
         // Given
         String unknownMessage = """
                 {
@@ -216,7 +218,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldHandleMalformedJsonGracefully() throws Exception {
+    void shouldHandleMalformedJsonGracefully() {
         // Given
         String malformedMessage = "not valid json";
 
@@ -229,7 +231,7 @@ class TwilioMediaStreamHandlerTest {
     }
 
     @Test
-    void shouldCleanUpOnConnectionClosed() throws Exception {
+    void shouldCleanUpOnConnectionClosed() {
         // Given - first establish a stream via start event
         String streamSid = "MZclose1234567890123456789012345678";
         String twilioCallSid = "CA12345678901234567890123456789012";

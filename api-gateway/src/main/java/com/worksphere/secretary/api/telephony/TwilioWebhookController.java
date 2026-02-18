@@ -73,8 +73,7 @@ public class TwilioWebhookController {
         if (!signatureValidator.validate(url, twilioParams, signature)) {
             logger.warn("Invalid Twilio signature for incoming call from IP: {}",
                     request.getRemoteAddr());
-            return ResponseEntity.ok()
-                    .body(generateErrorTwiML("Nieuprawniony dostęp."));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
         // Process webhook
