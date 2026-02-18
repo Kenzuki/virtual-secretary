@@ -11,7 +11,6 @@ dependencies {
 
     // Google Calendar API
     implementation("com.google.api-client:google-api-client:2.8.1")
-    implementation("com.google.oauth-client:google-oauth-client-jetty:1.39.0")
     implementation("com.google.apis:google-api-services-calendar:v3-rev411-1.25.0")
 
     // MapStruct for DTO mapping
