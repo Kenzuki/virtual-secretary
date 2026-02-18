@@ -89,10 +89,12 @@ public class BookingCommandHandler {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Result<Appointment> handle(RescheduleBookingCommand command) {
-        logger.info("Handling RescheduleBookingCommand for appointment: {}", command.appointmentId());
+        logger.info("Handling RescheduleBookingCommand for appointment: {} tenant: {}",
+                command.appointmentId(), command.tenantId());
 
-        // 1. Load existing appointment
-        Appointment appointment = appointmentRepository.findById(command.appointmentId())
+        // 1. Load existing appointment (tenant-scoped to enforce ownership)
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(
+                command.appointmentId(), command.tenantId())
                 .orElse(null);
 
         if (appointment == null) {
@@ -132,10 +134,12 @@ public class BookingCommandHandler {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Result<Appointment> handle(CancelBookingCommand command) {
-        logger.info("Handling CancelBookingCommand for appointment: {}", command.appointmentId());
+        logger.info("Handling CancelBookingCommand for appointment: {} tenant: {}",
+                command.appointmentId(), command.tenantId());
 
-        // 1. Load existing appointment
-        Appointment appointment = appointmentRepository.findById(command.appointmentId())
+        // 1. Load existing appointment (tenant-scoped to enforce ownership)
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(
+                command.appointmentId(), command.tenantId())
                 .orElse(null);
 
         if (appointment == null) {
@@ -170,10 +174,12 @@ public class BookingCommandHandler {
      */
     @Transactional
     public Result<Appointment> handle(ConfirmBookingCommand command) {
-        logger.info("Handling ConfirmBookingCommand for appointment: {}", command.appointmentId());
+        logger.info("Handling ConfirmBookingCommand for appointment: {} tenant: {}",
+                command.appointmentId(), command.tenantId());
 
-        // 1. Load existing appointment
-        Appointment appointment = appointmentRepository.findById(command.appointmentId())
+        // 1. Load existing appointment (tenant-scoped to enforce ownership)
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(
+                command.appointmentId(), command.tenantId())
                 .orElse(null);
 
         if (appointment == null) {

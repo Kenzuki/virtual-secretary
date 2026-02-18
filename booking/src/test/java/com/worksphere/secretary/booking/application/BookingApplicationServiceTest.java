@@ -79,7 +79,7 @@ class BookingApplicationServiceTest {
     @DisplayName("rescheduleBooking should delegate to command handler")
     void rescheduleBookingShouldDelegateToCommandHandler() {
         TimeSlot newSlot = TimeSlot.of(LocalDateTime.now().plusDays(3), 30);
-        RescheduleBookingCommand command = new RescheduleBookingCommand(appointmentId, newSlot);
+        RescheduleBookingCommand command = new RescheduleBookingCommand(tenantId, appointmentId, newSlot);
         when(commandHandler.handle(command)).thenReturn(Result.success(appointment));
 
         Result<Appointment> result = service.rescheduleBooking(command);
@@ -91,7 +91,7 @@ class BookingApplicationServiceTest {
     @Test
     @DisplayName("cancelBooking should delegate to command handler")
     void cancelBookingShouldDelegateToCommandHandler() {
-        CancelBookingCommand command = new CancelBookingCommand(appointmentId, "Customer request");
+        CancelBookingCommand command = new CancelBookingCommand(tenantId, appointmentId, "Customer request");
         when(commandHandler.handle(command)).thenReturn(Result.success(appointment));
 
         Result<Appointment> result = service.cancelBooking(command);
@@ -103,7 +103,7 @@ class BookingApplicationServiceTest {
     @Test
     @DisplayName("confirmBooking should delegate to command handler")
     void confirmBookingShouldDelegateToCommandHandler() {
-        ConfirmBookingCommand command = new ConfirmBookingCommand(appointmentId);
+        ConfirmBookingCommand command = new ConfirmBookingCommand(tenantId, appointmentId);
         when(commandHandler.handle(command)).thenReturn(Result.success(appointment));
 
         Result<Appointment> result = service.confirmBooking(command);

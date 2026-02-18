@@ -8,14 +8,16 @@ import java.util.UUID;
  * Contains the appointment ID and optional cancellation reason.
  */
 public record CancelBookingCommand(
+        UUID tenantId,
         UUID appointmentId,
         String reason
 ) {
     public CancelBookingCommand {
+        Objects.requireNonNull(tenantId, "TenantId cannot be null");
         Objects.requireNonNull(appointmentId, "AppointmentId cannot be null");
     }
 
-    public CancelBookingCommand(UUID appointmentId) {
-        this(appointmentId, "Cancelled by customer");
+    public CancelBookingCommand(UUID tenantId, UUID appointmentId) {
+        this(tenantId, appointmentId, "Cancelled by customer");
     }
 }

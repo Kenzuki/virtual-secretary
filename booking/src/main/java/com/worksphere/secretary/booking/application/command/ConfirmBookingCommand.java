@@ -8,9 +8,11 @@ import java.util.UUID;
  * Typically used when customer confirms via SMS or other channel.
  */
 public record ConfirmBookingCommand(
+        UUID tenantId,
         UUID appointmentId
 ) {
     public ConfirmBookingCommand {
+        Objects.requireNonNull(tenantId, "TenantId cannot be null");
         Objects.requireNonNull(appointmentId, "AppointmentId cannot be null");
     }
 }

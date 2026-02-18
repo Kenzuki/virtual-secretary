@@ -192,22 +192,10 @@ public class AppointmentController {
             return ResponseEntity.badRequest().build();
         }
 
-        // Verify tenant ownership
-        Optional<Appointment> appointmentOpt = bookingService.findAppointmentById(appointmentId);
-        if (appointmentOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Appointment appointment = appointmentOpt.get();
-        if (!appointment.getTenantId().equals(tenantId)) {
-            log.warn("Tenant {} attempted to reschedule appointment {} from tenant {}",
-                    tenantId, appointmentId, appointment.getTenantId());
-            return ResponseEntity.notFound().build();
-        }
-
-        // Create command
+        // Create command (tenant-scoped; handler enforces ownership via findByIdAndTenantId)
         TimeSlot newTimeSlot = TimeSlot.of(request.startTime(), request.durationMinutes());
         RescheduleBookingCommand command = new RescheduleBookingCommand(
+                tenantId,
                 appointmentId,
                 newTimeSlot,
                 request.reason()
@@ -217,7 +205,11 @@ public class AppointmentController {
         Result<Appointment> result = bookingService.rescheduleBooking(command);
 
         if (result.isFailure()) {
-            log.warn("Failed to reschedule appointment: {}", result.getError().orElse("Unknown error"));
+            String error = result.getError().orElse("Unknown error");
+            log.warn("Failed to reschedule appointment: {}", error);
+            if (error.equals("Appointment not found")) {
+                return ResponseEntity.notFound().build();
+            }
             return ResponseEntity.badRequest().build();
         }
 
@@ -252,21 +244,9 @@ public class AppointmentController {
             return ResponseEntity.badRequest().build();
         }
 
-        // Verify tenant ownership
-        Optional<Appointment> appointmentOpt = bookingService.findAppointmentById(appointmentId);
-        if (appointmentOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Appointment appointment = appointmentOpt.get();
-        if (!appointment.getTenantId().equals(tenantId)) {
-            log.warn("Tenant {} attempted to cancel appointment {} from tenant {}",
-                    tenantId, appointmentId, appointment.getTenantId());
-            return ResponseEntity.notFound().build();
-        }
-
-        // Create command
+        // Create command (tenant-scoped; handler enforces ownership via findByIdAndTenantId)
         CancelBookingCommand command = new CancelBookingCommand(
+                tenantId,
                 appointmentId,
                 request.reason()
         );
@@ -275,7 +255,11 @@ public class AppointmentController {
         Result<Appointment> result = bookingService.cancelBooking(command);
 
         if (result.isFailure()) {
-            log.warn("Failed to cancel appointment: {}", result.getError().orElse("Unknown error"));
+            String error = result.getError().orElse("Unknown error");
+            log.warn("Failed to cancel appointment: {}", error);
+            if (error.equals("Appointment not found")) {
+                return ResponseEntity.notFound().build();
+            }
             return ResponseEntity.badRequest().build();
         }
 
@@ -309,27 +293,18 @@ public class AppointmentController {
             return ResponseEntity.badRequest().build();
         }
 
-        // Verify tenant ownership
-        Optional<Appointment> appointmentOpt = bookingService.findAppointmentById(appointmentId);
-        if (appointmentOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Appointment appointment = appointmentOpt.get();
-        if (!appointment.getTenantId().equals(tenantId)) {
-            log.warn("Tenant {} attempted to confirm appointment {} from tenant {}",
-                    tenantId, appointmentId, appointment.getTenantId());
-            return ResponseEntity.notFound().build();
-        }
-
-        // Create command
-        ConfirmBookingCommand command = new ConfirmBookingCommand(appointmentId);
+        // Create command (tenant-scoped; handler enforces ownership via findByIdAndTenantId)
+        ConfirmBookingCommand command = new ConfirmBookingCommand(tenantId, appointmentId);
 
         // Execute command
         Result<Appointment> result = bookingService.confirmBooking(command);
 
         if (result.isFailure()) {
-            log.warn("Failed to confirm appointment: {}", result.getError().orElse("Unknown error"));
+            String error = result.getError().orElse("Unknown error");
+            log.warn("Failed to confirm appointment: {}", error);
+            if (error.equals("Appointment not found")) {
+                return ResponseEntity.notFound().build();
+            }
             return ResponseEntity.badRequest().build();
         }
 
