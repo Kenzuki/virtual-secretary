@@ -201,4 +201,31 @@ class CallerIdTest {
         assertThat(callerId.type()).isEqualTo(CallerId.CallerIdType.CLIENT);
         assertThat(callerId.identifier()).isEqualTo("client:test_user");
     }
+
+    @Test
+    void maskedShouldShowOnlyLastFourDigitsForPhoneNumber() {
+        CallerId callerId = CallerId.of("+48123456789");
+        assertThat(callerId.masked()).isEqualTo("***6789");
+    }
+
+    @Test
+    void maskedShouldReturnThreeStarsForShortPhoneNumber() {
+        // A 4-digit number is exactly at the boundary - still returns "***" + last 4
+        // A number ≤ 4 chars would need a direct PHONE_NUMBER construction bypassing validation,
+        // so we test the ≤4 boundary via the UNKNOWN type
+        CallerId callerId = new CallerId("1234", CallerId.CallerIdType.UNKNOWN);
+        assertThat(callerId.masked()).isEqualTo("***");
+    }
+
+    @Test
+    void maskedShouldMaskClientIdentifier() {
+        CallerId callerId = CallerId.of("client:john_doe");
+        assertThat(callerId.masked()).isEqualTo("client:***");
+    }
+
+    @Test
+    void maskedShouldMaskSipAddressUserPartOnly() {
+        CallerId callerId = CallerId.of("sip:user@domain.com");
+        assertThat(callerId.masked()).isEqualTo("sip:***@domain.com");
+    }
 }

@@ -55,10 +55,8 @@ public record CallerId(String identifier, CallerIdType type) {
                     );
                 }
             }
-            case UNKNOWN -> {
-                // No validation - accept anything for unknown types
-                logger.warn("Unknown caller identifier format: {}", identifier);
-            }
+            case UNKNOWN -> // No validation - accept anything for unknown types
+                    logger.warn("Unknown caller identifier format: {}", identifier);
         }
     }
 
@@ -177,6 +175,21 @@ public record CallerId(String identifier, CallerIdType type) {
      */
     public boolean isSip() {
         return type == CallerIdType.SIP;
+    }
+
+    /**
+     * Returns a privacy-safe masked representation of this identifier for logging.
+     * Phone numbers show only the last 4 digits. Client and SIP identifiers mask the user part.
+     */
+    public String masked() {
+        return switch (type) {
+            case PHONE_NUMBER -> identifier.length() > 4
+                    ? "***" + identifier.substring(identifier.length() - 4)
+                    : "***";
+            case CLIENT -> "client:***";
+            case SIP -> "sip:***@" + identifier.substring(identifier.indexOf('@') + 1);
+            case UNKNOWN -> "***";
+        };
     }
 
     /**

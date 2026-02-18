@@ -64,7 +64,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
 
     @Override
     public Result<NLUResult> analyze(String transcript, ConversationContext context, TenantId tenantId) {
-        logger.info("Analyzing transcript for tenant {}: '{}'", tenantId.value(),
+        logger.debug("Analyzing transcript for tenant {}: '{}'", tenantId.value(),
                 transcript.substring(0, Math.min(50, transcript.length())));
 
         // Extract conversation ID from the last turn if available

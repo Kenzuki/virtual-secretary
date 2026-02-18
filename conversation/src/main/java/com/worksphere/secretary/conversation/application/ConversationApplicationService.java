@@ -77,7 +77,7 @@ public class ConversationApplicationService {
      */
     @Transactional
     public Conversation startConversation(UUID tenantId, CallerId callerId) {
-        logger.info("Starting new conversation for tenant {} from caller {}", tenantId, callerId);
+        logger.info("Starting new conversation for tenant {} from caller {}", tenantId, callerId.masked());
 
         Conversation conversation = Conversation.start(tenantId, callerId);
 
