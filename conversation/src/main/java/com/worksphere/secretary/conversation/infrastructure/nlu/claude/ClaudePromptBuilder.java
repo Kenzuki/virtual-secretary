@@ -123,7 +123,7 @@ public class ClaudePromptBuilder {
      */
     private String substituteVariables(String template, TenantConfiguration tenant) {
         return template
-                .replace("{company_name}", tenant.getCompanyName())
+                .replace("{company_name}", sanitizeForPrompt(tenant.getCompanyName()))
                 .replace("{business_hours}", formatBusinessHours(tenant.getBusinessHours()))
                 .replace("{services}", formatServices(tenant.getActiveServices()))
                 .replace("{faq_entries}", formatFaqEntries(tenant.getFaqEntries()));
@@ -155,7 +155,7 @@ public class ClaudePromptBuilder {
         return turns.stream()
                 .map(turn -> {
                     String role = turn.isUser() ? "User" : "Assistant";
-                    return role + ": " + turn.getContent();
+                    return role + ": " + sanitizeForPrompt(turn.getContent());
                 })
                 .collect(Collectors.joining("\n"));
     }
@@ -202,7 +202,7 @@ public class ClaudePromptBuilder {
         return services.stream()
                 .map(service -> {
                     StringBuilder sb = new StringBuilder("- ");
-                    sb.append(service.getName());
+                    sb.append(sanitizeForPrompt(service.getName()));
                     sb.append(" (").append(service.getDurationMinutes()).append(" min");
 
                     BigDecimal price = service.getPrice();
@@ -213,7 +213,7 @@ public class ClaudePromptBuilder {
                     sb.append(")");
 
                     if (service.getDescription() != null && !service.getDescription().isBlank()) {
-                        sb.append(": ").append(service.getDescription());
+                        sb.append(": ").append(sanitizeForPrompt(service.getDescription()));
                     }
 
                     return sb.toString();
@@ -231,7 +231,9 @@ public class ClaudePromptBuilder {
         }
 
         return faqEntries.entrySet().stream()
-                .map(entry -> String.format("Q: %s\nA: %s", entry.getKey(), entry.getValue()))
+                .map(entry -> String.format("Q: %s\nA: %s",
+                        sanitizeForPrompt(entry.getKey()),
+                        sanitizeForPrompt(entry.getValue())))
                 .collect(Collectors.joining("\n\n"));
     }
 
@@ -280,5 +282,20 @@ public class ClaudePromptBuilder {
             logger.error("Failed to load prompt template from {}: {}", path, e.getMessage());
             throw new IllegalStateException("Failed to load prompt template: " + path, e);
         }
+    }
+
+    /**
+     * Escapes characters that could break XML structural delimiters in prompts,
+     * neutralizing prompt injection via tenant-controlled free text.
+     * Null input is treated as an empty string.
+     */
+    private String sanitizeForPrompt(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+                .replace("&", "&amp;")   // Must be first
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
     }
 }

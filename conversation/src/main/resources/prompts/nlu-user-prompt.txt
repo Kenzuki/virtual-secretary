@@ -6,7 +6,8 @@ ACCUMULATED SLOTS:
 
 CURRENT INTENT: {current_intent}
 
-USER UTTERANCE:
-"{transcript}"
+<user_utterance>
+{transcript}
+</user_utterance>
 
 Analyze this utterance and respond with JSON only.
