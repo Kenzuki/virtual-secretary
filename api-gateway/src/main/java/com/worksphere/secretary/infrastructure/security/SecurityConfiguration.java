@@ -23,15 +23,18 @@ public class SecurityConfiguration {
     private final ApiKeyAuthenticationService authenticationService;
     private final ApiProperties apiProperties;
     private final CorsConfigurationSource corsConfigurationSource;
+    private final RateLimitService rateLimitService;
 
     public SecurityConfiguration(
             ApiKeyAuthenticationService authenticationService,
             ApiProperties apiProperties,
-            CorsConfigurationSource corsConfigurationSource
+            CorsConfigurationSource corsConfigurationSource,
+            RateLimitService rateLimitService
     ) {
         this.authenticationService = authenticationService;
         this.apiProperties = apiProperties;
         this.corsConfigurationSource = corsConfigurationSource;
+        this.rateLimitService = rateLimitService;
     }
 
     @Bean
@@ -72,7 +75,7 @@ public class SecurityConfiguration {
                     }
                 })
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint((request, response, authException) -> {
+                        .authenticationEntryPoint((_, response, _) -> {
                             response.setStatus(401);
                             response.setContentType("application/json");
                             response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Authentication required\"}");
@@ -81,6 +84,10 @@ public class SecurityConfiguration {
                 .addFilterBefore(
                         apiKeyAuthenticationFilter(),
                         UsernamePasswordAuthenticationFilter.class
+                )
+                .addFilterAfter(
+                        rateLimitingFilter(),
+                        ApiKeyAuthenticationFilter.class
                 );
 
         return http.build();
@@ -89,5 +96,10 @@ public class SecurityConfiguration {
     @Bean
     public ApiKeyAuthenticationFilter apiKeyAuthenticationFilter() {
         return new ApiKeyAuthenticationFilter(authenticationService, apiProperties);
+    }
+
+    @Bean
+    public RateLimitingFilter rateLimitingFilter() {
+        return new RateLimitingFilter(rateLimitService, apiProperties);
     }
 }
