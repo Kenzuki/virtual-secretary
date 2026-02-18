@@ -97,6 +97,23 @@ public class Customer extends AggregateRoot<UUID> {
     }
 
     /**
+     * Enriches contact info with provided values, only filling in fields
+     * that are currently null or blank. Existing data is never overwritten.
+     * Use this when the caller's identity is not verified against the target profile.
+     *
+     * @param name  Name to set only if currently blank
+     * @param email Email to set only if currently blank
+     */
+    public void enrichContactInfo(String name, String email) {
+        if ((this.name == null || this.name.isBlank()) && name != null && !name.isBlank()) {
+            this.name = name;
+        }
+        if ((this.email == null || this.email.isBlank()) && email != null && !email.isBlank()) {
+            this.email = email;
+        }
+    }
+
+    /**
      * Records a new contact event with this customer.
      * Updates the lastContactAt timestamp.
      */

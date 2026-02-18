@@ -109,6 +109,9 @@ public class CreateBookingAction implements Action<Appointment> {
             // Optional fields
             String customerEmail = slots.getCustomerEmail().orElse(null);
 
+            // Caller's verified session phone (used to detect self-service vs third-party bookings)
+            String callerPhone = context.conversation().getCallerId().identifier();
+
             // Get service duration from repository
             int durationMinutes = getServiceDuration(context.tenantId().value(), serviceTypeName);
 
@@ -124,7 +127,8 @@ public class CreateBookingAction implements Action<Appointment> {
                 context.tenantId().value(),
                 customerName,
                 customerPhone,
-                customerEmail
+                customerEmail,
+                callerPhone
             );
 
             // Get source call ID from conversation
@@ -194,20 +198,29 @@ public class CreateBookingAction implements Action<Appointment> {
      * 2. If not found by phone, try by email (if email provided)
      * 3. If not found, create a new customer
      * 4. Update last_contact_at timestamp
+     * <p>
+     * Contact info update policy (PII protection):
+     * - Self-service (callerPhone == bookingPhone): full update via updateContactInfo
+     * - Third-party booking or email-path match: enrich-only via enrichContactInfo
+     *   (only fills blank fields; never overwrites existing data)
      *
      * @param tenantId      Tenant ID
      * @param name          Customer name
      * @param phoneNumber   Customer phone number
      * @param email         Customer email (optional)
+     * @param callerPhone   Caller's verified session phone number
      * @return Customer ID
      */
     private UUID findOrCreateCustomer(
             UUID tenantId,
             String name,
             String phoneNumber,
-            String email
+            String email,
+            String callerPhone
     ) {
         logger.debug("Finding or creating customer: phone={}, email={}", phoneNumber, email);
+
+        boolean isSelfService = phoneNumber.equals(callerPhone);
 
         // 1. Try to find by phone number (tenant-scoped)
         var customerByPhone = customerRepository.findByTenantIdAndPhoneNumber(tenantId, phoneNumber);
@@ -215,8 +228,13 @@ public class CreateBookingAction implements Action<Appointment> {
             Customer customer = customerByPhone.get();
             logger.debug("Found existing customer by phone: {}", customer.getId());
 
-            // Update contact info if name or email changed
-            customer.updateContactInfo(name, email);
+            if (isSelfService) {
+                // Caller owns this number → full update allowed
+                customer.updateContactInfo(name, email);
+            } else {
+                // Third-party booking → enrich only (never overwrite existing data)
+                customer.enrichContactInfo(name, email);
+            }
             customer.recordContact();
             customerRepository.save(customer);
 
@@ -230,8 +248,8 @@ public class CreateBookingAction implements Action<Appointment> {
                 Customer customer = customerByEmail.get();
                 logger.debug("Found existing customer by email: {}", customer.getId());
 
-                // Update contact info
-                customer.updateContactInfo(name, null);
+                // Phone didn't match → enrich only (identity not confirmed)
+                customer.enrichContactInfo(name, null);
                 customer.recordContact();
                 customerRepository.save(customer);
 

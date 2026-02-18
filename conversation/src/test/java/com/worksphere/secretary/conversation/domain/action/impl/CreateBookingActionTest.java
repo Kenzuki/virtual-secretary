@@ -192,9 +192,127 @@ class CreateBookingActionTest {
         assertThat(result.isSuccess()).isTrue();
         verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId.value(), "+9999999999");
         verify(customerRepository).findByTenantIdAndEmail(tenantId.value(), "john@example.com");
-        verify(existingCustomer).updateContactInfo("John Doe", null);
+        verify(existingCustomer).enrichContactInfo("John Doe", null);
+        verify(existingCustomer, never()).updateContactInfo(any(), any());
         verify(existingCustomer).recordContact();
         verify(customerRepository).save(existingCustomer);
+    }
+
+    @Test
+    void shouldOnlyEnrichContactInfoWhenBookingForSomeoneElseByPhone() {
+        // Session callerId is +1111111111, but booking is for +2222222222 (third-party)
+        Conversation thirdPartyConversation = Conversation.start(tenantId.value(), CallerId.of("+1111111111"));
+        LocalDateTime appointmentTime = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0);
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+            "customer_name", "Eve",
+            "customer_phone", "+2222222222",
+            "customer_email", "eve@evil.com",
+            "service_type", "Haircut",
+            "datetime_iso", appointmentTime.toString()
+        ));
+        ActionContext context = new ActionContext(tenantId, thirdPartyConversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
+
+        UUID existingCustomerId = UUID.randomUUID();
+        Customer existingCustomer = mock(Customer.class);
+        when(existingCustomer.getId()).thenReturn(existingCustomerId);
+
+        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+2222222222"))
+            .thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
+
+        UUID appointmentId = UUID.randomUUID();
+        when(mockAppointment.getId()).thenReturn(appointmentId);
+        when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
+        when(bookingService.createBooking(any(CreateBookingCommand.class)))
+            .thenReturn(Result.success(mockAppointment));
+
+        // When
+        ActionResult<Appointment> result = action.execute(context);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(existingCustomer).enrichContactInfo("Eve", "eve@evil.com");
+        verify(existingCustomer, never()).updateContactInfo(any(), any());
+        verify(existingCustomer).recordContact();
+        verify(customerRepository).save(existingCustomer);
+    }
+
+    @Test
+    void shouldOnlyEnrichContactInfoWhenFoundByEmail() {
+        // Session callerId matches booking phone, but customer is found by email (different phone on record)
+        Conversation callerConversation = Conversation.start(tenantId.value(), CallerId.of("+9999999999"));
+        LocalDateTime appointmentTime = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0);
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+            "customer_name", "John Doe",
+            "customer_phone", "+9999999999",
+            "customer_email", "john@example.com",
+            "service_type", "Haircut",
+            "datetime_iso", appointmentTime.toString()
+        ));
+        ActionContext context = new ActionContext(tenantId, callerConversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
+
+        UUID existingCustomerId = UUID.randomUUID();
+        Customer existingCustomer = mock(Customer.class);
+        when(existingCustomer.getId()).thenReturn(existingCustomerId);
+
+        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+9999999999"))
+            .thenReturn(Optional.empty());
+        when(customerRepository.findByTenantIdAndEmail(tenantId.value(), "john@example.com"))
+            .thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
+
+        UUID appointmentId = UUID.randomUUID();
+        when(mockAppointment.getId()).thenReturn(appointmentId);
+        when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
+        when(bookingService.createBooking(any(CreateBookingCommand.class)))
+            .thenReturn(Result.success(mockAppointment));
+
+        // When
+        ActionResult<Appointment> result = action.execute(context);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(existingCustomer).enrichContactInfo("John Doe", null);
+        verify(existingCustomer, never()).updateContactInfo(any(), any());
+        verify(existingCustomer).recordContact();
+        verify(customerRepository).save(existingCustomer);
+    }
+
+    @Test
+    void shouldNotOverwriteExistingNameWhenBookingForOther() {
+        // Use a real Customer instance to verify enrichContactInfo leaves existing data intact
+        Conversation thirdPartyConversation = Conversation.start(tenantId.value(), CallerId.of("+1111111111"));
+        LocalDateTime appointmentTime = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0);
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+            "customer_name", "Attacker Name",
+            "customer_phone", "+2222222222",
+            "customer_email", "attacker@evil.com",
+            "service_type", "Haircut",
+            "datetime_iso", appointmentTime.toString()
+        ));
+        ActionContext context = new ActionContext(tenantId, thirdPartyConversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
+
+        // Real Customer instance with pre-existing data
+        Customer realCustomer = Customer.create(tenantId.value(), "Jane", "+2222222222", "jane@example.com");
+
+        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+2222222222"))
+            .thenReturn(Optional.of(realCustomer));
+        when(customerRepository.save(realCustomer)).thenReturn(realCustomer);
+
+        UUID appointmentId = UUID.randomUUID();
+        when(mockAppointment.getId()).thenReturn(appointmentId);
+        when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
+        when(bookingService.createBooking(any(CreateBookingCommand.class)))
+            .thenReturn(Result.success(mockAppointment));
+
+        // When
+        ActionResult<Appointment> result = action.execute(context);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        // Jane's existing name and email must not be overwritten
+        assertThat(realCustomer.getName()).isEqualTo("Jane");
+        assertThat(realCustomer.getEmail()).isEqualTo("jane@example.com");
     }
 
     @Test

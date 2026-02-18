@@ -10,6 +10,7 @@ import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.action.impl.CheckAvailabilityAction;
 import com.worksphere.secretary.conversation.domain.action.impl.CreateBookingAction;
 import com.worksphere.secretary.conversation.domain.action.impl.LookupFAQAction;
+import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
 import com.worksphere.secretary.conversation.domain.model.Intent;
@@ -634,6 +635,9 @@ class ActionIntegrationTest {
 
         // Mock conversation ID (needed by CreateBookingAction)
         when(mockConversation.getId()).thenReturn(UUID.randomUUID());
+
+        // Mock caller ID (needed by CreateBookingAction for self-service detection)
+        when(mockConversation.getCallerId()).thenReturn(CallerId.of("+1234567890"));
 
         List<Turn> turns = new ArrayList<>();
         for (String query : userQueries) {
