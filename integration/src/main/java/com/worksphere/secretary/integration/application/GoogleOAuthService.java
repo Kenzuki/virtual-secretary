@@ -14,9 +14,16 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Service for handling Google OAuth 2.0 authorization flow.
@@ -27,7 +34,9 @@ public class GoogleOAuthService {
     private static final Logger logger = LoggerFactory.getLogger(GoogleOAuthService.class);
     private static final String GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
     private static final String GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+    private static final String DEV_FALLBACK_HMAC_KEY_B64 = "ZGV2LWhtYWMta2V5LW5vdC1mb3ItcHJvZHVjdGlvbiE=";
 
+    private final SecretKey hmacKey;
     private final GoogleOAuthProperties properties;
     private final OAuthTokenService tokenService;
     private final RestTemplate restTemplate;
@@ -36,6 +45,18 @@ public class GoogleOAuthService {
         this.properties = properties;
         this.tokenService = tokenService;
         this.restTemplate = new RestTemplate();
+        this.hmacKey = resolveHmacKey();
+    }
+
+    private static SecretKey resolveHmacKey() {
+        String envKey = System.getenv("OAUTH_STATE_HMAC_KEY");
+        String base64Key = (envKey != null && !envKey.isBlank()) ? envKey : DEV_FALLBACK_HMAC_KEY_B64;
+        byte[] keyBytes = Base64.getDecoder().decode(base64Key);
+        if (keyBytes.length != 32) {
+            throw new IllegalStateException(
+                "OAUTH_STATE_HMAC_KEY must decode to exactly 32 bytes. Got: " + keyBytes.length);
+        }
+        return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 
     /**
@@ -136,21 +157,50 @@ public class GoogleOAuthService {
     }
 
     /**
-     * Generates a state parameter that encodes the tenant ID for validation.
+     * Generates a signed state parameter encoding the tenant ID.
+     * Format: Base64UrlNoPad( payload + "." + Hex( HMAC-SHA256(payload, hmacKey) ) )
+     * where payload = tenantId:uuid
      */
     private String generateState(TenantId tenantId) {
-        String stateData = tenantId.value().toString() + ":" + UUID.randomUUID();
-        return Base64.getUrlEncoder().encodeToString(stateData.getBytes(StandardCharsets.UTF_8));
+        try {
+            String payload = tenantId.value().toString() + ":" + UUID.randomUUID();
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(hmacKey);
+            String signature = HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+            String fullState = payload + "." + signature;
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(fullState.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new IllegalStateException("Failed to sign OAuth state", e);
+        }
     }
 
     /**
-     * Extracts tenant ID from the state parameter.
+     * Extracts tenant ID from the signed state parameter, verifying the HMAC signature.
      */
     private TenantId extractTenantIdFromState(String state) {
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(state), StandardCharsets.UTF_8);
-            String tenantIdString = decoded.split(":")[0];
+            int dotIdx = decoded.lastIndexOf('.');
+            if (dotIdx < 0) {
+                throw new IllegalArgumentException("Invalid state: missing signature");
+            }
+            String payload = decoded.substring(0, dotIdx);
+            String claimedSig = decoded.substring(dotIdx + 1);
+
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(hmacKey);
+            String expectedSig = HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+
+            if (!MessageDigest.isEqual(
+                    expectedSig.getBytes(StandardCharsets.UTF_8),
+                    claimedSig.getBytes(StandardCharsets.UTF_8))) {
+                throw new IllegalArgumentException("Invalid state: signature mismatch");
+            }
+
+            String tenantIdString = payload.split(":")[0];
             return TenantId.of(tenantIdString);
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid state parameter", e);
         }

@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,11 +26,10 @@ class GoogleOAuthServiceTest {
     private GoogleOAuthService service;
 
     private TenantId tenantId;
-    private GoogleOAuthProperties properties;
 
     @BeforeEach
     void setUp() {
-        properties = new GoogleOAuthProperties(
+        GoogleOAuthProperties properties = new GoogleOAuthProperties(
                 "test-client-id",
                 "test-client-secret",
                 "https://example.com/callback",
@@ -53,14 +53,21 @@ class GoogleOAuthServiceTest {
     }
 
     @Test
-    @DisplayName("getAuthorizationUrl should encode tenantId in state parameter")
+    @DisplayName("getAuthorizationUrl should encode tenantId in state parameter with HMAC signature")
     void getAuthorizationUrlShouldEncodeTenantIdInState() {
         Result<GoogleOAuthService.AuthorizationUrlData> result = service.getAuthorizationUrl(tenantId);
 
         assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
+
         String state = result.getValue().get().state();
         String decoded = new String(Base64.getUrlDecoder().decode(state), StandardCharsets.UTF_8);
         assertThat(decoded).startsWith(tenantId.value().toString() + ":");
+        int dotIdx = decoded.lastIndexOf('.');
+        assertThat(dotIdx).isGreaterThan(0);
+        String sig = decoded.substring(dotIdx + 1);
+        assertThat(sig).hasSize(64);
+        assertThat(sig).matches("[0-9a-f]+");
     }
 
     @Test
@@ -69,6 +76,7 @@ class GoogleOAuthServiceTest {
         Result<GoogleOAuthService.AuthorizationUrlData> result = service.getAuthorizationUrl(tenantId);
 
         assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get().url()).contains("redirect_uri=");
     }
 
@@ -78,6 +86,7 @@ class GoogleOAuthServiceTest {
         Result<GoogleOAuthService.AuthorizationUrlData> result = service.getAuthorizationUrl(tenantId);
 
         assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get().url()).contains("access_type=offline");
     }
 
@@ -93,10 +102,68 @@ class GoogleOAuthServiceTest {
     @Test
     @DisplayName("handleCallback should return failure when state has wrong format")
     void handleCallbackShouldReturnFailureWhenStateHasWrongFormat() {
-        // State without the ":" separator to produce a valid base64 but invalid tenant ID
-        String badState = Base64.getUrlEncoder().encodeToString("not-a-uuid".getBytes(StandardCharsets.UTF_8));
+        // State without the "." separator — no HMAC signature present
+        String badState = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("not-a-uuid".getBytes(StandardCharsets.UTF_8));
 
         Result<Void> result = service.handleCallback("some-code", badState);
+
+        assertThat(result.isFailure()).isTrue();
+    }
+
+    @Test
+    @DisplayName("handleCallback should reject state with tampered payload")
+    void handleCallbackShouldRejectTamperedPayload() {
+        Result<GoogleOAuthService.AuthorizationUrlData> urlResult = service.getAuthorizationUrl(tenantId);
+        String state = urlResult.getValue().orElseThrow().state();
+
+        String decoded = new String(Base64.getUrlDecoder().decode(state), StandardCharsets.UTF_8);
+        int dotIdx = decoded.lastIndexOf('.');
+        String payload = decoded.substring(0, dotIdx);
+        String sig = decoded.substring(dotIdx + 1);
+
+        // Flip the first character of the payload
+        String tamperedPayload = "X" + payload.substring(1);
+        String tamperedState = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString((tamperedPayload + "." + sig).getBytes(StandardCharsets.UTF_8));
+
+        Result<Void> result = service.handleCallback("some-code", tamperedState);
+
+        assertThat(result.isFailure()).isTrue();
+    }
+
+    @Test
+    @DisplayName("handleCallback should reject state with tampered signature")
+    void handleCallbackShouldRejectTamperedSignature() {
+        Result<GoogleOAuthService.AuthorizationUrlData> urlResult = service.getAuthorizationUrl(tenantId);
+        String state = urlResult.getValue().orElseThrow().state();
+
+        String decoded = new String(Base64.getUrlDecoder().decode(state), StandardCharsets.UTF_8);
+        int dotIdx = decoded.lastIndexOf('.');
+        String payload = decoded.substring(0, dotIdx);
+        String sig = decoded.substring(dotIdx + 1);
+
+        // Flip the last character of the hex signature
+        char lastChar = sig.charAt(sig.length() - 1);
+        char flipped = (lastChar == 'a') ? 'b' : 'a';
+        String tamperedSig = sig.substring(0, sig.length() - 1) + flipped;
+        String tamperedState = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString((payload + "." + tamperedSig).getBytes(StandardCharsets.UTF_8));
+
+        Result<Void> result = service.handleCallback("some-code", tamperedState);
+
+        assertThat(result.isFailure()).isTrue();
+    }
+
+    @Test
+    @DisplayName("handleCallback should reject legacy state without HMAC signature")
+    void handleCallbackShouldRejectLegacyStateWithoutSignature() {
+        // Old-style state: Base64(tenantId:uuid) — no "." separator, no signature
+        String legacyState = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString((tenantId.value().toString() + ":" + UUID.randomUUID())
+                        .getBytes(StandardCharsets.UTF_8));
+
+        Result<Void> result = service.handleCallback("some-code", legacyState);
 
         assertThat(result.isFailure()).isTrue();
     }
