@@ -1,5 +1,6 @@
 package com.worksphere.secretary.booking.infrastructure.eventstore;
 
+import com.worksphere.secretary.booking.infrastructure.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -34,6 +35,7 @@ public class StoredDomainEvent {
     private String eventType;
 
     @Column(name = "event_data", nullable = false, columnDefinition = "TEXT")
+    @Convert(converter = EncryptedStringConverter.class)
     private String eventData;
 
     @Column(name = "occurred_on", nullable = false)

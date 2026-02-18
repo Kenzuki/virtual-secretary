@@ -1,5 +1,6 @@
 package com.worksphere.secretary.booking.infrastructure.outbox;
 
+import com.worksphere.secretary.booking.infrastructure.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -34,6 +35,7 @@ public class OutboxMessage {
     private String aggregateId;
 
     @Column(name = "payload", nullable = false, columnDefinition = "TEXT")
+    @Convert(converter = EncryptedStringConverter.class)
     private String payload;
 
     @Enumerated(EnumType.STRING)

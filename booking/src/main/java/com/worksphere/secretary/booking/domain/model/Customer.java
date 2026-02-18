@@ -138,20 +138,7 @@ public class Customer extends AggregateRoot<UUID> {
     }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(id);
-    }
-
-    @Override
     public String toString() {
-        return "Customer{" +
-                "id=" + id +
-                ", tenantId=" + tenantId +
-                ", name='" + name + '\'' +
-                ", phoneNumber='" + phoneNumber + '\'' +
-                ", email='" + email + '\'' +
-                ", createdAt=" + createdAt +
-                ", lastContactAt=" + lastContactAt +
-                '}';
+        return "Customer{id=" + id + ", tenantId=" + tenantId + "}";
     }
 }

@@ -234,6 +234,11 @@ voice:
     max-pool-size: 50     # Peak capacity for burst traffic (2.5x core)
     queue-capacity: 100   # Backlog before rejection
 
+# PII Protection: Column-level encryption for outbox and domain event payloads
+# Set PAYLOAD_ENCRYPTION_KEY env var in production (Base64-encoded 32-byte AES-256 key)
+# Generate with: openssl rand -base64 32
+# WARNING: The built-in dev key must NEVER be used in production environments
+
 # Webhook Configuration (Etap 11.3 - SMS Notifications)
 webhooks:
   base-url: ${WEBHOOK_BASE_URL:http://localhost:5678/webhook}
