@@ -17,7 +17,8 @@ import java.time.Duration;
 public record ApiProperties(
         Security security,
         RateLimiting rateLimiting,
-        Cors cors
+        Cors cors,
+        WebSocket webSocket
 ) {
 
     public record Security(
@@ -63,6 +64,18 @@ public record ApiProperties(
             }
             if (allowedHeaders == null) {
                 allowedHeaders = new String[]{"*"};
+            }
+        }
+    }
+
+    public record WebSocket(
+            String[] allowedOrigins,
+            boolean enableHandshakeLogging,
+            boolean rejectBrowserOrigins
+    ) {
+        public WebSocket {
+            if (allowedOrigins == null || allowedOrigins.length == 0) {
+                allowedOrigins = new String[]{"*"};
             }
         }
     }

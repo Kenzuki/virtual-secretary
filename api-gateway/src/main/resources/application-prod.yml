@@ -26,6 +26,12 @@ spring:
       include-binding-errors: never
       include-stacktrace: never
 
+api:
+  web-socket:
+    allowed-origins: "*"          # Twilio has no Origin header; wildcard is safe here
+    enable-handshake-logging: true
+    reject-browser-origins: true  # Enforce CSWSH protection in production
+
 management:
   endpoints:
     web:

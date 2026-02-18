@@ -44,6 +44,10 @@ api:
   security:
     api-key-header: X-API-Key
     require-api-key: true
+  web-socket:
+    allowed-origins: "*"
+    enable-handshake-logging: false
+    reject-browser-origins: false
 
 deepgram:
   api-key: test_deepgram_key
