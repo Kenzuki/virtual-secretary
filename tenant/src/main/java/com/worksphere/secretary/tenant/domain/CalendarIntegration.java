@@ -67,4 +67,14 @@ public final class CalendarIntegration implements ValueObject {
     public boolean isConfigured() {
         return enabled && provider != Provider.NONE && calendarId != null;
     }
+
+    @Override
+    public String toString() {
+        return "CalendarIntegration[" +
+                "provider=" + provider +
+                ", calendarId='" + calendarId + "'" +
+                ", refreshToken='" + (refreshToken != null ? "***" : "null") + "'" +
+                ", enabled=" + enabled +
+                ']';
+    }
 }
