@@ -9,6 +9,7 @@ import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
+import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
 import com.worksphere.secretary.telephony.repository.TenantPhoneNumberRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,9 @@ class TwilioWebhookServiceTest {
     @Mock
     private TenantPhoneNumberRepository tenantPhoneNumberRepository;
 
+    @Mock
+    private MediaStreamTokenService mediaStreamTokenService;
+
     private TwilioWebhookService service;
 
     private static final String CALL_SID = "CA12345678901234567890123456789012";
@@ -57,7 +61,8 @@ class TwilioWebhookServiceTest {
                 twimlGenerator,
                 twilioProperties,
                 conversationService,
-                tenantPhoneNumberRepository
+                tenantPhoneNumberRepository,
+                mediaStreamTokenService
         );
     }
 
@@ -76,7 +81,7 @@ class TwilioWebhookServiceTest {
         when(conversationService.startConversation(eq(TENANT_ID), any(CallerId.class)))
                 .thenReturn(conversation);
 
-        TwilioProperties.MediaStreaming mediaStreaming = new TwilioProperties.MediaStreaming(false, 1000, 20);
+        TwilioProperties.MediaStreaming mediaStreaming = new TwilioProperties.MediaStreaming(false, 1000, 20, true, "changeme-replace-in-production", 300);
         when(twilioProperties.mediaStreaming()).thenReturn(mediaStreaming);
         when(twimlGenerator.generateIncomingCallResponse(any(), any())).thenReturn("<Response/>");
         when(twilioProperties.getStatusCallbackUrl()).thenReturn("https://example.com/status");

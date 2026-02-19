@@ -22,6 +22,11 @@ dependencies {
     // Apache HttpClient 5 for connection pooling (Etap 10.3)
     implementation("org.apache.httpcomponents.client5:httpclient5:5.2.1")
 
+    // JJWT for WebSocket stream token authentication (Finding #5)
+    implementation("io.jsonwebtoken:jjwt-api:0.12.6")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
+
     // MapStruct for DTO mapping
     implementation("org.mapstruct:mapstruct:1.6.3")
     annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")

@@ -4,6 +4,7 @@ import com.twilio.twiml.VoiceResponse;
 import com.twilio.twiml.voice.Gather;
 import com.twilio.twiml.voice.Hangup;
 import com.twilio.twiml.voice.Connect;
+import com.twilio.twiml.voice.Parameter;
 import com.twilio.twiml.voice.Pause;
 import com.twilio.twiml.voice.Say;
 import com.twilio.twiml.voice.Stream;
@@ -52,11 +53,14 @@ public class TwiMLGenerator {
 
     /**
      * Generates TwiML for connecting to WebSocket for media streaming.
+     * Embeds the given authentication token as a {@code <Parameter>} so Twilio
+     * forwards it in the {@code start} event's {@code customParameters}.
      *
      * @param streamUrl the WebSocket URL for media streaming
+     * @param token     short-lived JWT for stream authentication
      * @return TwiML XML string
      */
-    public String generateStreamResponse(String streamUrl) {
+    public String generateStreamResponse(String streamUrl, String token) {
         logger.debug("Generating stream TwiML for URL {}", streamUrl);
 
         try {
@@ -68,6 +72,10 @@ public class TwiMLGenerator {
                     .connect(new Connect.Builder()
                             .stream(new Stream.Builder()
                                     .url(streamUrl)
+                                    .parameter(new Parameter.Builder()
+                                            .name("token")
+                                            .value(token)
+                                            .build())
                                     .build())
                             .build())
                     .build();

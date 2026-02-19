@@ -203,6 +203,9 @@ telephony:
       enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:false}
       buffer-size: ${TWILIO_BUFFER_SIZE:1000}
       audio-send-interval-ms: ${TWILIO_AUDIO_SEND_INTERVAL:20}
+      enable-stream-token-validation: ${TWILIO_STREAM_TOKEN_VALIDATION:true}
+      stream-token-secret: ${TWILIO_STREAM_TOKEN_SECRET:changeme-replace-in-production}
+      stream-token-ttl-seconds: 300
 
 # Voice Pipeline Configuration (Stage 8.3)
 voice-pipeline:

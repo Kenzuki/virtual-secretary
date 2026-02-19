@@ -31,7 +31,7 @@ class TwilioCallManagerTest {
                 TEST_WEBHOOK_URL,
                 false, // enableSignatureValidation
                 new TwilioProperties.Recording(true, 3600),
-                new TwilioProperties.MediaStreaming(true, 1000, 20)
+                new TwilioProperties.MediaStreaming(true, 1000, 20, true, "changeme-replace-in-production", 300)
         );
         twilioCallManager = new TwilioCallManager(twilioProperties);
     }

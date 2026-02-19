@@ -43,7 +43,7 @@ public record TwilioProperties(
 
         // Provide default for media streaming if null
         if (mediaStreaming == null) {
-            mediaStreaming = new MediaStreaming(true, 1000, 20);
+            mediaStreaming = new MediaStreaming(true, 1000, 20, true, "changeme-replace-in-production", 300);
         }
     }
 
@@ -67,7 +67,10 @@ public record TwilioProperties(
     public record MediaStreaming(
             boolean enabled,
             int bufferSize,
-            int audioSendIntervalMs
+            int audioSendIntervalMs,
+            boolean enableStreamTokenValidation,
+            String streamTokenSecret,
+            int streamTokenTtlSeconds
     ) {
         public MediaStreaming {
             if (bufferSize <= 0) {
@@ -75,6 +78,12 @@ public record TwilioProperties(
             }
             if (audioSendIntervalMs <= 0) {
                 audioSendIntervalMs = 20; // 50 Hz default
+            }
+            if (streamTokenSecret == null || streamTokenSecret.isBlank()) {
+                streamTokenSecret = "changeme-replace-in-production";
+            }
+            if (streamTokenTtlSeconds <= 0) {
+                streamTokenTtlSeconds = 300; // 5 minutes default
             }
         }
     }

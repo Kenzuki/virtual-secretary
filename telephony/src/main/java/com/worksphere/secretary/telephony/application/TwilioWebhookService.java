@@ -9,6 +9,7 @@ import com.worksphere.secretary.telephony.domain.model.CallStatus;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
 import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
+import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
 import com.worksphere.secretary.telephony.repository.TenantPhoneNumberRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,19 +36,22 @@ public class TwilioWebhookService {
     private final TwilioProperties twilioProperties;
     private final ConversationApplicationService conversationService;
     private final TenantPhoneNumberRepository tenantPhoneNumberRepository;
+    private final MediaStreamTokenService mediaStreamTokenService;
 
     public TwilioWebhookService(
             CallService callService,
             TwiMLGenerator twimlGenerator,
             TwilioProperties twilioProperties,
             ConversationApplicationService conversationService,
-            TenantPhoneNumberRepository tenantPhoneNumberRepository
+            TenantPhoneNumberRepository tenantPhoneNumberRepository,
+            MediaStreamTokenService mediaStreamTokenService
     ) {
         this.callService = callService;
         this.twimlGenerator = twimlGenerator;
         this.twilioProperties = twilioProperties;
         this.conversationService = conversationService;
         this.tenantPhoneNumberRepository = tenantPhoneNumberRepository;
+        this.mediaStreamTokenService = mediaStreamTokenService;
     }
 
     /**
@@ -100,7 +104,8 @@ public class TwilioWebhookService {
             String twiml;
             if (twilioProperties.mediaStreaming().enabled()) {
                 String streamUrl = twilioProperties.getMediaStreamWebSocketUrl();
-                twiml = twimlGenerator.generateStreamResponse(streamUrl);
+                String streamToken = mediaStreamTokenService.generateStreamToken(callSid);
+                twiml = twimlGenerator.generateStreamResponse(streamUrl, streamToken);
                 logger.debug("Using media streaming for call {}", callSid);
             } else {
                 twiml = twimlGenerator.generateIncomingCallResponse(

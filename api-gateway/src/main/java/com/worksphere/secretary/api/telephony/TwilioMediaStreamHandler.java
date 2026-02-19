@@ -10,6 +10,7 @@ import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.StreamMetadata;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
+import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,15 +41,18 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
     private final MediaStreamService mediaStreamService;
     private final CallService callService;
     private final ObjectMapper objectMapper;
+    private final MediaStreamTokenService mediaStreamTokenService;
     private final ConcurrentHashMap<String, WebSocketSession> activeWebSockets = new ConcurrentHashMap<>();
 
     public TwilioMediaStreamHandler(
             MediaStreamService mediaStreamService,
             CallService callService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            MediaStreamTokenService mediaStreamTokenService) {
         this.mediaStreamService = mediaStreamService;
         this.callService = callService;
         this.objectMapper = objectMapper;
+        this.mediaStreamTokenService = mediaStreamTokenService;
     }
 
     @PostConstruct
@@ -136,6 +140,21 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
         try {
             logger.info("Stream starting for call {}", twilioCallSid);
 
+            // Validate stream authentication token before accepting connection
+            Map<String, Object> customParameters = objectMapper.convertValue(
+                    start.path("customParameters"), new TypeReference<>() {});
+            String token = customParameters != null ? (String) customParameters.get("token") : null;
+
+            if (!mediaStreamTokenService.validateStreamToken(token, twilioCallSid)) {
+                logger.warn("Rejected WebSocket stream: invalid token for callSid={}", twilioCallSid);
+                try {
+                    session.close(new CloseStatus(1008, "Invalid stream authentication token"));
+                } catch (IOException e) {
+                    logger.error("Failed to close unauthenticated WebSocket session", e);
+                }
+                return;
+            }
+
             // Find the associated call
             Optional<Call> callOpt = callService.getCallByTwilioSid(
                     TwilioCallSid.of(twilioCallSid)
@@ -152,8 +171,6 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
             String codec = mediaFormat.path("encoding").asText();
             int sampleRate = mediaFormat.path("sampleRate").asInt();
             String track = start.path("tracks").get(0).asText();
-            Map<String, Object> customParameters = objectMapper.convertValue(
-                    start.path("customParameters"), new TypeReference<>() {});
 
             StreamMetadata metadata = new StreamMetadata(codec, sampleRate, track, customParameters);
 
