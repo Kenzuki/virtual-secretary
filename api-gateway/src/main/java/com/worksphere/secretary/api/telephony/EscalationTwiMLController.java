@@ -4,13 +4,18 @@ import com.worksphere.secretary.telephony.application.CallEscalationService;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.domain.model.EscalationSession;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
+import com.worksphere.secretary.telephony.infrastructure.security.TwilioSignatureValidator;
 import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -32,17 +37,20 @@ public class EscalationTwiMLController {
     private final CallEscalationService escalationService;
     private final TenantRepository tenantRepository;
     private final TwilioProperties twilioProperties;
+    private final TwilioSignatureValidator signatureValidator;
 
     public EscalationTwiMLController(
             TwiMLGenerator twimlGenerator,
             CallEscalationService escalationService,
             TenantRepository tenantRepository,
-            TwilioProperties twilioProperties
+            TwilioProperties twilioProperties,
+            TwilioSignatureValidator signatureValidator
     ) {
         this.twimlGenerator = Objects.requireNonNull(twimlGenerator);
         this.escalationService = Objects.requireNonNull(escalationService);
         this.tenantRepository = Objects.requireNonNull(tenantRepository);
         this.twilioProperties = Objects.requireNonNull(twilioProperties);
+        this.signatureValidator = Objects.requireNonNull(signatureValidator);
     }
 
     /**
@@ -53,12 +61,27 @@ public class EscalationTwiMLController {
      * 2. Dials the configured transfer number
      * 3. Falls back to voicemail if no answer
      *
-     * @param sessionId the escalation session ID
+     * @param sessionId   the escalation session ID
+     * @param twilioParams all parameters from Twilio
+     * @param signature   the X-Twilio-Signature header
+     * @param request     the HTTP request
      * @return TwiML XML response
      */
     @PostMapping(value = "/{sessionId}/dial", produces = MediaType.APPLICATION_XML_VALUE)
-    public String generateDialTwiML(@PathVariable UUID sessionId) {
+    public ResponseEntity<String> generateDialTwiML(
+            @PathVariable UUID sessionId,
+            @RequestParam Map<String, String> twilioParams,
+            @RequestHeader(value = "X-Twilio-Signature", required = false) String signature,
+            HttpServletRequest request
+    ) {
         logger.info("Generating dial TwiML for escalation session {}", sessionId);
+
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for escalation endpoint {} from IP: {}",
+                    sessionId, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         try {
             EscalationSession session = escalationService.getEscalationSession(sessionId)
@@ -67,9 +90,9 @@ public class EscalationTwiMLController {
             String targetNumber = session.getTargetNumber();
             if (targetNumber == null || targetNumber.isBlank()) {
                 logger.error("No target number in escalation session {}", sessionId);
-                return twimlGenerator.generateErrorResponse(
+                return ResponseEntity.ok(twimlGenerator.generateErrorResponse(
                         "Przepraszamy, nie mogliśmy połączyć. Spróbuj ponownie później."
-                );
+                ));
             }
 
             // Build URLs
@@ -82,18 +105,18 @@ public class EscalationTwiMLController {
             // Get caller ID override (use Twilio number)
             String callerIdOverride = twilioProperties.phoneNumber();
 
-            return twimlGenerator.generateDialTwiML(
+            return ResponseEntity.ok(twimlGenerator.generateDialTwiML(
                     targetNumber,
                     callerIdOverride,
                     actionUrl,
                     voicemailUrl
-            );
+            ));
 
         } catch (Exception e) {
             logger.error("Error generating dial TwiML for session {}", sessionId, e);
-            return twimlGenerator.generateErrorResponse(
+            return ResponseEntity.ok(twimlGenerator.generateErrorResponse(
                     "Przepraszamy, wystąpił błąd podczas łączenia."
-            );
+            ));
         }
     }
 
@@ -105,12 +128,27 @@ public class EscalationTwiMLController {
      * 2. Records voicemail (max 2 minutes)
      * 3. Calls callback when done
      *
-     * @param sessionId the escalation session ID
+     * @param sessionId   the escalation session ID
+     * @param twilioParams all parameters from Twilio
+     * @param signature   the X-Twilio-Signature header
+     * @param request     the HTTP request
      * @return TwiML XML response
      */
     @PostMapping(value = "/{sessionId}/voicemail", produces = MediaType.APPLICATION_XML_VALUE)
-    public String generateVoicemailTwiML(@PathVariable UUID sessionId) {
+    public ResponseEntity<String> generateVoicemailTwiML(
+            @PathVariable UUID sessionId,
+            @RequestParam Map<String, String> twilioParams,
+            @RequestHeader(value = "X-Twilio-Signature", required = false) String signature,
+            HttpServletRequest request
+    ) {
         logger.info("Generating voicemail TwiML for escalation session {}", sessionId);
+
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for escalation endpoint {} from IP: {}",
+                    sessionId, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         try {
             EscalationSession session = escalationService.getEscalationSession(sessionId)
@@ -130,17 +168,17 @@ public class EscalationTwiMLController {
             String callbackUrl = String.format("%s/api/telephony/escalation/%s/recording-completed",
                     webhookBaseUrl, sessionId);
 
-            return twimlGenerator.generateVoicemailTwiML(
+            return ResponseEntity.ok(twimlGenerator.generateVoicemailTwiML(
                     greeting,
                     MAX_VOICEMAIL_LENGTH_SECONDS,
                     callbackUrl
-            );
+            ));
 
         } catch (Exception e) {
             logger.error("Error generating voicemail TwiML for session {}", sessionId, e);
-            return twimlGenerator.generateErrorResponse(
+            return ResponseEntity.ok(twimlGenerator.generateErrorResponse(
                     "Przepraszamy, nie możemy przyjąć wiadomości w tej chwili."
-            );
+            ));
         }
     }
 
@@ -149,12 +187,27 @@ public class EscalationTwiMLController {
      * <p>
      * Similar to voicemail but with different prompt.
      *
-     * @param sessionId the escalation session ID
+     * @param sessionId   the escalation session ID
+     * @param twilioParams all parameters from Twilio
+     * @param signature   the X-Twilio-Signature header
+     * @param request     the HTTP request
      * @return TwiML XML response
      */
     @PostMapping(value = "/{sessionId}/message", produces = MediaType.APPLICATION_XML_VALUE)
-    public String generateMessageTwiML(@PathVariable UUID sessionId) {
+    public ResponseEntity<String> generateMessageTwiML(
+            @PathVariable UUID sessionId,
+            @RequestParam Map<String, String> twilioParams,
+            @RequestHeader(value = "X-Twilio-Signature", required = false) String signature,
+            HttpServletRequest request
+    ) {
         logger.info("Generating message TwiML for escalation session {}", sessionId);
+
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for escalation endpoint {} from IP: {}",
+                    sessionId, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         try {
             // Build callback URL
@@ -164,17 +217,17 @@ public class EscalationTwiMLController {
 
             String prompt = "Proszę zostawić wiadomość. Skontaktujemy się tak szybko jak to możliwe.";
 
-            return twimlGenerator.generateMessageRecordingTwiML(
+            return ResponseEntity.ok(twimlGenerator.generateMessageRecordingTwiML(
                     prompt,
                     MAX_MESSAGE_LENGTH_SECONDS,
                     callbackUrl
-            );
+            ));
 
         } catch (Exception e) {
             logger.error("Error generating message TwiML for session {}", sessionId, e);
-            return twimlGenerator.generateErrorResponse(
+            return ResponseEntity.ok(twimlGenerator.generateErrorResponse(
                     "Przepraszamy, nie możemy przyjąć wiadomości w tej chwili."
-            );
+            ));
         }
     }
 
@@ -183,16 +236,29 @@ public class EscalationTwiMLController {
      * <p>
      * Called by Twilio when the dial completes (answered, busy, no-answer, etc.).
      *
-     * @param sessionId the escalation session ID
+     * @param sessionId      the escalation session ID
      * @param dialCallStatus the status of the dial attempt
+     * @param twilioParams   all parameters from Twilio
+     * @param signature      the X-Twilio-Signature header
+     * @param request        the HTTP request
      * @return empty TwiML (Twilio requirement)
      */
     @PostMapping(value = "/{sessionId}/completed", produces = MediaType.APPLICATION_XML_VALUE)
-    public String handleDialCompleted(
+    public ResponseEntity<String> handleDialCompleted(
             @PathVariable UUID sessionId,
-            @RequestParam(required = false) String dialCallStatus
+            @RequestParam(required = false) String dialCallStatus,
+            @RequestParam Map<String, String> twilioParams,
+            @RequestHeader(value = "X-Twilio-Signature", required = false) String signature,
+            HttpServletRequest request
     ) {
         logger.info("Dial completed for escalation session {} with status: {}", sessionId, dialCallStatus);
+
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for escalation endpoint {} from IP: {}",
+                    sessionId, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         try {
             if ("completed".equalsIgnoreCase(dialCallStatus) || "answered".equalsIgnoreCase(dialCallStatus)) {
@@ -208,7 +274,7 @@ public class EscalationTwiMLController {
         }
 
         // Return empty response (required by Twilio)
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>";
+        return ResponseEntity.ok("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>");
     }
 
     /**
@@ -216,19 +282,32 @@ public class EscalationTwiMLController {
      * <p>
      * Called by Twilio when a voicemail/message recording is complete.
      *
-     * @param sessionId the escalation session ID
-     * @param recordingUrl the URL of the recording
+     * @param sessionId       the escalation session ID
+     * @param recordingUrl    the URL of the recording
      * @param recordingStatus the status of the recording
+     * @param twilioParams    all parameters from Twilio
+     * @param signature       the X-Twilio-Signature header
+     * @param request         the HTTP request
      * @return empty TwiML (Twilio requirement)
      */
     @PostMapping(value = "/{sessionId}/recording-completed", produces = MediaType.APPLICATION_XML_VALUE)
-    public String handleRecordingCompleted(
+    public ResponseEntity<String> handleRecordingCompleted(
             @PathVariable UUID sessionId,
             @RequestParam(required = false) String recordingUrl,
-            @RequestParam(required = false) String recordingStatus
+            @RequestParam(required = false) String recordingStatus,
+            @RequestParam Map<String, String> twilioParams,
+            @RequestHeader(value = "X-Twilio-Signature", required = false) String signature,
+            HttpServletRequest request
     ) {
         logger.info("Recording completed for escalation session {} with status: {} (URL: {})",
                 sessionId, recordingStatus, recordingUrl);
+
+        String url = getFullURL(request);
+        if (!signatureValidator.validate(url, twilioParams, signature)) {
+            logger.warn("Invalid Twilio signature for escalation endpoint {} from IP: {}",
+                    sessionId, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
 
         try {
             if ("completed".equalsIgnoreCase(recordingStatus)) {
@@ -242,7 +321,19 @@ public class EscalationTwiMLController {
         }
 
         // Return empty response (required by Twilio)
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>";
+        return ResponseEntity.ok("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>");
     }
 
+    /**
+     * Constructs the full URL including query parameters.
+     * Required for Twilio signature validation.
+     *
+     * @param request the HTTP request
+     * @return full URL as string
+     */
+    private String getFullURL(HttpServletRequest request) {
+        StringBuffer requestURL = request.getRequestURL();
+        String queryString = request.getQueryString();
+        return queryString == null ? requestURL.toString() : requestURL.append('?').append(queryString).toString();
+    }
 }

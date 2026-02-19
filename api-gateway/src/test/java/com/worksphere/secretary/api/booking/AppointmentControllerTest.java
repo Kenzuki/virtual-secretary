@@ -124,7 +124,7 @@ class AppointmentControllerTest {
         UUID appointmentId = appointment.getId();
         AppointmentResponse response = mock(AppointmentResponse.class);
 
-        when(bookingService.findAppointmentById(appointmentId)).thenReturn(Optional.of(appointment));
+        when(bookingService.findAppointmentById(tenantId, appointmentId)).thenReturn(Optional.of(appointment));
         when(appointmentMapper.toResponse(appointment)).thenReturn(response);
 
         // When/Then
@@ -141,7 +141,7 @@ class AppointmentControllerTest {
         when(authentication.getPrincipal()).thenReturn(principal);
 
         UUID nonExistentId = UUID.randomUUID();
-        when(bookingService.findAppointmentById(nonExistentId)).thenReturn(Optional.empty());
+        when(bookingService.findAppointmentById(eq(tenantId), eq(nonExistentId))).thenReturn(Optional.empty());
 
         // When/Then
         mockMvc.perform(get("/api/appointments/" + nonExistentId)

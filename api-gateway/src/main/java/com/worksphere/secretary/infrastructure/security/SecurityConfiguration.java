@@ -64,8 +64,8 @@ public class SecurityConfiguration {
                             "/error"
                     ).permitAll();
 
-                    // Twilio webhooks (will be protected by signature validation)
-                    auth.requestMatchers("/api/telephony/webhooks/**").permitAll();
+                    // Twilio webhooks and escalation callbacks (protected by Twilio signature validation)
+                    auth.requestMatchers("/api/telephony/webhooks/**", "/api/telephony/escalation/**").permitAll();
 
                     // All other endpoints require API key if enabled
                     if (apiProperties.security().requireApiKey()) {
