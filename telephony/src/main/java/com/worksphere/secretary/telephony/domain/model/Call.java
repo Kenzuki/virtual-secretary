@@ -58,6 +58,9 @@ public class Call extends AggregateRoot<UUID> {
     @Column(name = "recording_duration")
     private Integer recordingDuration;
 
+    @Column(name = "recording_sid", length = 64)
+    private String recordingSid;
+
     @Column(name = "duration")
     private Integer duration;
 
@@ -230,8 +233,9 @@ public class Call extends AggregateRoot<UUID> {
      *
      * @param recordingUrl the URL of the recording
      * @param durationSeconds the duration of the recording in seconds
+     * @param recordingSid the Twilio Recording SID (nullable — stored if provided)
      */
-    public void attachRecording(String recordingUrl, int durationSeconds) {
+    public void attachRecording(String recordingUrl, int durationSeconds, String recordingSid) {
         Objects.requireNonNull(recordingUrl, "Recording URL cannot be null");
         if (durationSeconds < 0) {
             throw new IllegalArgumentException("Recording duration cannot be negative");
@@ -239,6 +243,7 @@ public class Call extends AggregateRoot<UUID> {
 
         this.recordingUrl = recordingUrl;
         this.recordingDuration = durationSeconds;
+        this.recordingSid = recordingSid;
         this.updatedAt = LocalDateTime.now();
     }
 
@@ -297,6 +302,10 @@ public class Call extends AggregateRoot<UUID> {
         return recordingDuration;
     }
 
+    public String getRecordingSid() {
+        return recordingSid;
+    }
+
     public Integer getDuration() {
         return duration;
     }
@@ -343,6 +352,7 @@ public class Call extends AggregateRoot<UUID> {
     public void clearRecording() {
         this.recordingUrl = null;
         this.recordingDuration = null;
+        this.recordingSid = null;
         this.updatedAt = LocalDateTime.now();
     }
 }

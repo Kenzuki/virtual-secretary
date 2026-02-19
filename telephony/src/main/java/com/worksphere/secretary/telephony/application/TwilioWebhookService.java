@@ -218,7 +218,8 @@ public class TwilioWebhookService {
             callService.attachRecording(
                     TwilioCallSid.of(callSid),
                     recordingUrl,
-                    duration
+                    duration,
+                    recordingSid
             );
 
             logger.info("Successfully processed recording status for call {}", callSid);

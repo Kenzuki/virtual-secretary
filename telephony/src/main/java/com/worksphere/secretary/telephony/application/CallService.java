@@ -9,6 +9,7 @@ import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
+import com.worksphere.secretary.telephony.infrastructure.twilio.TwilioCallManager;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
@@ -40,19 +41,22 @@ public class CallService {
     private final MediaStreamSessionRepository sessionRepository;
     private final DomainEventStore eventStore;
     private final OutboxPublisher outboxPublisher;
+    private final TwilioCallManager twilioCallManager;
 
     public CallService(
             CallRepository callRepository,
             ConversationRepository conversationRepository,
             MediaStreamSessionRepository sessionRepository,
             DomainEventStore eventStore,
-            OutboxPublisher outboxPublisher
+            OutboxPublisher outboxPublisher,
+            TwilioCallManager twilioCallManager
     ) {
         this.callRepository = callRepository;
         this.conversationRepository = conversationRepository;
         this.sessionRepository = sessionRepository;
         this.eventStore = eventStore;
         this.outboxPublisher = outboxPublisher;
+        this.twilioCallManager = twilioCallManager;
     }
 
     /**
@@ -167,6 +171,7 @@ public class CallService {
      * @param twilioCallSid the Twilio Call SID
      * @param recordingUrl the URL of the recording
      * @param durationSeconds the duration in seconds
+     * @param recordingSid the Twilio Recording SID (nullable)
      */
     @Transactional
     @CacheEvict(
@@ -176,7 +181,8 @@ public class CallService {
     public void attachRecording(
             TwilioCallSid twilioCallSid,
             String recordingUrl,
-            int durationSeconds
+            int durationSeconds,
+            String recordingSid
     ) {
         logger.info("Attaching recording to call {}: {} ({}s)", twilioCallSid, recordingUrl, durationSeconds);
 
@@ -186,7 +192,7 @@ public class CallService {
                     return new IllegalArgumentException("Call not found: " + twilioCallSid);
                 });
 
-        call.attachRecording(recordingUrl, durationSeconds);
+        call.attachRecording(recordingUrl, durationSeconds, recordingSid);
         callRepository.save(call);
 
         logger.info("Attached recording to call {}", twilioCallSid);
@@ -420,6 +426,7 @@ public class CallService {
 
     /**
      * Deletes call recording (GDPR compliance).
+     * Removes the recording from Twilio's servers before clearing the local DB entry.
      *
      * @param callId the call ID
      * @param tenantId the tenant ID
@@ -443,13 +450,44 @@ public class CallService {
             return Result.failure("Call has no recording");
         }
 
-        // TODO: Delete actual recording from Twilio
-        // For now, just clear the URL from database
+        // Determine the Recording SID for Twilio deletion
+        String recordingSid = call.getRecordingSid();
+        if (recordingSid == null) {
+            // Fallback: attempt to extract from recording URL (for legacy records without stored SID)
+            recordingSid = extractRecordingSidFromUrl(call.getRecordingUrl());
+        }
+
+        if (recordingSid != null) {
+            // Delete from Twilio — preserve local record on failure so deletion can be retried
+            Result<Void> twilioResult = twilioCallManager.deleteRecording(recordingSid);
+            if (twilioResult.isFailure()) {
+                logger.warn("Failed to delete recording {} from Twilio: {}. Local record preserved for retry.",
+                        recordingSid, twilioResult.getError().orElse("Unknown"));
+                return twilioResult;
+            }
+        } else {
+            logger.warn("Recording SID unavailable for call {} — performing local-only deletion (graceful degradation for legacy records)", callId);
+        }
+
         call.clearRecording();
         callRepository.save(call);
 
         logger.info("Deleted recording for call {}", callId);
         return Result.success(null);
+    }
+
+    private String extractRecordingSidFromUrl(String recordingUrl) {
+        if (recordingUrl == null || recordingUrl.isBlank()) {
+            return null;
+        }
+        String[] parts = recordingUrl.split("/");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String part = parts[i].trim();
+            if (part.startsWith("RE")) {
+                return part;
+            }
+        }
+        return null;
     }
 
     /**

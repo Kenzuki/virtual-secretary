@@ -149,7 +149,7 @@ class CallTest {
         int durationSeconds = 120;
 
         // When
-        call.attachRecording(recordingUrl, durationSeconds);
+        call.attachRecording(recordingUrl, durationSeconds, null);
 
         // Then
         assertThat(call.hasRecording()).isTrue();
@@ -163,7 +163,7 @@ class CallTest {
         Call call = createCompletedCall();
 
         // When/Then
-        assertThatThrownBy(() -> call.attachRecording("https://api.twilio.com/recordings/RE123", -10))
+        assertThatThrownBy(() -> call.attachRecording("https://api.twilio.com/recordings/RE123", -10, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("negative");
     }
@@ -174,7 +174,7 @@ class CallTest {
         Call call = createCompletedCall();
 
         // When/Then
-        assertThatThrownBy(() -> call.attachRecording(null, 120))
+        assertThatThrownBy(() -> call.attachRecording(null, 120, null))
                 .isInstanceOf(NullPointerException.class);
     }
 
@@ -280,7 +280,7 @@ class CallTest {
 
     private Call createCallWithRecording() {
         Call call = createCompletedCall();
-        call.attachRecording("https://api.twilio.com/recordings/RE123", 120);
+        call.attachRecording("https://api.twilio.com/recordings/RE123", 120, null);
         return call;
     }
 }

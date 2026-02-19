@@ -251,7 +251,7 @@ class CallRepositoryTest {
         Call call1 = createCall(tenantId, "CA11111111111111111111111111111111");
         call1.answer().getValue().orElseThrow();
         call1.end(CallDuration.ofSeconds(120)).getValue().orElseThrow();
-        call1.attachRecording("https://api.twilio.com/recordings/RE123", 120);
+        call1.attachRecording("https://api.twilio.com/recordings/RE123", 120, null);
 
         Call call2 = createCall(tenantId, "CA22222222222222222222222222222222");
 
@@ -273,7 +273,7 @@ class CallRepositoryTest {
             Call call = createCall(tenantId, String.format("CA%032d", i));
             call.answer().getValue().orElseThrow();
             call.end(CallDuration.ofSeconds(120)).getValue().orElseThrow();
-            call.attachRecording("https://api.twilio.com/recordings/RE" + i, 120);
+            call.attachRecording("https://api.twilio.com/recordings/RE" + i, 120, null);
             callRepository.save(call);
         }
 

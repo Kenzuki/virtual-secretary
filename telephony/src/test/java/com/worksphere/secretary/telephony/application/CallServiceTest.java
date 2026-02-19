@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
+import com.worksphere.secretary.telephony.infrastructure.twilio.TwilioCallManager;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,9 @@ class CallServiceTest {
     @Mock
     private OutboxPublisher outboxPublisher;
 
+    @Mock
+    private TwilioCallManager twilioCallManager;
+
     private CallService callService;
 
     private UUID tenantId;
@@ -54,7 +58,7 @@ class CallServiceTest {
         tenantId = UUID.randomUUID();
         twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
-        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher);
+        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher, twilioCallManager);
     }
 
     @Test
@@ -150,16 +154,18 @@ class CallServiceTest {
         // Given
         Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
         String recordingUrl = "https://api.twilio.com/recordings/RE123";
+        String recordingSid = "RE12345678901234567890123456789012";
         int duration = 120;
         when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.attachRecording(twilioSid, recordingUrl, duration);
+        callService.attachRecording(twilioSid, recordingUrl, duration, recordingSid);
 
         // Then
         assertThat(call.hasRecording()).isTrue();
         assertThat(call.getRecordingUrl()).isEqualTo(recordingUrl);
+        assertThat(call.getRecordingSid()).isEqualTo(recordingSid);
         verify(callRepository).save(call);
     }
 
@@ -280,7 +286,52 @@ class CallServiceTest {
         Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
         call.answer();
         call.end(CallDuration.ofSeconds(120));
-        call.attachRecording("https://api.twilio.com/recordings/RE123", 120);
+        String recordingSid = "RE12345678901234567890123456789012";
+        call.attachRecording("https://api.twilio.com/recordings/" + recordingSid, 120, recordingSid);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+        when(twilioCallManager.deleteRecording(recordingSid)).thenReturn(Result.success(null));
+
+        // When
+        Result<Void> result = callService.deleteRecording(callId, tenantId);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(call.hasRecording()).isFalse();
+        verify(twilioCallManager).deleteRecording(recordingSid);
+        verify(callRepository).save(call);
+    }
+
+    @Test
+    void shouldFailDeleteRecordingWhenTwilioApiFails() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        String recordingSid = "RE12345678901234567890123456789012";
+        call.attachRecording("https://api.twilio.com/recordings/" + recordingSid, 120, recordingSid);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+        when(twilioCallManager.deleteRecording(recordingSid)).thenReturn(Result.failure("API error"));
+
+        // When
+        Result<Void> result = callService.deleteRecording(callId, tenantId);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(call.hasRecording()).isTrue(); // local record preserved for retry
+        verify(twilioCallManager).deleteRecording(recordingSid);
+        verify(callRepository, never()).save(call);
+    }
+
+    @Test
+    void shouldDeleteRecordingLocallyWhenSidUnavailable() {
+        // Given — legacy record: no stored SID, URL with no Twilio SID pattern
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        call.attachRecording("https://storage.example.com/audio.mp3", 120, null);
         UUID callId = call.getId();
         when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
@@ -290,7 +341,8 @@ class CallServiceTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        assertThat(call.hasRecording()).isFalse();
+        assertThat(call.hasRecording()).isFalse(); // local DB cleared
+        verify(twilioCallManager, never()).deleteRecording(anyString()); // no Twilio call
         verify(callRepository).save(call);
     }
 
@@ -332,7 +384,7 @@ class CallServiceTest {
         call.answer();
         call.end(CallDuration.ofSeconds(120));
         String recordingUrl = "https://api.twilio.com/recordings/RE123";
-        call.attachRecording(recordingUrl, 120);
+        call.attachRecording(recordingUrl, 120, null);
         UUID callId = call.getId();
         when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
 

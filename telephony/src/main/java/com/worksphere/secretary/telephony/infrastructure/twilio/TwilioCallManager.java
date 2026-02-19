@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.infrastructure.twilio;
 
 import com.twilio.exception.ApiException;
 import com.twilio.rest.api.v2010.account.Call;
+import com.twilio.rest.api.v2010.account.Recording;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
 import org.slf4j.Logger;
@@ -105,6 +106,42 @@ public class TwilioCallManager {
         } catch (Exception e) {
             logger.error("Unexpected error while hanging up call {}", callSid, e);
             return Result.failure(String.format("Unexpected error hanging up call: %s", e.getMessage()));
+        }
+    }
+
+    /**
+     * Deletes a Twilio recording (GDPR right-to-erasure).
+     * <p>
+     * This method will retry up to 3 times with exponential backoff if the API call fails.
+     *
+     * @param recordingSid the Twilio Recording SID
+     * @return Result with void on success, or failure message
+     */
+    @Retryable(
+            includes = {ApiException.class},
+            maxRetries = 3,
+            delay = 1000,
+            multiplier = 2.0
+    )
+    public Result<Void> deleteRecording(String recordingSid) {
+        Objects.requireNonNull(recordingSid, "Recording SID cannot be null");
+
+        logger.info("Deleting Twilio recording {}", recordingSid);
+
+        try {
+            Recording.deleter(recordingSid).delete();
+
+            logger.info("Successfully deleted Twilio recording {}", recordingSid);
+            return Result.success(null);
+
+        } catch (ApiException e) {
+            logger.error("Twilio API error while deleting recording {}: {} (code: {})",
+                    recordingSid, e.getMessage(), e.getCode(), e);
+            return Result.failure(String.format("Failed to delete recording: %s", e.getMessage()));
+
+        } catch (Exception e) {
+            logger.error("Unexpected error while deleting recording {}", recordingSid, e);
+            return Result.failure(String.format("Unexpected error deleting recording: %s", e.getMessage()));
         }
     }
 
