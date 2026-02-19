@@ -31,6 +31,16 @@ CREATE TABLE IF NOT EXISTS escalation_sessions (
     updated_at TIMESTAMP NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS tenant_phone_numbers (
+    id           UUID        NOT NULL PRIMARY KEY,
+    tenant_id    UUID        NOT NULL,
+    phone_number VARCHAR(20) NOT NULL UNIQUE,
+    is_active    BOOLEAN     NOT NULL DEFAULT TRUE,
+    label        VARCHAR(100),
+    created_at   TIMESTAMP   NOT NULL,
+    updated_at   TIMESTAMP   NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS media_stream_sessions (
     id UUID NOT NULL PRIMARY KEY,
     call_id UUID NOT NULL,

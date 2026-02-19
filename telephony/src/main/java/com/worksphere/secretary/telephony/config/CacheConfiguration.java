@@ -23,6 +23,7 @@ import java.util.Map;
  * - calls: 10-minute TTL for active call lookups
  * - sessions: 1-minute TTL for media stream session lookups
  * - statistics: 1-hour TTL for call statistics queries
+ * - phoneNumbers: 30-minute TTL for phone-number → tenant routing (hot path, rarely changes)
  * <p>
  * Only active when cache type is set to redis (disabled for tests with cache type none).
  */
@@ -59,6 +60,9 @@ public class CacheConfiguration {
 
         // Statistics cache - longer TTL as stats are expensive to compute
         cacheConfigurations.put("statistics", defaultConfig.entryTtl(Duration.ofHours(1)));
+
+        // Phone number → tenant routing - long TTL (rarely changes, hot path)
+        cacheConfigurations.put("phoneNumbers", defaultConfig.entryTtl(Duration.ofMinutes(30)));
 
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultConfig)

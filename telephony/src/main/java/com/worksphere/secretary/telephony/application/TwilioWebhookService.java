@@ -9,6 +9,7 @@ import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallStatus;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
+import com.worksphere.secretary.telephony.repository.TenantPhoneNumberRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,17 +34,20 @@ public class TwilioWebhookService {
     private final TwiMLGenerator twimlGenerator;
     private final TwilioProperties twilioProperties;
     private final ConversationApplicationService conversationService;
+    private final TenantPhoneNumberRepository tenantPhoneNumberRepository;
 
     public TwilioWebhookService(
             CallService callService,
             TwiMLGenerator twimlGenerator,
             TwilioProperties twilioProperties,
-            ConversationApplicationService conversationService
+            ConversationApplicationService conversationService,
+            TenantPhoneNumberRepository tenantPhoneNumberRepository
     ) {
         this.callService = callService;
         this.twimlGenerator = twimlGenerator;
         this.twilioProperties = twilioProperties;
         this.conversationService = conversationService;
+        this.tenantPhoneNumberRepository = tenantPhoneNumberRepository;
     }
 
     /**
@@ -66,11 +71,17 @@ public class TwilioWebhookService {
 
             logger.info("Processing incoming call: CallSid={}, From={}, To={}", callSid, from, to);
 
-            // 1. Extract tenant ID from phone number (TODO: implement proper lookup)
-            UUID tenantId = extractTenantIdFromNumber(to);
+            // 1. Resolve tenant from registered phone number
+            Optional<UUID> tenantIdOpt = extractTenantIdFromNumber(to);
+            if (tenantIdOpt.isEmpty()) {
+                logger.warn("Rejecting call to unknown number: CallSid={}, To={}", callSid, to);
+                return Result.success(twimlGenerator.generateErrorResponse(
+                        "Przepraszamy, ten numer nie jest obsługiwany."));
+            }
+            UUID tenantId = tenantIdOpt.get();
 
             // 2. Create Call entity
-            Call call = callService.createIncomingCall(
+            callService.createIncomingCall(
                     tenantId,
                     TwilioCallSid.of(callSid),
                     CallerId.of(from)
@@ -217,37 +228,24 @@ public class TwilioWebhookService {
     }
 
     /**
-     * Extracts tenant ID from a phone number.
+     * Resolves the tenant ID for an incoming call based on the dialed phone number.
      * <p>
-     * TODO: Implement proper tenant lookup based on phone number.
-     * For MVP, we'll return a default tenant or perform a database lookup.
+     * Only active, registered numbers are accepted. Unknown or inactive numbers
+     * return an empty Optional so the caller can issue a graceful rejection TwiML.
      *
-     * @param phoneNumber the phone number
-     * @return the tenant ID
+     * @param phoneNumber the dialed E.164 number (Twilio "To" parameter)
+     * @return Optional tenant UUID, or empty if the number is not registered / active
      */
-    private UUID extractTenantIdFromNumber(String phoneNumber) {
-        // TODO (Phase 2): Implement tenant lookup by phone number
-        // For now, return a hardcoded tenant ID for development
-        // In production, this should query the database:
-        // SELECT tenant_id FROM tenant_phone_numbers WHERE phone_number = ?
-
-        logger.warn("Using default tenant ID - implement proper tenant lookup in Phase 2");
-
-        // For development, you can set this via environment variable
-        String defaultTenantId = System.getenv("DEFAULT_TENANT_ID");
-        if (defaultTenantId != null && !defaultTenantId.isBlank()) {
-            try {
-                return UUID.fromString(defaultTenantId);
-            } catch (IllegalArgumentException e) {
-                logger.error("Invalid DEFAULT_TENANT_ID format: {}", defaultTenantId, e);
-            }
+    private Optional<UUID> extractTenantIdFromNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            logger.warn("Incoming call has no 'To' phone number");
+            return Optional.empty();
         }
-
-        // Fallback: generate a UUID (this won't work in production!)
-        // You MUST configure a proper tenant lookup before production use
-        throw new IllegalStateException(
-                "Tenant lookup not implemented. Set DEFAULT_TENANT_ID environment variable or implement proper lookup."
-        );
+        Optional<UUID> tenantId = tenantPhoneNumberRepository.findTenantIdByActivePhoneNumber(phoneNumber);
+        if (tenantId.isEmpty()) {
+            logger.warn("Incoming call to unregistered or inactive number: {}", phoneNumber);
+        }
+        return tenantId;
     }
 
     /**
