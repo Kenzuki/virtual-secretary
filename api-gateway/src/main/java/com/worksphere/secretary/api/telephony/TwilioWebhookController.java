@@ -6,6 +6,7 @@ import com.twilio.twiml.voice.Say;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.TwilioWebhookService;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
+import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.telephony.infrastructure.security.TwilioSignatureValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -64,8 +65,8 @@ public class TwilioWebhookController {
     ) {
         logger.info("Incoming call webhook: CallSid={}, From={}, To={}",
                 twilioParams.get("CallSid"),
-                twilioParams.get("From"),
-                twilioParams.get("To")
+                LogMasker.maskPhoneNumber(twilioParams.get("From")),
+                LogMasker.maskPhoneNumber(twilioParams.get("To"))
         );
 
         // Validate Twilio signature

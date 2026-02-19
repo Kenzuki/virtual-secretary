@@ -8,6 +8,7 @@ import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.model.*;
+import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
@@ -73,7 +74,7 @@ public class CallService {
             TwilioCallSid twilioCallSid,
             CallerId callerId
     ) {
-        logger.info("Creating incoming call for tenant {} from caller {}", tenantId, callerId);
+        logger.info("Creating incoming call for tenant {} from caller {}", tenantId, callerId.masked());
 
         // Check if call already exists (idempotency)
         Optional<Call> existing = callRepository.findByTwilioCallSid(twilioCallSid.value());
@@ -347,7 +348,7 @@ public class CallService {
             Pageable pageable
     ) {
         logger.debug("Getting calls for tenant {} with filters: status={}, callerId={}, dateRange={}-{}, hasRecording={}",
-                tenantId, status, callerId, startDate, endDate, hasRecording);
+                tenantId, status, callerId.map(LogMasker::maskPhoneNumber), startDate, endDate, hasRecording);
 
         // Apply filters in priority order
         if (hasRecording.isPresent() && hasRecording.get()) {

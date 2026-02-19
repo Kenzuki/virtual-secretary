@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.infrastructure.config;
 
 import com.twilio.Twilio;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
+import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -41,7 +42,7 @@ public class TwilioClientConfiguration {
             );
 
             logger.info("Twilio SDK initialized successfully");
-            logger.info("Twilio phone number: {}", twilioProperties.phoneNumber());
+            logger.info("Twilio phone number: {}", LogMasker.maskPhoneNumber(twilioProperties.phoneNumber()));
             logger.info("Webhook base URL: {}", twilioProperties.webhookBaseUrl());
             logger.info("Signature validation enabled: {}", twilioProperties.enableSignatureValidation());
 

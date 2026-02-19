@@ -5,10 +5,10 @@ import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
-import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallStatus;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
+import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.telephony.repository.TenantPhoneNumberRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,12 +69,14 @@ public class TwilioWebhookService {
             String from = params.get("From");
             String to = params.get("To");
 
-            logger.info("Processing incoming call: CallSid={}, From={}, To={}", callSid, from, to);
+            logger.info("Processing incoming call: CallSid={}, From={}, To={}", callSid,
+                    LogMasker.maskPhoneNumber(from), LogMasker.maskPhoneNumber(to));
 
             // 1. Resolve tenant from registered phone number
             Optional<UUID> tenantIdOpt = extractTenantIdFromNumber(to);
             if (tenantIdOpt.isEmpty()) {
-                logger.warn("Rejecting call to unknown number: CallSid={}, To={}", callSid, to);
+                logger.warn("Rejecting call to unknown number: CallSid={}, To={}", callSid,
+                        LogMasker.maskPhoneNumber(to));
                 return Result.success(twimlGenerator.generateErrorResponse(
                         "Przepraszamy, ten numer nie jest obsługiwany."));
             }
@@ -243,7 +245,7 @@ public class TwilioWebhookService {
         }
         Optional<UUID> tenantId = tenantPhoneNumberRepository.findTenantIdByActivePhoneNumber(phoneNumber);
         if (tenantId.isEmpty()) {
-            logger.warn("Incoming call to unregistered or inactive number: {}", phoneNumber);
+            logger.warn("Incoming call to unregistered or inactive number: {}", LogMasker.maskPhoneNumber(phoneNumber));
         }
         return tenantId;
     }
