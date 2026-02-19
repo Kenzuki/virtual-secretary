@@ -83,6 +83,40 @@ class ServiceDefinitionTest {
     }
 
     @Test
+    @DisplayName("should throw for null tenant ID")
+    void shouldThrowForNullTenantId() {
+        assertThatThrownBy(() -> ServiceDefinition.create(null, "Haircut", "desc", 30))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenant ID cannot be null");
+    }
+
+    @Test
+    @DisplayName("should throw for too short name")
+    void shouldThrowForTooShortName() {
+        assertThatThrownBy(() -> ServiceDefinition.create(TENANT_ID, "H", "desc", 30))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Service name must be at least 2 characters");
+    }
+
+    @Test
+    @DisplayName("should throw for too long name")
+    void shouldThrowForTooLongName() {
+        String longName = "A".repeat(201);
+        assertThatThrownBy(() -> ServiceDefinition.create(TENANT_ID, longName, "desc", 30))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Service name must not exceed 200 characters");
+    }
+
+    @Test
+    @DisplayName("should throw for too long description")
+    void shouldThrowForTooLongDescription() {
+        String longDesc = "A".repeat(1001);
+        assertThatThrownBy(() -> ServiceDefinition.create(TENANT_ID, "Haircut", longDesc, 30))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Service description must not exceed 1000 characters");
+    }
+
+    @Test
     @DisplayName("should deactivate service")
     void shouldDeactivateService() {
         ServiceDefinition service = ServiceDefinition.create(TENANT_ID, "Haircut", "desc", 30);

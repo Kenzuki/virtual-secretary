@@ -41,6 +41,7 @@ public class BusinessHours extends Entity<UUID> {
         this.openTime = openTime;
         this.closeTime = closeTime;
         this.closed = false;
+        validateCommon();
         validateHours();
     }
 
@@ -55,6 +56,16 @@ public class BusinessHours extends Entity<UUID> {
         this.openTime = openTime;
         this.closeTime = closeTime;
         this.closed = closed;
+        validateCommon();
+    }
+
+    private void validateCommon() {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("Tenant ID cannot be null");
+        }
+        if (dayOfWeek == null) {
+            throw new IllegalArgumentException("Day of week cannot be null");
+        }
     }
 
     private void validateHours() {

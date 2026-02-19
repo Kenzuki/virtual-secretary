@@ -55,8 +55,20 @@ public class ServiceDefinition extends Entity<UUID> {
     }
 
     private void validateService() {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("Tenant ID cannot be null");
+        }
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Service name cannot be empty");
+        }
+        if (name.trim().length() < 2) {
+            throw new IllegalArgumentException("Service name must be at least 2 characters");
+        }
+        if (name.length() > 200) {
+            throw new IllegalArgumentException("Service name must not exceed 200 characters");
+        }
+        if (description != null && description.length() > 1000) {
+            throw new IllegalArgumentException("Service description must not exceed 1000 characters");
         }
         if (durationMinutes <= 0) {
             throw new IllegalArgumentException("Duration must be positive");

@@ -100,4 +100,36 @@ class BusinessHoursTest {
 
         assertThat(hours1.getId()).isNotEqualTo(hours2.getId());
     }
+
+    @Test
+    @DisplayName("should throw when tenant ID is null")
+    void shouldThrowWhenTenantIdNull() {
+        assertThatThrownBy(() -> new BusinessHours(null, DayOfWeek.MONDAY, NINE_AM, FIVE_PM))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenant ID cannot be null");
+    }
+
+    @Test
+    @DisplayName("should throw when day of week is null")
+    void shouldThrowWhenDayOfWeekNull() {
+        assertThatThrownBy(() -> new BusinessHours(TENANT_ID, null, NINE_AM, FIVE_PM))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Day of week cannot be null");
+    }
+
+    @Test
+    @DisplayName("should throw when tenant ID is null for closed day")
+    void shouldThrowWhenTenantIdNullForClosedDay() {
+        assertThatThrownBy(() -> BusinessHours.closed(null, DayOfWeek.SUNDAY))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenant ID cannot be null");
+    }
+
+    @Test
+    @DisplayName("should throw when day of week is null for closed day")
+    void shouldThrowWhenDayOfWeekNullForClosedDay() {
+        assertThatThrownBy(() -> BusinessHours.closed(TENANT_ID, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Day of week cannot be null");
+    }
 }
