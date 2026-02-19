@@ -8,6 +8,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
 
+    // Jackson for JSON validation
+    implementation("com.fasterxml.jackson.core:jackson-databind")
+
     // Configuration properties support
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 

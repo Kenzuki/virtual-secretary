@@ -1,5 +1,6 @@
 package com.worksphere.secretary.knowledge.api.dto;
 
+import com.worksphere.secretary.knowledge.api.validation.ValidJson;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -19,6 +20,7 @@ public record CreateKnowledgeEntryRequest(
         @Size(max = 100, message = "Category must not exceed 100 characters")
         String category,
 
+        @ValidJson
         String metadata
 ) {
 }
