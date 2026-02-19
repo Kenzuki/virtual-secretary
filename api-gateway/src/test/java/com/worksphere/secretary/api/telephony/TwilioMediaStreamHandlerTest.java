@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.telephony.application.CallService;
 import com.worksphere.secretary.telephony.application.MediaStreamService;
+import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
@@ -38,12 +39,15 @@ class TwilioMediaStreamHandlerTest {
     @Mock
     private CallService callService;
 
+    @Mock
+    private MediaStreamTokenService mediaStreamTokenService;
+
     private TwilioMediaStreamHandler handler;
 
     @BeforeEach
     void setUp() {
         ObjectMapper objectMapper = new ObjectMapper();
-        handler = new TwilioMediaStreamHandler(mediaStreamService, callService, objectMapper);
+        handler = new TwilioMediaStreamHandler(mediaStreamService, callService, objectMapper, mediaStreamTokenService);
     }
 
     @Test
@@ -94,6 +98,7 @@ class TwilioMediaStreamHandlerTest {
 
         MediaStreamSession streamSession = MediaStreamSession.start(callId, streamSid, twilioCallSid);
 
+        when(mediaStreamTokenService.validateStreamToken(any(), any())).thenReturn(true);
         when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
         when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
         when(session.getId()).thenReturn("ws-session-id");
@@ -129,6 +134,7 @@ class TwilioMediaStreamHandlerTest {
         String streamSid = "MZ12345678901234567890123456789012";
         String twilioCallSid = "CA12345678901234567890123456789012";
 
+        when(mediaStreamTokenService.validateStreamToken(any(), any())).thenReturn(true);
         when(callService.getCallByTwilioSid(any())).thenReturn(Optional.empty());
 
         String startMessage = """
@@ -247,6 +253,7 @@ class TwilioMediaStreamHandlerTest {
 
         MediaStreamSession streamSession = MediaStreamSession.start(callId, streamSid, twilioCallSid);
 
+        when(mediaStreamTokenService.validateStreamToken(any(), any())).thenReturn(true);
         when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
         when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
         when(session.getId()).thenReturn("ws-session-for-close");
