@@ -98,7 +98,7 @@ public class GoogleCalendarService implements CalendarIntegration {
 
     @Override
     public Result<CalendarEvent> createEvent(TenantId tenantId, CreateEventRequest request) {
-        logger.info("Creating event '{}' for tenant={}", request.summary(), tenantId);
+        logger.info("Creating event for tenant={}", tenantId);
 
         try {
             Result<String> tokenResult = tokenService.getValidAccessToken(tenantId, CalendarProvider.GOOGLE_CALENDAR);
