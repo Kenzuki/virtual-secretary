@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -126,7 +127,9 @@ class TenantConfigurationTest {
         config.setBusinessHours(DayOfWeek.MONDAY, original);
         config.setBusinessHours(DayOfWeek.MONDAY, updated);
 
-        assertThat(config.getBusinessHoursFor(DayOfWeek.MONDAY).get().getOpenTime())
+        Optional<BusinessHours> businessHours = config.getBusinessHoursFor(DayOfWeek.MONDAY);
+        assertThat(businessHours).isPresent();
+        assertThat(businessHours.get().getOpenTime())
                 .isEqualTo(LocalTime.of(8, 0));
     }
 
@@ -244,5 +247,50 @@ class TenantConfigurationTest {
 
         assertThatThrownBy(() -> config.getFaqEntries().put("new", "entry"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("should throw when FAQ entry limit is exceeded")
+    void shouldThrowWhenFaqEntryLimitExceeded() {
+        for (int i = 0; i < 50; i++) {
+            config.addFaqEntry("Question " + i, "Answer " + i);
+        }
+
+        assertThatThrownBy(() -> config.addFaqEntry("One too many", "Answer"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("50");
+    }
+
+    @Test
+    @DisplayName("should throw when FAQ question exceeds 255 characters")
+    void shouldThrowWhenFaqQuestionTooLong() {
+        String longQuestion = "q".repeat(256);
+
+        assertThatThrownBy(() -> config.addFaqEntry(longQuestion, "Answer"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("255");
+    }
+
+    @Test
+    @DisplayName("should throw when FAQ answer exceeds 1000 characters")
+    void shouldThrowWhenFaqAnswerTooLong() {
+        String longAnswer = "a".repeat(1001);
+
+        assertThatThrownBy(() -> config.addFaqEntry("Question?", longAnswer))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("1000");
+    }
+
+    @Test
+    @DisplayName("should throw when service limit is exceeded")
+    void shouldThrowWhenServiceLimitExceeded() {
+        for (int i = 0; i < 100; i++) {
+            config.addService(ServiceDefinition.create(tenantId.value(), "Service " + i, "desc", 30));
+        }
+
+        assertThatThrownBy(() -> config.addService(
+                ServiceDefinition.create(tenantId.value(), "One too many", "desc", 30)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("100");
     }
 }

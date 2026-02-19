@@ -155,6 +155,15 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     // FAQ management
     public void addFaqEntry(String question, String answer) {
+        if (faqEntries.size() >= 50) {
+            throw new IllegalArgumentException("Maximum number of FAQ entries (50) reached");
+        }
+        if (question != null && question.length() > 255) {
+            throw new IllegalArgumentException("FAQ question exceeds maximum length of 255 characters");
+        }
+        if (answer != null && answer.length() > 1000) {
+            throw new IllegalArgumentException("FAQ answer exceeds maximum length of 1000 characters");
+        }
         this.faqEntries.put(question, answer);
         this.updatedAt = Instant.now();
     }
@@ -179,6 +188,9 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     // Services management
     public void addService(ServiceDefinition service) {
+        if (services.size() >= 100) {
+            throw new IllegalArgumentException("Maximum number of services (100) reached");
+        }
         this.services.add(service);
         this.updatedAt = Instant.now();
     }
