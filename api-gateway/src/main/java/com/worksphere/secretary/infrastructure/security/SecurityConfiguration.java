@@ -86,8 +86,12 @@ public class SecurityConfiguration {
                         UsernamePasswordAuthenticationFilter.class
                 )
                 .addFilterAfter(
-                        rateLimitingFilter(),
+                        tenantContextFilter(),
                         ApiKeyAuthenticationFilter.class
+                )
+                .addFilterAfter(
+                        rateLimitingFilter(),
+                        TenantContextFilter.class
                 );
 
         return http.build();
@@ -96,6 +100,11 @@ public class SecurityConfiguration {
     @Bean
     public ApiKeyAuthenticationFilter apiKeyAuthenticationFilter() {
         return new ApiKeyAuthenticationFilter(authenticationService, apiProperties);
+    }
+
+    @Bean
+    public TenantContextFilter tenantContextFilter() {
+        return new TenantContextFilter();
     }
 
     @Bean
