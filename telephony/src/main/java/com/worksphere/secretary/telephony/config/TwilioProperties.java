@@ -41,9 +41,10 @@ public record TwilioProperties(
             recording = new Recording(true, 3600);
         }
 
-        // Provide default for media streaming if null
+        // Provide default for media streaming if null.
+        // Token validation disabled in the default to avoid requiring a secret when no config is provided.
         if (mediaStreaming == null) {
-            mediaStreaming = new MediaStreaming(true, 1000, 20, true, "changeme-replace-in-production", 300);
+            mediaStreaming = new MediaStreaming(true, 1000, 20, false, null, 300);
         }
     }
 
@@ -79,8 +80,10 @@ public record TwilioProperties(
             if (audioSendIntervalMs <= 0) {
                 audioSendIntervalMs = 20; // 50 Hz default
             }
-            if (streamTokenSecret == null || streamTokenSecret.isBlank()) {
-                streamTokenSecret = "changeme-replace-in-production";
+            if (enableStreamTokenValidation && (streamTokenSecret == null || streamTokenSecret.isBlank())) {
+                throw new IllegalArgumentException(
+                    "telephony.twilio.media-streaming.stream-token-secret must be configured" +
+                    " when stream token validation is enabled");
             }
             if (streamTokenTtlSeconds <= 0) {
                 streamTokenTtlSeconds = 300; // 5 minutes default
