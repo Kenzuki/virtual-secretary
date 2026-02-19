@@ -12,6 +12,7 @@ import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
+import com.worksphere.secretary.knowledge.infrastructure.openai.TenantEmbeddingRateLimiter;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,15 +36,24 @@ public class KnowledgeManagementService {
     private final KnowledgeRepository knowledgeRepository;
     private final KnowledgeMapper knowledgeMapper;
     private final EmbeddingService embeddingService;
+    private final Optional<TenantEmbeddingRateLimiter> embeddingRateLimiter;
 
     public KnowledgeManagementService(
             KnowledgeRepository knowledgeRepository,
             KnowledgeMapper knowledgeMapper,
-            EmbeddingService embeddingService
+            EmbeddingService embeddingService,
+            Optional<TenantEmbeddingRateLimiter> embeddingRateLimiter
     ) {
         this.knowledgeRepository = knowledgeRepository;
         this.knowledgeMapper = knowledgeMapper;
         this.embeddingService = embeddingService;
+        this.embeddingRateLimiter = embeddingRateLimiter;
+    }
+
+    private boolean isRateLimited(TenantId tenantId, long tokens) {
+        return embeddingRateLimiter
+                .map(limiter -> !limiter.tryConsume(tenantId.value(), tokens))
+                .orElse(false);
     }
 
     /**
@@ -59,20 +69,26 @@ public class KnowledgeManagementService {
 
             // Generate embedding for semantic search
             String textForEmbedding = request.question() + " " + request.answer();
-            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
-                    textForEmbedding,
-                    EmbeddingType.DOCUMENT
-            );
-
-            if (embeddingResult.isSuccess()) {
-                entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
-                log.debug("Generated embedding for knowledge entry: {} using model: {}",
-                        entry.getId(), embeddingService.getModelName());
-            } else {
-                // Graceful fallback: log warning but don't fail operation
-                log.warn("Failed to generate embedding for knowledge entry {}: {}. " +
+            if (isRateLimited(tenantId, 1)) {
+                log.warn("Rate limit exceeded for tenant {}: skipping embedding for entry {}. " +
                          "Entry will be saved without embedding (text search only).",
-                         entry.getId(), embeddingResult.getError().orElse("Unknown error"));
+                         tenantId, entry.getId());
+            } else {
+                Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
+                        textForEmbedding,
+                        EmbeddingType.DOCUMENT
+                );
+
+                if (embeddingResult.isSuccess()) {
+                    entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
+                    log.debug("Generated embedding for knowledge entry: {} using model: {}",
+                            entry.getId(), embeddingService.getModelName());
+                } else {
+                    // Graceful fallback: log warning but don't fail operation
+                    log.warn("Failed to generate embedding for knowledge entry {}: {}. " +
+                             "Entry will be saved without embedding (text search only).",
+                             entry.getId(), embeddingResult.getError().orElse("Unknown error"));
+                }
             }
 
             knowledgeRepository.save(entry);
@@ -126,19 +142,25 @@ public class KnowledgeManagementService {
             if (contentChanged) {
                 // Regenerate embedding with new content
                 String textForEmbedding = entry.getQuestion() + " " + entry.getAnswer();
-                Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
-                        textForEmbedding,
-                        EmbeddingType.DOCUMENT
-                );
-
-                if (embeddingResult.isSuccess()) {
-                    entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
-                    log.debug("Regenerated embedding for updated knowledge entry: {} using model: {}",
-                            entryId, embeddingService.getModelName());
-                } else {
-                    log.warn("Failed to regenerate embedding for knowledge entry {}: {}. " +
+                if (isRateLimited(tenantId, 1)) {
+                    log.warn("Rate limit exceeded for tenant {}: skipping embedding regeneration for entry {}. " +
                              "Entry will keep old embedding state.",
-                             entryId, embeddingResult.getError().orElse("Unknown error"));
+                             tenantId, entryId);
+                } else {
+                    Result<Embedding> embeddingResult = embeddingService.generateEmbedding(
+                            textForEmbedding,
+                            EmbeddingType.DOCUMENT
+                    );
+
+                    if (embeddingResult.isSuccess()) {
+                        entry.setEmbedding(embeddingResult.getValue().orElseThrow(), embeddingService.getModelName());
+                        log.debug("Regenerated embedding for updated knowledge entry: {} using model: {}",
+                                entryId, embeddingService.getModelName());
+                    } else {
+                        log.warn("Failed to regenerate embedding for knowledge entry {}: {}. " +
+                                 "Entry will keep old embedding state.",
+                                 entryId, embeddingResult.getError().orElse("Unknown error"));
+                    }
                 }
             } else {
                 log.debug("Content unchanged for knowledge entry {}, skipping embedding regeneration", entryId);
@@ -308,7 +330,11 @@ public class KnowledgeManagementService {
         }
 
         // Phase 2: Batch generate embeddings
-        if (!textsForEmbedding.isEmpty()) {
+        if (!textsForEmbedding.isEmpty() && isRateLimited(tenantId, textsForEmbedding.size())) {
+            log.warn("Rate limit exceeded for tenant {}: skipping all {} embeddings in bulk import. " +
+                     "Entries will be saved without embeddings (text search only).",
+                     tenantId, textsForEmbedding.size());
+        } else if (!textsForEmbedding.isEmpty()) {
             Result<Embedding[]> embeddingsResult = embeddingService.generateEmbeddings(
                     textsForEmbedding.toArray(new String[0]),
                     EmbeddingType.DOCUMENT

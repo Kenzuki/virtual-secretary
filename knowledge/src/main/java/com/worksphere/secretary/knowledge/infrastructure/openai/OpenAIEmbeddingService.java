@@ -37,13 +37,16 @@ public class OpenAIEmbeddingService implements EmbeddingService {
 
     private final RestTemplate restTemplate;
     private final OpenAIProperties properties;
+    private final OpenAICircuitBreaker circuitBreaker;
 
     public OpenAIEmbeddingService(
             @Qualifier("openAIRestTemplate") RestTemplate restTemplate,
-            OpenAIProperties properties
+            OpenAIProperties properties,
+            OpenAICircuitBreaker circuitBreaker
     ) {
         this.restTemplate = Objects.requireNonNull(restTemplate, "RestTemplate cannot be null");
         this.properties = Objects.requireNonNull(properties, "OpenAIProperties cannot be null");
+        this.circuitBreaker = Objects.requireNonNull(circuitBreaker, "OpenAICircuitBreaker cannot be null");
 
         logger.info("Initialized OpenAIEmbeddingService with model: {}", properties.getEmbeddingModel());
     }
@@ -74,6 +77,11 @@ public class OpenAIEmbeddingService implements EmbeddingService {
             return Result.failure("Text cannot be null or empty");
         }
 
+        if (!circuitBreaker.allowRequest(OpenAICircuitBreaker.OperationType.EMBED)) {
+            logger.warn("OpenAI embedding request blocked: circuit is OPEN");
+            return Result.failure("OpenAI embedding service unavailable (circuit open)");
+        }
+
         logger.debug("Generating embedding for text (length: {})", text.length());
 
         try {
@@ -99,6 +107,7 @@ public class OpenAIEmbeddingService implements EmbeddingService {
 
             if (response.getBody() == null || response.getBody().data() == null || response.getBody().data().isEmpty()) {
                 logger.error("Empty response from OpenAI embeddings API");
+                circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
                 return Result.failure("Empty response from OpenAI API");
             }
 
@@ -106,14 +115,17 @@ public class OpenAIEmbeddingService implements EmbeddingService {
             float[] vector = response.getBody().data().getFirst().embedding();
             Embedding embedding = Embedding.of(vector);
 
+            circuitBreaker.recordSuccess(OpenAICircuitBreaker.OperationType.EMBED);
             logger.debug("Successfully generated embedding with {} dimensions", embedding.getDimensions());
             return Result.success(embedding);
 
         } catch (RestClientException e) {
             logger.error("Failed to call OpenAI embeddings API: {}", e.getMessage(), e);
+            circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
             return Result.failure("Failed to generate embedding: " + e.getMessage());
         } catch (Exception e) {
             logger.error("Unexpected error generating embedding: {}", e.getMessage(), e);
+            circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
             return Result.failure("Unexpected error: " + e.getMessage());
         }
     }
@@ -121,6 +133,11 @@ public class OpenAIEmbeddingService implements EmbeddingService {
     private Result<Embedding[]> generateEmbeddingsInternal(String[] texts) {
         if (texts == null || texts.length == 0) {
             return Result.failure("Texts array cannot be null or empty");
+        }
+
+        if (!circuitBreaker.allowRequest(OpenAICircuitBreaker.OperationType.EMBED)) {
+            logger.warn("OpenAI batch embedding request blocked: circuit is OPEN");
+            return Result.failure("OpenAI embedding service unavailable (circuit open)");
         }
 
         logger.debug("Generating embeddings for {} texts", texts.length);
@@ -148,6 +165,7 @@ public class OpenAIEmbeddingService implements EmbeddingService {
 
             if (response.getBody() == null || response.getBody().data() == null) {
                 logger.error("Empty response from OpenAI embeddings API");
+                circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
                 return Result.failure("Empty response from OpenAI API");
             }
 
@@ -160,14 +178,17 @@ public class OpenAIEmbeddingService implements EmbeddingService {
                 embeddings[i] = Embedding.of(vector);
             }
 
+            circuitBreaker.recordSuccess(OpenAICircuitBreaker.OperationType.EMBED);
             logger.debug("Successfully generated {} embeddings", embeddings.length);
             return Result.success(embeddings);
 
         } catch (RestClientException e) {
             logger.error("Failed to call OpenAI embeddings API: {}", e.getMessage(), e);
+            circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
             return Result.failure("Failed to generate embeddings: " + e.getMessage());
         } catch (Exception e) {
             logger.error("Unexpected error generating embeddings: {}", e.getMessage(), e);
+            circuitBreaker.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
             return Result.failure("Unexpected error: " + e.getMessage());
         }
     }

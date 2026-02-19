@@ -12,6 +12,7 @@ import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
+import com.worksphere.secretary.knowledge.infrastructure.openai.TenantEmbeddingRateLimiter;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,9 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,7 +58,7 @@ class KnowledgeManagementServiceTest {
     @BeforeEach
     void setUp() {
         service = new KnowledgeManagementService(
-            knowledgeRepository, knowledgeMapper, embeddingService
+            knowledgeRepository, knowledgeMapper, embeddingService, Optional.empty()
         );
         tenantId = TenantId.of(UUID.randomUUID());
     }
@@ -428,6 +431,77 @@ class KnowledgeManagementServiceTest {
                     .collect(Collectors.toSet());
             assertThat(sizeViolations).isEmpty();
         }
+    }
+
+    @Test
+    void testCreateKnowledgeEntry_RateLimited_SkipsEmbedding() {
+        // Given
+        TenantEmbeddingRateLimiter rateLimiter = mock(TenantEmbeddingRateLimiter.class);
+        when(rateLimiter.tryConsume(any(UUID.class), eq(1L))).thenReturn(false);
+
+        KnowledgeManagementService rateLimitedService = new KnowledgeManagementService(
+            knowledgeRepository, knowledgeMapper, embeddingService, Optional.of(rateLimiter)
+        );
+
+        CreateKnowledgeEntryRequest request = new CreateKnowledgeEntryRequest(
+            "What is REST?",
+            "Representational State Transfer",
+            "general",
+            null
+        );
+
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            request.question(),
+            request.answer(),
+            KnowledgeCategory.of(request.category())
+        );
+
+        when(knowledgeMapper.toEntity(request, tenantId)).thenReturn(entry);
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = rateLimitedService.createKnowledgeEntry(tenantId, request);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService, never()).generateEmbedding(anyString(), any(EmbeddingType.class));
+        verify(knowledgeRepository).save(entry);
+        assertThat(entry.hasEmbedding()).isFalse();
+    }
+
+    @Test
+    void testBulkImport_RateLimited_SkipsAllEmbeddings() {
+        // Given
+        TenantEmbeddingRateLimiter rateLimiter = mock(TenantEmbeddingRateLimiter.class);
+        when(rateLimiter.tryConsume(any(UUID.class), anyLong())).thenReturn(false);
+
+        KnowledgeManagementService rateLimitedService = new KnowledgeManagementService(
+            knowledgeRepository, knowledgeMapper, embeddingService, Optional.of(rateLimiter)
+        );
+
+        List<CreateKnowledgeEntryRequest> entries = Arrays.asList(
+            new CreateKnowledgeEntryRequest("Question 1?", "Answer 1", "general", null),
+            new CreateKnowledgeEntryRequest("Question 2?", "Answer 2", "general", null)
+        );
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        KnowledgeEntry entry1 = new KnowledgeEntry(tenantId, "Question 1?", "Answer 1", KnowledgeCategory.of("general"));
+        KnowledgeEntry entry2 = new KnowledgeEntry(tenantId, "Question 2?", "Answer 2", KnowledgeCategory.of("general"));
+
+        when(knowledgeMapper.toEntity(entries.get(0), tenantId)).thenReturn(entry1);
+        when(knowledgeMapper.toEntity(entries.get(1), tenantId)).thenReturn(entry2);
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        BulkImportResponse response = rateLimitedService.bulkImport(tenantId, request);
+
+        // Then
+        assertThat(response.successCount()).isEqualTo(2);
+        verify(embeddingService, never()).generateEmbeddings(any(String[].class), any(EmbeddingType.class));
+        verify(embeddingService, never()).generateEmbedding(anyString(), any(EmbeddingType.class));
+        assertThat(entry1.hasEmbedding()).isFalse();
+        assertThat(entry2.hasEmbedding()).isFalse();
     }
 
     private Embedding createTestEmbedding() {

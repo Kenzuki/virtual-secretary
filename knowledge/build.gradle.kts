@@ -21,6 +21,9 @@ dependencies {
     // pgvector support
     implementation("org.hibernate.orm:hibernate-vector")
 
+    // Rate limiting
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.16.1")
+
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-test-autoconfigure")

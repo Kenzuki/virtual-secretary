@@ -28,6 +28,21 @@ public class OpenAIProperties {
      */
     private int timeoutMs = 30000;
 
+    /**
+     * Maximum embedding requests per minute per tenant.
+     */
+    private int rateLimitRequestsPerMinute = 60;
+
+    /**
+     * Number of consecutive failures before the circuit opens.
+     */
+    private int circuitBreakerFailureThreshold = 5;
+
+    /**
+     * Time in milliseconds before the circuit transitions from OPEN to HALF_OPEN.
+     */
+    private long circuitBreakerRecoveryTimeoutMs = 60_000;
+
     public String getApiKey() {
         return apiKey;
     }
@@ -50,5 +65,29 @@ public class OpenAIProperties {
 
     public void setTimeoutMs(int timeoutMs) {
         this.timeoutMs = timeoutMs;
+    }
+
+    public int getRateLimitRequestsPerMinute() {
+        return rateLimitRequestsPerMinute;
+    }
+
+    public void setRateLimitRequestsPerMinute(int rateLimitRequestsPerMinute) {
+        this.rateLimitRequestsPerMinute = rateLimitRequestsPerMinute;
+    }
+
+    public int getCircuitBreakerFailureThreshold() {
+        return circuitBreakerFailureThreshold;
+    }
+
+    public void setCircuitBreakerFailureThreshold(int circuitBreakerFailureThreshold) {
+        this.circuitBreakerFailureThreshold = circuitBreakerFailureThreshold;
+    }
+
+    public long getCircuitBreakerRecoveryTimeoutMs() {
+        return circuitBreakerRecoveryTimeoutMs;
+    }
+
+    public void setCircuitBreakerRecoveryTimeoutMs(long circuitBreakerRecoveryTimeoutMs) {
+        this.circuitBreakerRecoveryTimeoutMs = circuitBreakerRecoveryTimeoutMs;
     }
 }
