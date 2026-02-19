@@ -197,8 +197,8 @@ class LookupFAQActionTest {
 
         // Then
         assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorMessage().orElse("")).contains("couldn't find information");
-        assertThat(result.getErrorMessage().orElse("")).contains("speak with someone");
+        assertThat(result.getErrorMessage().orElse("")).contains("Nie udało mi się znaleźć odpowiedzi");
+        assertThat(result.getErrorMessage().orElse("")).contains("porozmawiać z kimś");
 
         verify(embeddingService).generateEmbedding("Do you sell cars?");
         verify(knowledgeSearchService).semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble());
@@ -216,7 +216,7 @@ class LookupFAQActionTest {
 
         // Then
         assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorMessage().orElse("")).contains("Unable to determine what information");
+        assertThat(result.getErrorMessage().orElse("")).contains("Nie udało mi się ustalić informacji");
         verifyNoInteractions(embeddingService);
         verifyNoInteractions(knowledgeSearchService);
     }
@@ -307,7 +307,7 @@ class LookupFAQActionTest {
 
         // Then
         assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorMessage().orElse("")).contains("couldn't find information");
+        assertThat(result.getErrorMessage().orElse("")).contains("Nie udało mi się znaleźć odpowiedzi");
     }
 
     @Test

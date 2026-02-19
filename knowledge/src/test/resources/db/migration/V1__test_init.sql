@@ -21,6 +21,8 @@ CREATE TABLE knowledge_entries (
     answer TEXT NOT NULL,
     category VARCHAR(100) NOT NULL,
     embedding vector(1536),
+    embedding_model VARCHAR(100),
+    embedding_dimensions INT,
     is_active BOOLEAN NOT NULL DEFAULT true,
     metadata JSONB,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

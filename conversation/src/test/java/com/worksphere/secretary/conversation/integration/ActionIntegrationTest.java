@@ -373,7 +373,7 @@ class ActionIntegrationTest {
         serviceRepository.save(massage);
 
         // Mock booking service to capture the command
-        when(mockBookingService.createBooking(any())).thenAnswer(inv -> {
+        when(mockBookingService.createBooking(any())).thenAnswer(_ -> {
             Appointment mockAppointment = mock(Appointment.class);
             when(mockAppointment.getId()).thenReturn(UUID.randomUUID());
             when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.SCHEDULED);
@@ -602,7 +602,7 @@ class ActionIntegrationTest {
         // Then: Action fails with no results
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorMessage()).isPresent();
-        assertThat(result.getErrorMessage().get()).contains("couldn't find information");
+        assertThat(result.getErrorMessage().get()).contains("Nie udało mi się znaleźć odpowiedzi");
     }
 
     // ==================== Helper Methods ====================

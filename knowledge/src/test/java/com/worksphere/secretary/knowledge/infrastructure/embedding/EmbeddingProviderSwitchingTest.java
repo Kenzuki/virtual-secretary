@@ -1,8 +1,13 @@
 package com.worksphere.secretary.knowledge.infrastructure.embedding;
 
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.infrastructure.embedding.local.LocalEmbeddingConfiguration;
+import com.worksphere.secretary.knowledge.infrastructure.embedding.local.LocalEmbeddingProperties;
 import com.worksphere.secretary.knowledge.infrastructure.embedding.local.LocalEmbeddingService;
+import com.worksphere.secretary.knowledge.infrastructure.embedding.local.OllamaEmbeddingClient;
+import com.worksphere.secretary.knowledge.infrastructure.openai.OpenAIConfiguration;
 import com.worksphere.secretary.knowledge.infrastructure.openai.OpenAIEmbeddingService;
+import com.worksphere.secretary.knowledge.infrastructure.openai.OpenAIProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,7 +21,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class EmbeddingProviderSwitchingTest {
 
-    @SpringBootTest
+    @SpringBootTest(classes = {
+            EmbeddingServiceConfiguration.class,
+            LocalEmbeddingConfiguration.class,
+            LocalEmbeddingProperties.class,
+            OllamaEmbeddingClient.class,
+            LocalEmbeddingService.class,
+            OpenAIConfiguration.class,
+            OpenAIProperties.class,
+            OpenAIEmbeddingService.class
+    })
     @TestPropertySource(properties = {
             "embedding.provider=LOCAL",
             "embedding.local.api-url=http://localhost:11434",
@@ -46,11 +60,20 @@ class EmbeddingProviderSwitchingTest {
         }
     }
 
-    @SpringBootTest
+    @SpringBootTest(classes = {
+            EmbeddingServiceConfiguration.class,
+            LocalEmbeddingConfiguration.class,
+            LocalEmbeddingProperties.class,
+            OllamaEmbeddingClient.class,
+            LocalEmbeddingService.class,
+            OpenAIConfiguration.class,
+            OpenAIProperties.class,
+            OpenAIEmbeddingService.class
+    })
     @TestPropertySource(properties = {
             "embedding.provider=OPENAI",
-            "ai.openai.api-key=test-key",
-            "ai.openai.embedding-model=text-embedding-3-small"
+            "openai.api-key=test-key",
+            "openai.embedding-model=text-embedding-3-small"
     })
     static class OpenAIProviderTest {
 
@@ -75,11 +98,20 @@ class EmbeddingProviderSwitchingTest {
         }
     }
 
-    @SpringBootTest
+    @SpringBootTest(classes = {
+            EmbeddingServiceConfiguration.class,
+            LocalEmbeddingConfiguration.class,
+            LocalEmbeddingProperties.class,
+            OllamaEmbeddingClient.class,
+            LocalEmbeddingService.class,
+            OpenAIConfiguration.class,
+            OpenAIProperties.class,
+            OpenAIEmbeddingService.class
+    })
     @TestPropertySource(properties = {
             // No embedding.provider specified - should default to OPENAI
-            "ai.openai.api-key=test-key",
-            "ai.openai.embedding-model=text-embedding-3-small"
+            "openai.api-key=test-key",
+            "openai.embedding-model=text-embedding-3-small"
     })
     static class DefaultProviderTest {
 
