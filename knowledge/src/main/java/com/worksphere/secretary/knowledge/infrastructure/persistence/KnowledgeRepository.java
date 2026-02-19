@@ -99,7 +99,7 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, UUID>
         FROM knowledge_entries ke
         WHERE ke.tenant_id = :tenantId
           AND ke.is_active = true
-          AND (ke.question ILIKE :searchPattern OR ke.answer ILIKE :searchPattern)
+          AND (ke.question ILIKE :searchPattern ESCAPE '\\' OR ke.answer ILIKE :searchPattern ESCAPE '\\')
         ORDER BY ke.created_at DESC
         LIMIT :limit
         """, nativeQuery = true)

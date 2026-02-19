@@ -122,7 +122,11 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
         }
 
         // Fallback to simple ILIKE search
-        String searchPattern = "%" + trimmedText + "%";
+        String escapedText = trimmedText
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        String searchPattern = "%" + escapedText + "%";
         List<KnowledgeEntry> results = repository.simpleTextSearch(
             tenantId.value(),
             searchPattern,

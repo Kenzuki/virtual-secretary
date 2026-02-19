@@ -19,10 +19,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -376,6 +384,50 @@ class KnowledgeManagementServiceTest {
         verify(embeddingService, never()).generateEmbedding(anyString());
         verify(embeddingService, never()).generateEmbeddings(any(String[].class));
         verify(knowledgeRepository, never()).save(any(KnowledgeEntry.class));
+    }
+
+    @Test
+    void testBulkImportRequest_ShouldRejectMoreThan100Entries() {
+        // Given: 101 entries (one over limit)
+        List<CreateKnowledgeEntryRequest> entries = IntStream.range(0, 101)
+                .mapToObj(i -> new CreateKnowledgeEntryRequest("Q" + i + "?", "A" + i, "general", null))
+                .collect(Collectors.toList());
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        // When: validate via Bean Validation
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            Set<ConstraintViolation<BulkImportRequest>> violations = validator.validate(request);
+
+            // Then: exactly one size violation on 'entries'
+            Set<ConstraintViolation<BulkImportRequest>> sizeViolations = violations.stream()
+                    .filter(v -> v.getPropertyPath().toString().equals("entries"))
+                    .filter(v -> v.getMessage().equals("Entries list must not exceed 100 items"))
+                    .collect(Collectors.toSet());
+            assertThat(sizeViolations).hasSize(1);
+        }
+    }
+
+    @Test
+    void testBulkImportRequest_ShouldAcceptExactly100Entries() {
+        // Given: exactly 100 entries (at the limit)
+        List<CreateKnowledgeEntryRequest> entries = IntStream.range(0, 100)
+                .mapToObj(i -> new CreateKnowledgeEntryRequest("Q" + i + "?", "A" + i, "general", null))
+                .collect(Collectors.toList());
+        BulkImportRequest request = new BulkImportRequest(entries);
+
+        // When: validate via Bean Validation
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            Set<ConstraintViolation<BulkImportRequest>> violations = validator.validate(request);
+
+            // Then: no size violation on 'entries'
+            Set<ConstraintViolation<BulkImportRequest>> sizeViolations = violations.stream()
+                    .filter(v -> v.getPropertyPath().toString().equals("entries"))
+                    .filter(v -> v.getMessage().equals("Entries list must not exceed 100 items"))
+                    .collect(Collectors.toSet());
+            assertThat(sizeViolations).isEmpty();
+        }
     }
 
     private Embedding createTestEmbedding() {

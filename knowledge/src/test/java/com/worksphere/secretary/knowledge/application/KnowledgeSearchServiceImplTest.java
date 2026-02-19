@@ -210,7 +210,7 @@ class KnowledgeSearchServiceImplTest {
     @Test
     void shouldFallbackToILIKE_WhenFTSReturnsEmpty() {
         // Given: FTS returns empty, ILIKE also returns empty
-        KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
+        createEntry(tenantId, "Question?", "Answer");
         when(repository.fullTextSearch(tenantUuid, "query", 10))
             .thenReturn(List.of());
         when(repository.simpleTextSearch(tenantUuid, "%query%", 10))
@@ -327,6 +327,36 @@ class KnowledgeSearchServiceImplTest {
         // Then: similarity is clamped to 1.0
         assertThat(results).hasSize(1);
         assertThat(results.getFirst().similarityScore()).isBetween(0.0, 1.0);
+    }
+
+    @Test
+    void shouldEscapePercentWildcard_BeforeILIKEPattern() {
+        // Given: FTS throws (forces ILIKE fallback), user input contains bare %
+        when(repository.fullTextSearch(eq(tenantUuid), eq("%"), anyInt()))
+                .thenThrow(new RuntimeException("FTS syntax error"));
+        when(repository.simpleTextSearch(eq(tenantUuid), anyString(), anyInt()))
+                .thenReturn(List.of());
+
+        // When: text search with percent wildcard
+        service.textSearch(tenantId, "%", 10);
+
+        // Then: ILIKE receives escaped pattern — bare % becomes \%, wrapped in %..%
+        verify(repository).simpleTextSearch(tenantUuid, "%\\%%", 10);
+    }
+
+    @Test
+    void shouldEscapeUnderscoreWildcard_BeforeILIKEPattern() {
+        // Given: FTS throws (forces ILIKE fallback), user input contains _
+        when(repository.fullTextSearch(eq(tenantUuid), eq("hello_world"), anyInt()))
+                .thenThrow(new RuntimeException("FTS syntax error"));
+        when(repository.simpleTextSearch(eq(tenantUuid), anyString(), anyInt()))
+                .thenReturn(List.of());
+
+        // When: text search with underscore in query
+        service.textSearch(tenantId, "hello_world", 10);
+
+        // Then: ILIKE receives escaped pattern — _ becomes \_, wrapped in %..%
+        verify(repository).simpleTextSearch(tenantUuid, "%hello\\_world%", 10);
     }
 
     // Helper methods
