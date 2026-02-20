@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { DashboardLayout } from './components/layout/DashboardLayout';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TenantsPage } from './features/tenants/TenantsPage';
@@ -53,6 +54,7 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
+    <ErrorBoundary variant="app">
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <BrowserRouter>
@@ -86,6 +88,7 @@ function App() {
         <ToastContainerWrapper />
       </ToastProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

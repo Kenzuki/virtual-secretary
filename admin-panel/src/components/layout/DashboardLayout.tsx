@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/api/endpoints/auth';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 /**
  * Main layout for the admin panel
@@ -77,7 +78,9 @@ export const DashboardLayout = () => {
       {/* Main content */}
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto p-8">
-          <Outlet />
+          <ErrorBoundary variant="page">
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>
