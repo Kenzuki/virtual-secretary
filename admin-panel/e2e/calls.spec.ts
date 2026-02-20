@@ -17,34 +17,24 @@ test.describe('Calls', () => {
   });
 
   test('should filter calls by status', async ({ page }) => {
-    // Look for status filter
     const statusFilter = page.getByRole('combobox').first();
-    if (await statusFilter.isVisible()) {
-      await statusFilter.selectOption('COMPLETED');
-      // Verify page updates (doesn't crash)
-      await expect(page.locator('main')).toBeVisible();
-    }
+    await expect(statusFilter).toBeVisible();
+    await statusFilter.selectOption('COMPLETED');
+    await expect(page.locator('main')).toBeVisible();
   });
 
   test('should open call detail modal', async ({ page }) => {
-    // If there are calls, click on one
     const callRow = page.getByRole('row').nth(1);
-    if (await callRow.isVisible()) {
-      await callRow.click();
-      // Modal or detail view should appear
-      await expect(page.getByRole('dialog')).toBeVisible();
-    }
+    await expect(callRow).toBeVisible();
+    await callRow.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('should display transcript in modal', async ({ page }) => {
     const callRow = page.getByRole('row').nth(1);
-    if (await callRow.isVisible()) {
-      await callRow.click();
-      const dialog = page.getByRole('dialog');
-      if (await dialog.isVisible()) {
-        // Transcript section should be visible in modal
-        await expect(dialog).toBeVisible();
-      }
-    }
+    await expect(callRow).toBeVisible();
+    await callRow.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
   });
 });
