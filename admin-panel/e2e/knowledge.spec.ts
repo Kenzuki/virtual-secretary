@@ -1,6 +1,14 @@
 import { test, expect } from './fixtures/auth.fixture';
 
 test.describe('Knowledge Base', () => {
+  const createdIds: string[] = [];
+
+  test.afterEach(async ({ authenticatedPage }) => {
+    for (const id of createdIds.splice(0)) {
+      await authenticatedPage.request.delete(`/api/knowledge/${id}`);
+    }
+  });
+
   test.beforeEach(async ({ authenticatedPage }) => {
     await authenticatedPage.goto('/knowledge');
   });
@@ -31,7 +39,18 @@ test.describe('Knowledge Base', () => {
         // Submit
         const submitBtn = dialog.getByRole('button', { name: /save|submit|create/i });
         if (await submitBtn.isVisible()) {
+          const responsePromise = authenticatedPage.waitForResponse(
+            r => r.url().includes('/api/knowledge') && r.request().method() === 'POST',
+            { timeout: 5000 }
+          );
           await submitBtn.click();
+          try {
+            const resp = await responsePromise;
+            if (resp.ok()) {
+              const body = await resp.json();
+              if (body.id) createdIds.push(body.id);
+            }
+          } catch { /* timeout or no real backend – nothing to clean up */ }
         }
       }
     }

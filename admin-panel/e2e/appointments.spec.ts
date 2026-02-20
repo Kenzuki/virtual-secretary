@@ -1,6 +1,16 @@
 import { test, expect } from './fixtures/auth.fixture';
 
 test.describe('Appointments', () => {
+  const createdIds: string[] = [];
+
+  test.afterEach(async ({ authenticatedPage }) => {
+    for (const id of createdIds.splice(0)) {
+      await authenticatedPage.request.patch(`/api/appointments/${id}/cancel`, {
+        data: { reason: 'E2E test cleanup' },
+      });
+    }
+  });
+
   test.beforeEach(async ({ authenticatedPage }) => {
     await authenticatedPage.goto('/appointments');
   });
@@ -22,6 +32,22 @@ test.describe('Appointments', () => {
         const nameField = form.getByLabel(/name|customer/i).first();
         if (await nameField.isVisible()) {
           await nameField.fill('Jan Kowalski');
+        }
+
+        const submitBtn = form.getByRole('button', { name: /save|submit|create/i });
+        if (await submitBtn.isVisible()) {
+          const responsePromise = authenticatedPage.waitForResponse(
+            r => r.url().includes('/api/appointments') && r.request().method() === 'POST',
+            { timeout: 5000 }
+          );
+          await submitBtn.click();
+          try {
+            const resp = await responsePromise;
+            if (resp.ok()) {
+              const body = await resp.json();
+              if (body.id) createdIds.push(body.id);
+            }
+          } catch { /* timeout or no real backend – nothing to clean up */ }
         }
       }
     }
