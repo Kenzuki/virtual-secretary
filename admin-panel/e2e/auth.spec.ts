@@ -51,9 +51,6 @@ test.describe('Authentication', () => {
     await page.getByLabel('API Key').fill('sk_invalid_key_that_does_not_exist');
     await page.getByRole('button', { name: /login/i }).click();
 
-    // Wait a bit for the error to be processed
-    await page.waitForTimeout(500);
-
     // Should show error message
     await expect(page.getByText(/invalid api key/i)).toBeVisible();
     // Should stay on login page

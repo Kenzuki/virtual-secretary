@@ -69,7 +69,7 @@ test.describe('Tenant Configuration', () => {
     await page.goto('/tenants');
 
     // Wait for page to fully load
-    await page.waitForTimeout(1000);
+    await expect(page.getByRole('heading', { name: /tenant settings/i })).toBeVisible();
   });
 
   test('should display tenant configuration', async ({ page }) => {
