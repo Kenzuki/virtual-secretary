@@ -1,20 +1,21 @@
 import { test, expect, login } from './fixtures/auth.fixture';
+import type { TenantConfiguration } from '../src/api/types';
 
 // Mock tenant data matching TenantConfiguration interface
-const mockTenant = {
+const mockTenant: TenantConfiguration = {
   id: 'test-tenant-id',
   companyName: 'Test Company',
   industry: 'Technology',
   contactEmail: 'contact@testcompany.com',
   contactPhone: '+1234567890',
   businessHours: [
-    { dayOfWeek: 'MONDAY', openTime: '09:00', closeTime: '17:00', isOpen: true },
-    { dayOfWeek: 'TUESDAY', openTime: '09:00', closeTime: '17:00', isOpen: true },
-    { dayOfWeek: 'WEDNESDAY', openTime: '09:00', closeTime: '17:00', isOpen: true },
-    { dayOfWeek: 'THURSDAY', openTime: '09:00', closeTime: '17:00', isOpen: true },
-    { dayOfWeek: 'FRIDAY', openTime: '09:00', closeTime: '17:00', isOpen: true },
-    { dayOfWeek: 'SATURDAY', openTime: null, closeTime: null, isOpen: false },
-    { dayOfWeek: 'SUNDAY', openTime: null, closeTime: null, isOpen: false },
+    { dayOfWeek: 'MONDAY',    openTime: '09:00', closeTime: '17:00', closed: false },
+    { dayOfWeek: 'TUESDAY',   openTime: '09:00', closeTime: '17:00', closed: false },
+    { dayOfWeek: 'WEDNESDAY', openTime: '09:00', closeTime: '17:00', closed: false },
+    { dayOfWeek: 'THURSDAY',  openTime: '09:00', closeTime: '17:00', closed: false },
+    { dayOfWeek: 'FRIDAY',    openTime: '09:00', closeTime: '17:00', closed: false },
+    { dayOfWeek: 'SATURDAY',  openTime: null,    closeTime: null,    closed: true },
+    { dayOfWeek: 'SUNDAY',    openTime: null,    closeTime: null,    closed: true },
   ],
   services: [
     {
@@ -28,7 +29,7 @@ const mockTenant = {
     },
   ],
   faqs: [
-    { question: 'Test question?', answer: 'Test answer' },
+    { question: 'Test question?', answer: 'Test answer', category: null },
   ],
   calendarIntegration: null,
   voiceSettings: {
@@ -39,8 +40,9 @@ const mockTenant = {
   greetingMessage: 'Hello! Thank you for calling. How can I help you today?',
   customSystemPrompt: null,
   monthlyMinutesUsed: 0,
-  plan: 'STARTER',
+  plan: 'FREE',
   createdAt: '2024-01-01T00:00:00Z',
+  updatedAt: '2024-01-01T00:00:00Z',
 };
 
 test.describe('Tenant Configuration', () => {
