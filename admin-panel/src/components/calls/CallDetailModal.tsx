@@ -1,4 +1,5 @@
 import { useCall } from '@/hooks/queries/useCalls';
+import { formatDuration } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { CallStatusBadge } from './CallStatusBadge';
@@ -17,12 +18,6 @@ interface CallDetailModalProps {
 export const CallDetailModal = ({ callId, onClose }: CallDetailModalProps) => {
   const { data: call, isLoading } = useCall(callId);
 
-  const formatDuration = (seconds: number | null) => {
-    if (!seconds) return 'N/A';
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${minutes}:${secs.toString().padStart(2, '0')}`;
-  };
 
   return (
     <Modal open={true} onClose={onClose} title="Call Details">

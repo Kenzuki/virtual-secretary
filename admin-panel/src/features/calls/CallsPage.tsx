@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDuration } from '@/lib/utils';
 import { useCalls, useCallStatistics } from '@/hooks/queries/useCalls';
 import { CallStatistics } from '@/components/calls/CallStatistics';
 import { CallStatusBadge } from '@/components/calls/CallStatusBadge';
@@ -39,12 +40,6 @@ export const CallsPage = () => {
     setPage(0);
   };
 
-  const formatDuration = (seconds: number | null) => {
-    if (!seconds) return 'N/A';
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${minutes}:${secs.toString().padStart(2, '0')}`;
-  };
 
   return (
     <div className="space-y-6">
