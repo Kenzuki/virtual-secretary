@@ -2,6 +2,15 @@ interface AudioPlayerProps {
   recordingUrl: string | null;
 }
 
+function isSafeAudioUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Native HTML5 audio player for call recordings
  */
@@ -10,6 +19,14 @@ export const AudioPlayer = ({ recordingUrl }: AudioPlayerProps) => {
     return (
       <div className="flex items-center justify-center rounded-lg border border-border bg-muted/50 p-8 text-muted-foreground">
         No recording available
+      </div>
+    );
+  }
+
+  if (!isSafeAudioUrl(recordingUrl)) {
+    return (
+      <div className="flex items-center justify-center rounded-lg border border-border bg-muted/50 p-8 text-muted-foreground">
+        Recording URL is invalid
       </div>
     );
   }
