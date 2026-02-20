@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { TEST_API_KEY } from './fixtures/auth.fixture';
+import { test, expect, login } from './fixtures/auth.fixture';
 
 // Mock tenant data matching TenantConfiguration interface
 const mockTenant = {
@@ -64,11 +63,7 @@ test.describe('Tenant Configuration', () => {
       }
     });
 
-    // Login
-    await page.goto('/login');
-    await page.getByLabel('API Key').fill(TEST_API_KEY);
-    await page.getByRole('button', { name: /login/i }).click();
-    await page.waitForURL('**/dashboard');
+    await login(page);
 
     // Navigate to tenants page
     await page.goto('/tenants');
