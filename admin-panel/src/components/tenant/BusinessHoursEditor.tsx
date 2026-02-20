@@ -23,7 +23,7 @@ const DAYS_OF_WEEK: DayOfWeek[] = [
 
 export const BusinessHoursEditor: React.FC<BusinessHoursEditorProps> = ({ tenant }) => {
   const [localHours, setLocalHours] = useState<BusinessHours[]>(tenant.businessHours);
-  const [errors, setErrors] = useState<Record<DayOfWeek, string | undefined>>({} as any);
+  const [errors, setErrors] = useState<Partial<Record<DayOfWeek, string | undefined>>>({});
   const { showToast } = useToast();
   const updateMutation = useUpdateBusinessHours();
 
@@ -38,7 +38,7 @@ export const BusinessHoursEditor: React.FC<BusinessHoursEditorProps> = ({ tenant
   };
 
   const validateAll = (): boolean => {
-    const newErrors: Record<string, string | undefined> = {};
+    const newErrors: Partial<Record<DayOfWeek, string | undefined>> = {};
     let isValid = true;
 
     localHours.forEach((hours) => {
@@ -49,7 +49,7 @@ export const BusinessHoursEditor: React.FC<BusinessHoursEditorProps> = ({ tenant
       }
     });
 
-    setErrors(newErrors as any);
+    setErrors(newErrors);
     return isValid;
   };
 
