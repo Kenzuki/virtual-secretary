@@ -1,6 +1,12 @@
 import { test as base, expect, Page } from '@playwright/test';
 
-const TEST_API_KEY = process.env.TEST_API_KEY || 'sk_demo_12345';
+if (!process.env.TEST_API_KEY) {
+  throw new Error(
+    'TEST_API_KEY environment variable is required. ' +
+    'Set it in admin-panel/.env.test for local development.'
+  );
+}
+export const TEST_API_KEY = process.env.TEST_API_KEY;
 
 /**
  * Extended test fixture with authentication helper.

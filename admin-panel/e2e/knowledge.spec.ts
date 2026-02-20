@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-
-const TEST_API_KEY = process.env.TEST_API_KEY || 'sk_demo_12345';
+import { TEST_API_KEY } from './fixtures/auth.fixture';
 
 test.describe('Knowledge Base', () => {
   test.beforeEach(async ({ page }) => {
