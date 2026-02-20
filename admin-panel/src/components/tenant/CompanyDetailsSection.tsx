@@ -5,6 +5,7 @@ import type { TenantConfiguration } from '@/api/types';
 import { companyDetailsSchema, type CompanyDetailsForm } from '@/features/tenants/schemas';
 import { useUpdateTenant } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
@@ -44,7 +45,7 @@ export const CompanyDetailsSection: React.FC<CompanyDetailsSectionProps> = ({ te
       showToast({ type: 'success', message: 'Company details updated successfully' });
       setIsEditing(false);
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to update company details' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to update company details') });
     }
   };
 

@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { knowledgeEntrySchema, type KnowledgeEntryForm } from '@/features/knowledge/schemas';
 import { useCreateKnowledge, useUpdateKnowledge } from '@/hooks/queries/useKnowledge';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -73,7 +74,7 @@ export const KnowledgeFormModal: React.FC<KnowledgeFormModalProps> = ({
       };
 
       if (isEditMode) {
-        await updateMutation.mutateAsync({ id: entry.id, data: payload });
+        await updateMutation.mutateAsync({ entryId: entry.id, data: payload });
         showToast({ type: 'success', message: 'Knowledge entry updated successfully' });
       } else {
         await createMutation.mutateAsync(payload);
@@ -85,7 +86,7 @@ export const KnowledgeFormModal: React.FC<KnowledgeFormModalProps> = ({
     } catch (error) {
       showToast({
         type: 'error',
-        message: `Failed to ${isEditMode ? 'update' : 'create'} knowledge entry`,
+        message: getErrorMessage(error, `Failed to ${isEditMode ? 'update' : 'create'} knowledge entry`),
       });
     }
   };

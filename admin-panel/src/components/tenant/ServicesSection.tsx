@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { TenantConfiguration } from '@/api/types';
 import { useRemoveService } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Table, TableRow, TableCell } from '@/components/ui/Table';
 import { ServiceFormModal } from './ServiceFormModal';
@@ -21,7 +22,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ tenant }) => {
         await removeMutation.mutateAsync({ tenantId: tenant.id, serviceId });
         showToast({ type: 'success', message: 'Service deleted successfully' });
       } catch (error) {
-        showToast({ type: 'error', message: 'Failed to delete service' });
+        showToast({ type: 'error', message: getErrorMessage(error, 'Failed to delete service') });
       }
     }
   };

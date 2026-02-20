@@ -3,6 +3,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { format } from 'date-fns';
 
 interface AppointmentDetailModalProps {
@@ -27,7 +28,7 @@ export const AppointmentDetailModal = ({
       showToast({ type: 'success', message: 'Appointment confirmed successfully' });
       onClose();
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to confirm appointment' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to confirm appointment') });
     }
   };
 

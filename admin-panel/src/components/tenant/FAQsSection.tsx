@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { TenantConfiguration } from '@/api/types';
 import { useRemoveFAQ } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Table, TableRow, TableCell } from '@/components/ui/Table';
 import { FAQFormModal } from './FAQFormModal';
@@ -21,7 +22,7 @@ export const FAQsSection: React.FC<FAQsSectionProps> = ({ tenant }) => {
         await removeMutation.mutateAsync({ tenantId: tenant.id, question });
         showToast({ type: 'success', message: 'FAQ deleted successfully' });
       } catch (error) {
-        showToast({ type: 'error', message: 'Failed to delete FAQ' });
+        showToast({ type: 'error', message: getErrorMessage(error, 'Failed to delete FAQ') });
       }
     }
   };

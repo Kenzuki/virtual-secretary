@@ -2,6 +2,7 @@ import { useAppointment, useRescheduleAppointment } from '@/hooks/queries/useApp
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -59,7 +60,7 @@ export const RescheduleModal = ({ appointmentId, onClose }: RescheduleModalProps
       showToast({ type: 'success', message: 'Appointment rescheduled successfully' });
       onClose();
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to reschedule appointment' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to reschedule appointment') });
     }
   };
 

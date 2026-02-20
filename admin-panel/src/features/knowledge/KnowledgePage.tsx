@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useKnowledge, useDeleteKnowledge } from '@/hooks/queries/useKnowledge';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { KnowledgeFormModal } from '@/components/knowledge/KnowledgeFormModal';
 import { format } from 'date-fns';
@@ -27,7 +28,7 @@ export const KnowledgePage = () => {
         await deleteMutation.mutateAsync(entryId);
         showToast({ type: 'success', message: 'Knowledge entry deleted successfully' });
       } catch (error) {
-        showToast({ type: 'error', message: 'Failed to delete knowledge entry' });
+        showToast({ type: 'error', message: getErrorMessage(error, 'Failed to delete knowledge entry') });
       } finally {
         setDeletingId(null);
       }

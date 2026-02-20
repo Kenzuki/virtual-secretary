@@ -5,6 +5,7 @@ import type { TenantConfiguration } from '@/api/types';
 import { voiceConfigSchema, type VoiceConfigForm } from '@/features/tenants/schemas';
 import { useUpdateTenant } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Label } from '@/components/ui/Label';
 import { Textarea } from '@/components/ui/Textarea';
@@ -49,7 +50,7 @@ export const VoiceConfigSection: React.FC<VoiceConfigSectionProps> = ({ tenant }
       showToast({ type: 'success', message: 'Voice configuration updated successfully' });
       setIsEditing(false);
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to update voice configuration' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to update voice configuration') });
     }
   };
 

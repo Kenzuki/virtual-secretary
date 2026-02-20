@@ -2,6 +2,7 @@ import { useAppointment, useCancelAppointment } from '@/hooks/queries/useAppoint
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -43,7 +44,7 @@ export const CancelModal = ({ appointmentId, onClose }: CancelModalProps) => {
       showToast({ type: 'success', message: 'Appointment cancelled successfully' });
       onClose();
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to cancel appointment' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to cancel appointment') });
     }
   };
 

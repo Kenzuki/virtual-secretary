@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { TenantConfiguration, DayOfWeek, BusinessHours } from '@/api/types';
 import { useUpdateBusinessHours } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { DayTimeEditor } from './DayTimeEditor';
 import { businessHoursSchema } from '@/features/tenants/schemas';
@@ -92,7 +93,7 @@ export const BusinessHoursEditor: React.FC<BusinessHoursEditorProps> = ({ tenant
 
       showToast({ type: 'success', message: 'Business hours updated successfully' });
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to update business hours' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to update business hours') });
     }
   };
 

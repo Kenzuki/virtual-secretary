@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { faqSchema, type FAQForm } from '@/features/tenants/schemas';
 import { useAddFAQ } from '@/hooks/queries/useTenants';
 import { useToast } from '@/hooks/useToast';
+import { getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -51,7 +52,7 @@ export const FAQFormModal: React.FC<FAQFormModalProps> = ({ open, onClose, tenan
       reset();
       onClose();
     } catch (error) {
-      showToast({ type: 'error', message: 'Failed to add FAQ' });
+      showToast({ type: 'error', message: getErrorMessage(error, 'Failed to add FAQ') });
     }
   };
 
