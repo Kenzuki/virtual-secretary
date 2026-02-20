@@ -20,7 +20,7 @@ export const CallsPage = () => {
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
 
   const { data: stats, isLoading: statsLoading } = useCallStatistics();
-  const { data, isLoading } = useCalls({
+  const { data, isLoading, isFetching } = useCalls({
     page,
     size: 20,
     status: statusFilter || undefined,
@@ -122,7 +122,12 @@ export const CallsPage = () => {
       </div>
 
       {/* Calls Table */}
-      <div className="rounded-lg border border-border bg-card">
+      <div className="relative rounded-lg border border-border bg-card">
+        {isFetching && !isLoading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/50">
+            <Spinner size="md" />
+          </div>
+        )}
         {isLoading ? (
           <div className="flex justify-center py-12">
             <Spinner size="lg" />

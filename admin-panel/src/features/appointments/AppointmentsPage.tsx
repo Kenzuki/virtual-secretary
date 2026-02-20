@@ -7,6 +7,7 @@ import { AppointmentStatistics } from '@/components/appointments/AppointmentStat
 import { AppointmentDetailModal } from '@/components/appointments/AppointmentDetailModal';
 import { RescheduleModal } from '@/components/appointments/RescheduleModal';
 import { CancelModal } from '@/components/appointments/CancelModal';
+import { Spinner } from '@/components/ui/Spinner';
 
 type ModalType = 'detail' | 'reschedule' | 'cancel' | null;
 
@@ -20,7 +21,7 @@ export const AppointmentsPage = () => {
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [modalType, setModalType] = useState<ModalType>(null);
 
-  const { data, isLoading } = useAppointments({
+  const { data, isLoading, isFetching } = useAppointments({
     page,
     size: 20,
     status: statusFilter || undefined,
@@ -84,7 +85,12 @@ export const AppointmentsPage = () => {
       </div>
 
       {/* Appointments Table */}
-      <div className="rounded-lg border border-border bg-card">
+      <div className="relative rounded-lg border border-border bg-card">
+        {isFetching && !isLoading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/50">
+            <Spinner size="md" />
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-border bg-muted/50">
