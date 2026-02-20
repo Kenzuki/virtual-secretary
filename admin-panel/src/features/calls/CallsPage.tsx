@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { formatDuration } from '@/lib/utils';
+import { formatDuration, formatDateTime } from '@/lib/utils';
 import { useCalls, useCallStatistics } from '@/hooks/queries/useCalls';
 import { CallStatistics } from '@/components/calls/CallStatistics';
 import { CallStatusBadge } from '@/components/calls/CallStatusBadge';
 import { CallDetailModal } from '@/components/calls/CallDetailModal';
 import { Spinner } from '@/components/ui/Spinner';
-import { format } from 'date-fns';
 import type { CallStatus } from '@/api/types';
 
 /**
@@ -168,7 +167,7 @@ export const CallsPage = () => {
                 {data?.calls.map((call) => (
                   <tr key={call.id} className="hover:bg-muted/50">
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-foreground">
-                      {format(new Date(call.startedAt), 'MMM dd, yyyy HH:mm')}
+                      {formatDateTime(call.startedAt)}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-foreground">
                       {call.callerId}

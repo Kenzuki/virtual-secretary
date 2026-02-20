@@ -1,5 +1,4 @@
 import type { CallTranscript } from '@/api/types';
-import { format } from 'date-fns';
 
 interface TranscriptViewerProps {
   transcript: CallTranscript;
@@ -38,7 +37,7 @@ export const TranscriptViewer = ({ transcript }: TranscriptViewerProps) => {
               <div className="text-sm whitespace-pre-wrap">{turn.content}</div>
             </div>
             <div className="mt-1 px-2 text-xs text-muted-foreground">
-              {format(new Date(turn.timestamp), 'HH:mm:ss')}
+              {new Date(turn.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
             </div>
           </div>
         </div>

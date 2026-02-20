@@ -4,7 +4,6 @@ import { Spinner } from '@/components/ui/Spinner';
 import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { useToast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/lib/utils';
-import { format } from 'date-fns';
 
 interface AppointmentDetailModalProps {
   appointmentId: string;
@@ -56,8 +55,8 @@ export const AppointmentDetailModal = ({
           <div>
             <label className="text-sm font-medium text-muted-foreground">Date & Time</label>
             <div className="mt-1 text-foreground">
-              {format(new Date(appointment.timeSlot.start), 'MMMM dd, yyyy')} at{' '}
-              {format(new Date(appointment.timeSlot.start), 'HH:mm')}
+              {new Date(appointment.timeSlot.start).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' })} at{' '}
+              {new Date(appointment.timeSlot.start).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}
             </div>
             <div className="text-sm text-muted-foreground">
               Duration: {appointment.timeSlot.durationMinutes} minutes

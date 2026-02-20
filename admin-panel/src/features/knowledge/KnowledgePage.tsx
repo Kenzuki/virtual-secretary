@@ -4,7 +4,6 @@ import { useToast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { KnowledgeFormModal } from '@/components/knowledge/KnowledgeFormModal';
-import { format } from 'date-fns';
 import type { KnowledgeEntryResponse } from '@/api/types';
 
 /**
@@ -99,7 +98,7 @@ export const KnowledgePage = () => {
             {/* Action buttons */}
             <div className="mt-4 flex items-center justify-between">
               <span className="text-xs text-muted-foreground">
-                {format(new Date(entry.createdAt), 'MMM dd, yyyy')}
+                {new Date(entry.createdAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}
               </span>
               <div className="flex gap-2">
                 <Button

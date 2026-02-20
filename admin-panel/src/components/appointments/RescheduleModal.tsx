@@ -2,11 +2,10 @@ import { useAppointment, useRescheduleAppointment } from '@/hooks/queries/useApp
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/hooks/useToast';
-import { getErrorMessage } from '@/lib/utils';
+import { getErrorMessage, formatDateTimeLocal, formatDateTimeLong } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { format } from 'date-fns';
 
 const rescheduleSchema = z.object({
   startTime: z.string().min(1, 'Start time is required'),
@@ -40,7 +39,7 @@ export const RescheduleModal = ({ appointmentId, onClose }: RescheduleModalProps
     resolver: zodResolver(rescheduleSchema),
     defaultValues: appointment
       ? {
-          startTime: format(new Date(appointment.timeSlot.start), "yyyy-MM-dd'T'HH:mm"),
+          startTime: formatDateTimeLocal(appointment.timeSlot.start),
           durationMinutes: appointment.timeSlot.durationMinutes,
           reason: '',
         }
@@ -78,7 +77,7 @@ export const RescheduleModal = ({ appointmentId, onClose }: RescheduleModalProps
           <div className="rounded-lg bg-muted/50 p-4">
             <div className="text-sm font-medium text-foreground">Current Appointment</div>
             <div className="mt-1 text-sm text-muted-foreground">
-              {format(new Date(appointment.timeSlot.start), 'MMMM dd, yyyy HH:mm')} (
+              {formatDateTimeLong(appointment.timeSlot.start)} (
               {appointment.timeSlot.durationMinutes} min)
             </div>
             <div className="mt-1 text-sm text-muted-foreground">

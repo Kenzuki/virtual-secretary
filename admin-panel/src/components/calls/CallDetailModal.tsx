@@ -1,12 +1,10 @@
 import { useCall } from '@/hooks/queries/useCalls';
-import { formatDuration } from '@/lib/utils';
+import { formatDuration, formatDateTimeLongWithSeconds } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { CallStatusBadge } from './CallStatusBadge';
 import { TranscriptViewer } from './TranscriptViewer';
 import { AudioPlayer } from './AudioPlayer';
-import { format } from 'date-fns';
-
 interface CallDetailModalProps {
   callId: string;
   onClose: () => void;
@@ -61,7 +59,7 @@ export const CallDetailModal = ({ callId, onClose }: CallDetailModalProps) => {
             <div>
               <label className="text-sm font-medium text-muted-foreground">Started At</label>
               <div className="mt-1 text-foreground">
-                {format(new Date(call.startedAt), 'MMMM dd, yyyy HH:mm:ss')}
+                {formatDateTimeLongWithSeconds(call.startedAt)}
               </div>
             </div>
 
@@ -70,7 +68,7 @@ export const CallDetailModal = ({ callId, onClose }: CallDetailModalProps) => {
               <div>
                 <label className="text-sm font-medium text-muted-foreground">Ended At</label>
                 <div className="mt-1 text-foreground">
-                  {format(new Date(call.endedAt), 'MMMM dd, yyyy HH:mm:ss')}
+                  {formatDateTimeLongWithSeconds(call.endedAt)}
                 </div>
               </div>
             )}

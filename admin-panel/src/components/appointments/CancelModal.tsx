@@ -2,11 +2,10 @@ import { useAppointment, useCancelAppointment } from '@/hooks/queries/useAppoint
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/hooks/useToast';
-import { getErrorMessage } from '@/lib/utils';
+import { getErrorMessage, formatDateTimeLong } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { format } from 'date-fns';
 
 const cancelSchema = z.object({
   reason: z.string().min(3, 'Reason must be at least 3 characters').max(500),
@@ -64,7 +63,7 @@ export const CancelModal = ({ appointmentId, onClose }: CancelModalProps) => {
               You are about to cancel this appointment
             </div>
             <div className="mt-2 text-sm text-red-700">
-              {format(new Date(appointment.timeSlot.start), 'MMMM dd, yyyy HH:mm')}
+              {formatDateTimeLong(appointment.timeSlot.start)}
             </div>
             <div className="text-sm text-red-700">
               Customer: {appointment.customerName || 'Unknown'}

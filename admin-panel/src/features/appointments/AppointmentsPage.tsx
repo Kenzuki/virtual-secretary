@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAppointments, useAppointmentStatistics } from '@/hooks/queries/useAppointments';
-import { format } from 'date-fns';
+import { formatDateTime } from '@/lib/utils';
 import type { AppointmentStatus } from '@/api/types';
 import { AppointmentStatusBadge } from '@/components/appointments/AppointmentStatusBadge';
 import { AppointmentStatistics } from '@/components/appointments/AppointmentStatistics';
@@ -123,7 +123,7 @@ export const AppointmentsPage = () => {
               {data?.content.map((appointment) => (
                 <tr key={appointment.id} className="hover:bg-muted/50">
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-foreground">
-                    {format(new Date(appointment.timeSlot.start), 'MMM dd, yyyy HH:mm')}
+                    {formatDateTime(appointment.timeSlot.start)}
                     <div className="text-xs text-muted-foreground">
                       {appointment.timeSlot.durationMinutes} min
                     </div>
