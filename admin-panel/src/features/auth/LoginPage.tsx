@@ -69,9 +69,11 @@ export const LoginPage = () => {
           </button>
         </form>
 
-        <div className="mt-4 text-center text-xs text-muted-foreground">
-          <p>For demo purposes, use: sk_demo_12345</p>
-        </div>
+        {import.meta.env.DEV && (
+          <div className="mt-4 text-center text-xs text-muted-foreground">
+            <p>For demo purposes, use: sk_demo_12345</p>
+          </div>
+        )}
       </div>
     </div>
   );
