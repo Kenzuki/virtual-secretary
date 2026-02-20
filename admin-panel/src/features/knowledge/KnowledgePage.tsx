@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useKnowledge, useDeleteKnowledge } from '@/hooks/queries/useKnowledge';
 import { useToast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/lib/utils';
-import { Button } from '@/components/ui/Button';
 import { KnowledgeFormModal } from '@/components/knowledge/KnowledgeFormModal';
+import { KnowledgeEntryCard } from '@/components/knowledge/KnowledgeEntryCard';
 import type { KnowledgeEntryResponse } from '@/api/types';
 
 /**
@@ -20,7 +20,7 @@ export const KnowledgePage = () => {
   const { showToast } = useToast();
   const deleteMutation = useDeleteKnowledge();
 
-  const handleDelete = async (entryId: string) => {
+  const handleDelete = useCallback(async (entryId: string) => {
     if (window.confirm('Are you sure you want to delete this knowledge entry?')) {
       try {
         setDeletingId(entryId);
@@ -32,7 +32,12 @@ export const KnowledgePage = () => {
         setDeletingId(null);
       }
     }
-  };
+  }, [deleteMutation, showToast]);
+
+  const handleEdit = useCallback((entry: KnowledgeEntryResponse) => {
+    setEditingEntry(entry);
+    setIsModalOpen(true);
+  }, []);
 
   if (isLoading) {
     return (
@@ -68,60 +73,13 @@ export const KnowledgePage = () => {
           </div>
         )}
         {data?.content.map((entry) => (
-          <div
+          <KnowledgeEntryCard
             key={entry.id}
-            className="rounded-lg border border-border bg-card p-6 hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-start justify-between">
-              <h3 className="font-semibold text-foreground line-clamp-2">{entry.question}</h3>
-              <span className="rounded bg-secondary px-2 py-1 text-xs text-secondary-foreground whitespace-nowrap ml-2">
-                {entry.category}
-              </span>
-            </div>
-
-            <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.answer}</p>
-
-            {/* Status badges */}
-            <div className="mt-3 flex gap-2">
-              {entry.hasEmbedding && (
-                <span className="rounded-full bg-green-100 dark:bg-green-900 px-2 py-1 text-xs text-green-700 dark:text-green-300">
-                  Embedded
-                </span>
-              )}
-              {!entry.isActive && (
-                <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-1 text-xs text-gray-600 dark:text-gray-400">
-                  Inactive
-                </span>
-              )}
-            </div>
-
-            {/* Action buttons */}
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">
-                {new Date(entry.createdAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditingEntry(entry);
-                    setIsModalOpen(true);
-                  }}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => handleDelete(entry.id)}
-                  loading={deleteMutation.isPending && deletingId === entry.id}
-                >
-                  Delete
-                </Button>
-              </div>
-            </div>
-          </div>
+            entry={entry}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            isDeleting={deleteMutation.isPending && deletingId === entry.id}
+          />
         ))}
       </div>
 

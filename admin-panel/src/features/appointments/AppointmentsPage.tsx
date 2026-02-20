@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useAppointments, useAppointmentStatistics } from '@/hooks/queries/useAppointments';
-import { formatDateTime } from '@/lib/utils';
 import type { AppointmentStatus } from '@/api/types';
-import { AppointmentStatusBadge } from '@/components/appointments/AppointmentStatusBadge';
 import { AppointmentStatistics } from '@/components/appointments/AppointmentStatistics';
+import { AppointmentRow } from '@/components/appointments/AppointmentRow';
 import { AppointmentDetailModal } from '@/components/appointments/AppointmentDetailModal';
 import { RescheduleModal } from '@/components/appointments/RescheduleModal';
 import { CancelModal } from '@/components/appointments/CancelModal';
@@ -28,19 +27,19 @@ export const AppointmentsPage = () => {
   });
   const { data: statistics } = useAppointmentStatistics();
 
-  const openModal = (appointmentId: string, type: ModalType) => {
+  const openModal = useCallback((appointmentId: string, type: ModalType) => {
     setSelectedAppointmentId(appointmentId);
     setModalType(type);
-  };
+  }, []);
 
   const closeModal = () => {
     setSelectedAppointmentId(null);
     setModalType(null);
   };
 
-  const canModifyAppointment = (status: string) => {
-    return ['SCHEDULED', 'CONFIRMED', 'RESCHEDULED'].includes(status);
-  };
+  const handleView = useCallback((id: string) => openModal(id, 'detail'), [openModal]);
+  const handleReschedule = useCallback((id: string) => openModal(id, 'reschedule'), [openModal]);
+  const handleCancel = useCallback((id: string) => openModal(id, 'cancel'), [openModal]);
 
   if (isLoading) {
     return (
@@ -121,54 +120,13 @@ export const AppointmentsPage = () => {
                 </tr>
               )}
               {data?.content.map((appointment) => (
-                <tr key={appointment.id} className="hover:bg-muted/50">
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-foreground">
-                    {formatDateTime(appointment.timeSlot.start)}
-                    <div className="text-xs text-muted-foreground">
-                      {appointment.timeSlot.durationMinutes} min
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-foreground">
-                    <div>{appointment.customerName || 'Unknown'}</div>
-                    {appointment.customerPhone && (
-                      <div className="text-xs text-muted-foreground">
-                        {appointment.customerPhone}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-foreground">
-                    {appointment.serviceType.name}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm">
-                    <AppointmentStatusBadge status={appointment.status} />
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => openModal(appointment.id, 'detail')}
-                        className="text-blue-600 hover:text-blue-800"
-                      >
-                        View
-                      </button>
-                      {canModifyAppointment(appointment.status) && (
-                        <>
-                          <button
-                            onClick={() => openModal(appointment.id, 'reschedule')}
-                            className="text-green-600 hover:text-green-800"
-                          >
-                            Reschedule
-                          </button>
-                          <button
-                            onClick={() => openModal(appointment.id, 'cancel')}
-                            className="text-red-600 hover:text-red-800"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
+                <AppointmentRow
+                  key={appointment.id}
+                  appointment={appointment}
+                  onView={handleView}
+                  onReschedule={handleReschedule}
+                  onCancel={handleCancel}
+                />
               ))}
             </tbody>
           </table>
