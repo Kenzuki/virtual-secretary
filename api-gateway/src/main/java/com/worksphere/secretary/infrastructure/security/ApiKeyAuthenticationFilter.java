@@ -43,6 +43,12 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
 
+        // Skip if already authenticated by CookieSessionAuthenticationFilter
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String apiKey = extractApiKey(request);
 
         if (apiKey != null) {

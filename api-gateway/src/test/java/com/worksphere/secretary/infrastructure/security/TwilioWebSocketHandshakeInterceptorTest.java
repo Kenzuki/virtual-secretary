@@ -12,6 +12,7 @@ import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.socket.WebSocketHandler;
 
+import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -48,6 +49,7 @@ class TwilioWebSocketHandshakeInterceptorTest {
         attributes = new HashMap<>();
         headers = new HttpHeaders();
         lenient().when(request.getHeaders()).thenReturn(headers);
+        lenient().when(request.getRemoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 0));
     }
 
     @Test

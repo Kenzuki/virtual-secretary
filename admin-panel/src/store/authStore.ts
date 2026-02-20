@@ -1,36 +1,26 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 interface AuthState {
-  apiKey: string | null;
+  isAuthenticated: boolean;
   tenantId: string | null;
-  setApiKey: (apiKey: string) => void;
-  setTenantId: (tenantId: string) => void;
+  tenantName: string | null;
+  isInitialized: boolean;
+  setAuth: (tenantId: string, tenantName: string) => void;
+  setInitialized: () => void;
   logout: () => void;
-  isAuthenticated: () => boolean;
 }
 
 /**
- * Zustand store for authentication state
- * - Persisted to localStorage
- * - Stores API key and tenant ID
+ * Zustand store for authentication state.
+ * Not persisted — session cookie is the source of truth.
+ * On page load, App.tsx calls GET /auth/status to restore state.
  */
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
-      apiKey: null,
-      tenantId: null,
-      setApiKey: (apiKey: string) => set({ apiKey }),
-      setTenantId: (tenantId: string) => set({ tenantId }),
-      logout: () => {
-        set({ apiKey: null, tenantId: null });
-        localStorage.removeItem('apiKey');
-        localStorage.removeItem('tenantId');
-      },
-      isAuthenticated: () => !!get().apiKey,
-    }),
-    {
-      name: 'auth-storage',
-    }
-  )
-);
+export const useAuthStore = create<AuthState>()((set) => ({
+  isAuthenticated: false,
+  tenantId: null,
+  tenantName: null,
+  isInitialized: false,
+  setAuth: (tenantId, tenantName) => set({ isAuthenticated: true, tenantId, tenantName }),
+  setInitialized: () => set({ isInitialized: true }),
+  logout: () => set({ isAuthenticated: false, tenantId: null, tenantName: null }),
+}));

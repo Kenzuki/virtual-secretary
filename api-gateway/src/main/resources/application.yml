@@ -99,6 +99,12 @@ api:
     api-key-header: X-API-Key
     api-key-ttl: 365d
     require-api-key: false  # Disabled for dev
+  session:
+    ttl: PT24H
+    cookie-name: VSEC_SESSION
+    secure-cookie: true
+    cookie-path: /
+    same-site: Strict
   rate-limiting:
     enabled: false
     requests-per-minute: 100

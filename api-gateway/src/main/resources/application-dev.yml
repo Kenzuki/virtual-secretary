@@ -21,6 +21,10 @@ spring:
       port: ${REDIS_PORT:6379}
       timeout: 2000ms
 
+api:
+  session:
+    secure-cookie: false  # HTTP in dev (no TLS)
+
 logging:
   level:
     com.worksphere: DEBUG

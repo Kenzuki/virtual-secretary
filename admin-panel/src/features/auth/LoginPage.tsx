@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
-import { tenantsApi } from '@/api/endpoints/tenants';
+import { authApi } from '@/api/endpoints/auth';
 
 /**
- * Login page - API key authentication
+ * Login page — submits API key to POST /api/auth/login.
+ * On success, the backend sets an httpOnly session cookie; no key stored in JS.
  */
 export const LoginPage = () => {
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { setApiKey: saveApiKey, setTenantId } = useAuthStore();
+  const { setAuth } = useAuthStore();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,21 +20,11 @@ export const LoginPage = () => {
     setLoading(true);
 
     try {
-      // Save API key to localStorage first
-      localStorage.setItem('apiKey', apiKey);
-
-      // Validate by fetching tenant info
-      const tenant = await tenantsApi.getCurrent();
-
-      // Save to store
-      saveApiKey(apiKey);
-      setTenantId(tenant.id);
-
-      // Redirect to dashboard
+      const result = await authApi.login(apiKey);
+      setAuth(result.tenantId!, result.tenantName!);
       navigate('/dashboard');
-    } catch (err) {
+    } catch {
       setError('Invalid API key. Please check and try again.');
-      localStorage.removeItem('apiKey');
     } finally {
       setLoading(false);
     }

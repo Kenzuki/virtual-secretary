@@ -1,17 +1,16 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
-import { useTenant } from '@/hooks/queries/useTenants';
+import { authApi } from '@/api/endpoints/auth';
 
 /**
  * Main layout for the admin panel
  * - Sidebar navigation
- * - Logout button
- * - Tenant info display
+ * - Logout button (calls POST /api/auth/logout to clear server-side session)
+ * - Tenant name from in-memory auth state
  */
 export const DashboardLayout = () => {
   const location = useLocation();
-  const logout = useAuthStore((state) => state.logout);
-  const { data: tenant } = useTenant();
+  const { logout, tenantName } = useAuthStore();
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: '📊' },
@@ -23,6 +22,15 @@ export const DashboardLayout = () => {
 
   const isActive = (path: string) => location.pathname === path;
 
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+    } finally {
+      logout();
+      window.location.href = '/login';
+    }
+  };
+
   return (
     <div className="flex h-screen bg-background">
       {/* Sidebar */}
@@ -31,8 +39,8 @@ export const DashboardLayout = () => {
           {/* Logo */}
           <div className="border-b border-border p-6">
             <h1 className="text-xl font-bold text-primary">Virtual Secretary</h1>
-            {tenant && (
-              <p className="mt-1 text-sm text-muted-foreground">{tenant.companyName}</p>
+            {tenantName && (
+              <p className="mt-1 text-sm text-muted-foreground">{tenantName}</p>
             )}
           </div>
 
@@ -57,10 +65,7 @@ export const DashboardLayout = () => {
           {/* Logout */}
           <div className="border-t border-border p-4">
             <button
-              onClick={() => {
-                logout();
-                window.location.href = '/login';
-              }}
+              onClick={handleLogout}
               className="w-full rounded-lg bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive/90"
             >
               Logout

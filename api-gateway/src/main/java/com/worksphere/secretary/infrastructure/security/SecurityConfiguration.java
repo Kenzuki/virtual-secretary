@@ -14,7 +14,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
  * Security configuration for the application.
- * Configures API key authentication and endpoint access rules.
+ * Configures cookie session auth (admin panel) and API key auth (machine-to-machine).
+ * Filter order: CookieSessionAuthenticationFilter → ApiKeyAuthenticationFilter → TenantContextFilter → RateLimitingFilter
  */
 @Configuration
 @EnableWebSecurity
@@ -24,17 +25,23 @@ public class SecurityConfiguration {
     private final ApiProperties apiProperties;
     private final CorsConfigurationSource corsConfigurationSource;
     private final RateLimitService rateLimitService;
+    private final SessionService sessionService;
+    private final CookieHelper cookieHelper;
 
     public SecurityConfiguration(
             ApiKeyAuthenticationService authenticationService,
             ApiProperties apiProperties,
             CorsConfigurationSource corsConfigurationSource,
-            RateLimitService rateLimitService
+            RateLimitService rateLimitService,
+            SessionService sessionService,
+            CookieHelper cookieHelper
     ) {
         this.authenticationService = authenticationService;
         this.apiProperties = apiProperties;
         this.corsConfigurationSource = corsConfigurationSource;
         this.rateLimitService = rateLimitService;
+        this.sessionService = sessionService;
+        this.cookieHelper = cookieHelper;
     }
 
     @Bean
@@ -46,8 +53,8 @@ public class SecurityConfiguration {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .headers(headers -> headers
-                        .xssProtection(HeadersConfigurer.XXssConfig::disable)  // Disable legacy XSS filter
-                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)  // Prevent clickjacking
+                        .xssProtection(HeadersConfigurer.XXssConfig::disable)
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
                         .contentSecurityPolicy(csp ->
                                 csp.policyDirectives("default-src 'none'; frame-ancestors 'none'")
                         )
@@ -64,10 +71,17 @@ public class SecurityConfiguration {
                             "/error"
                     ).permitAll();
 
+                    // Auth endpoints — always public (session login/logout/status)
+                    auth.requestMatchers(
+                            "/api/auth/login",
+                            "/api/auth/logout",
+                            "/api/auth/status"
+                    ).permitAll();
+
                     // Twilio webhooks and escalation callbacks (protected by Twilio signature validation)
                     auth.requestMatchers("/api/telephony/webhooks/**", "/api/telephony/escalation/**").permitAll();
 
-                    // All other endpoints require API key if enabled
+                    // All other endpoints require authentication if enabled
                     if (apiProperties.security().requireApiKey()) {
                         auth.anyRequest().authenticated();
                     } else {
@@ -76,14 +90,19 @@ public class SecurityConfiguration {
                 })
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((_, response, _) -> {
+                            cookieHelper.clearSessionCookie(response);
                             response.setStatus(401);
                             response.setContentType("application/json");
-                            response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Authentication required\"}");
+                            response.getWriter().write("{\"error\":\"Unauthorized\",\"message\":\"Session expired\"}");
                         })
                 )
                 .addFilterBefore(
-                        apiKeyAuthenticationFilter(),
+                        cookieSessionAuthenticationFilter(),
                         UsernamePasswordAuthenticationFilter.class
+                )
+                .addFilterAfter(
+                        apiKeyAuthenticationFilter(),
+                        CookieSessionAuthenticationFilter.class
                 )
                 .addFilterAfter(
                         tenantContextFilter(),
@@ -95,6 +114,11 @@ public class SecurityConfiguration {
                 );
 
         return http.build();
+    }
+
+    @Bean
+    public CookieSessionAuthenticationFilter cookieSessionAuthenticationFilter() {
+        return new CookieSessionAuthenticationFilter(sessionService, cookieHelper);
     }
 
     @Bean
