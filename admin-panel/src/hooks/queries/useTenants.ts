@@ -1,10 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tenantsApi } from '@/api/endpoints/tenants';
+import { queryKeys } from '@/api/queryKeys';
 import type { UpdateTenantRequest, BusinessHoursRequest, ServiceRequest, FAQRequest } from '@/api/types';
 
 export const useTenant = () => {
   return useQuery({
-    queryKey: ['tenant'],
+    queryKey: queryKeys.tenant.all,
     queryFn: tenantsApi.getCurrent,
   });
 };
@@ -15,7 +16,7 @@ export const useUpdateTenant = () => {
   return useMutation({
     mutationFn: (data: UpdateTenantRequest) => tenantsApi.update(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };
@@ -27,7 +28,7 @@ export const useUpdateBusinessHours = () => {
     mutationFn: ({ tenantId, data }: { tenantId: string; data: BusinessHoursRequest }) =>
       tenantsApi.updateBusinessHours(tenantId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };
@@ -39,7 +40,7 @@ export const useAddService = () => {
     mutationFn: ({ tenantId, data }: { tenantId: string; data: ServiceRequest }) =>
       tenantsApi.addService(tenantId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };
@@ -51,7 +52,7 @@ export const useRemoveService = () => {
     mutationFn: ({ tenantId, serviceId }: { tenantId: string; serviceId: string }) =>
       tenantsApi.removeService(tenantId, serviceId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };
@@ -63,7 +64,7 @@ export const useAddFAQ = () => {
     mutationFn: ({ tenantId, data }: { tenantId: string; data: FAQRequest }) =>
       tenantsApi.addFAQ(tenantId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };
@@ -75,7 +76,7 @@ export const useRemoveFAQ = () => {
     mutationFn: ({ tenantId, question }: { tenantId: string; question: string }) =>
       tenantsApi.removeFAQ(tenantId, question),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tenant'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
     },
   });
 };

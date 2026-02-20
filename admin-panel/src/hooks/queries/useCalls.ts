@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { callsApi } from '@/api/endpoints/calls';
+import { queryKeys } from '@/api/queryKeys';
 import type { CallStatus } from '@/api/types';
 
 export const useCalls = (params?: {
@@ -11,14 +12,14 @@ export const useCalls = (params?: {
   phoneNumber?: string;
 }) => {
   return useQuery({
-    queryKey: ['calls', params],
+    queryKey: queryKeys.calls.list(params),
     queryFn: () => callsApi.list(params),
   });
 };
 
 export const useCall = (callId: string) => {
   return useQuery({
-    queryKey: ['calls', callId],
+    queryKey: queryKeys.calls.detail(callId),
     queryFn: () => callsApi.getById(callId),
     enabled: !!callId,
   });
@@ -26,7 +27,7 @@ export const useCall = (callId: string) => {
 
 export const useCallStatistics = () => {
   return useQuery({
-    queryKey: ['calls', 'statistics'],
+    queryKey: queryKeys.calls.statistics(),
     queryFn: callsApi.getStatistics,
   });
 };

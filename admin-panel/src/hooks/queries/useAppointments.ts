@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { appointmentsApi } from '@/api/endpoints/appointments';
+import { queryKeys } from '@/api/queryKeys';
 import type {
   RescheduleAppointmentRequest,
   CancelAppointmentRequest,
@@ -14,14 +15,14 @@ export const useAppointments = (params?: {
   customerPhone?: string;
 }) => {
   return useQuery({
-    queryKey: ['appointments', params],
+    queryKey: queryKeys.appointments.list(params),
     queryFn: () => appointmentsApi.list(params),
   });
 };
 
 export const useAppointment = (appointmentId: string | null) => {
   return useQuery({
-    queryKey: ['appointments', appointmentId],
+    queryKey: queryKeys.appointments.detail(appointmentId!),
     queryFn: () => appointmentsApi.getById(appointmentId!),
     enabled: !!appointmentId,
   });
@@ -29,7 +30,7 @@ export const useAppointment = (appointmentId: string | null) => {
 
 export const useAppointmentStatistics = () => {
   return useQuery({
-    queryKey: ['appointments', 'statistics'],
+    queryKey: queryKeys.appointments.statistics(),
     queryFn: appointmentsApi.getStatistics,
   });
 };
@@ -47,9 +48,9 @@ export const useRescheduleAppointment = () => {
     }) => appointmentsApi.reschedule(appointmentId, request),
     onSuccess: (data) => {
       // Invalidate list queries
-      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       // Update single appointment cache
-      queryClient.setQueryData(['appointments', data.id], data);
+      queryClient.setQueryData(queryKeys.appointments.detail(data.id), data);
     },
   });
 };
@@ -67,9 +68,9 @@ export const useCancelAppointment = () => {
     }) => appointmentsApi.cancel(appointmentId, request),
     onSuccess: (data) => {
       // Invalidate list queries
-      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       // Update single appointment cache
-      queryClient.setQueryData(['appointments', data.id], data);
+      queryClient.setQueryData(queryKeys.appointments.detail(data.id), data);
     },
   });
 };
@@ -81,9 +82,9 @@ export const useConfirmAppointment = () => {
     mutationFn: (appointmentId: string) => appointmentsApi.confirm(appointmentId),
     onSuccess: (data) => {
       // Invalidate list queries
-      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       // Update single appointment cache
-      queryClient.setQueryData(['appointments', data.id], data);
+      queryClient.setQueryData(queryKeys.appointments.detail(data.id), data);
     },
   });
 };
