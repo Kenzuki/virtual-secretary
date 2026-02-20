@@ -1,19 +1,39 @@
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
+import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LoginPage } from './features/auth/LoginPage';
-import { DashboardPage } from './features/dashboard/DashboardPage';
-import { TenantsPage } from './features/tenants/TenantsPage';
-import { CallsPage } from './features/calls/CallsPage';
-import { KnowledgePage } from './features/knowledge/KnowledgePage';
-import { AppointmentsPage } from './features/appointments/AppointmentsPage';
 import { ToastProvider, useToast } from './hooks/useToast';
 import { ToastContainer } from '@/components/ui';
 import { authApi } from '@/api/endpoints/auth';
 import { useAuthStore } from '@/store/authStore';
+
+const LoginPage = React.lazy(() =>
+  import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const DashboardPage = React.lazy(() =>
+  import('./features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const TenantsPage = React.lazy(() =>
+  import('./features/tenants/TenantsPage').then((m) => ({ default: m.TenantsPage }))
+);
+const CallsPage = React.lazy(() =>
+  import('./features/calls/CallsPage').then((m) => ({ default: m.CallsPage }))
+);
+const KnowledgePage = React.lazy(() =>
+  import('./features/knowledge/KnowledgePage').then((m) => ({ default: m.KnowledgePage }))
+);
+const AppointmentsPage = React.lazy(() =>
+  import('./features/appointments/AppointmentsPage').then((m) => ({ default: m.AppointmentsPage }))
+);
+
+const PageLoader = () => (
+  <div className="flex h-screen w-full items-center justify-center">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+  </div>
+);
 
 // Create query client
 const queryClient = new QueryClient({
@@ -59,6 +79,7 @@ function App() {
       <ToastProvider>
         <BrowserRouter>
           <AuthInitializer>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Public routes */}
               <Route path="/login" element={<LoginPage />} />
@@ -83,6 +104,7 @@ function App() {
               {/* Catch all */}
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Suspense>
           </AuthInitializer>
         </BrowserRouter>
         <ToastContainerWrapper />
