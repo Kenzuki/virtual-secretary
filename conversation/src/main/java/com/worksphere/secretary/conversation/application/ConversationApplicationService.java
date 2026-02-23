@@ -94,8 +94,8 @@ public class ConversationApplicationService {
             eventStore.storeAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
             outboxPublisher.publishAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
             logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversation.getId());
+            conversation.clearDomainEvents();
         }
-        conversation.clearDomainEvents();
 
         logger.info("Started conversation {} for tenant {}", conversation.getId(), tenantId);
         return conversation;
@@ -143,8 +143,8 @@ public class ConversationApplicationService {
             eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+            conversation.clearDomainEvents();
         }
-        conversation.clearDomainEvents();
 
         logger.info("Transitioned conversation {} to state {}", conversationId, newState);
         return Result.success(conversation);
@@ -268,8 +268,8 @@ public class ConversationApplicationService {
             eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+            conversation.clearDomainEvents();
         }
-        conversation.clearDomainEvents();
 
         logger.info("Processed user utterance for conversation {}", conversationId);
         return Result.success(conversation);
@@ -318,8 +318,8 @@ public class ConversationApplicationService {
             eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+            conversation.clearDomainEvents();
         }
-        conversation.clearDomainEvents();
 
         logger.info("Added assistant response to conversation {}", conversationId);
         return Result.success(conversation);
@@ -508,8 +508,8 @@ public class ConversationApplicationService {
             eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
             logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
+            conversation.clearDomainEvents();
         }
-        conversation.clearDomainEvents();
 
         // 10. Calculate completion percentage
         double completionPercentage = 0.0;
