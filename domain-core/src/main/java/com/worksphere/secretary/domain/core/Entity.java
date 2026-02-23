@@ -12,9 +12,10 @@ import java.util.Objects;
 @MappedSuperclass
 public abstract class Entity<ID> {
     @Id
-    protected ID id;
+    private final ID id;
 
     protected Entity() {
+        this.id = null;
     }
 
     protected Entity(ID id) {
