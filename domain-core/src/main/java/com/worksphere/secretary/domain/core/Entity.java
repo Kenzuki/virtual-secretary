@@ -1,17 +1,12 @@
 package com.worksphere.secretary.domain.core;
 
-import jakarta.persistence.Id;
-import jakarta.persistence.MappedSuperclass;
-
 import java.util.Objects;
 
 /**
  * Base class for DDD entities.
  * Entities have identity and lifecycle.
  */
-@MappedSuperclass
 public abstract class Entity<ID> {
-    @Id
     private final ID id;
 
     protected Entity() {
@@ -31,11 +26,11 @@ public abstract class Entity<ID> {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Entity<?> entity = (Entity<?>) o;
-        return Objects.equals(id, entity.id);
+        return Objects.equals(getId(), entity.getId());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        return Objects.hash(getId());
     }
 }

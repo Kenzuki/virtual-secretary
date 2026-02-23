@@ -1,7 +1,6 @@
 package com.worksphere.secretary.conversation.domain.model;
 
 import com.worksphere.secretary.conversation.infrastructure.persistence.SlotMapConverter;
-import com.worksphere.secretary.domain.core.Entity;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -21,7 +20,7 @@ import java.util.UUID;
                 @Index(name = "idx_turn_tenant", columnList = "tenant_id"),
                 @Index(name = "idx_turn_timestamp", columnList = "timestamp")
         })
-public class Turn extends Entity<UUID> {
+public class Turn extends JpaEntity<UUID> {
 
     @Column(name = "conversation_id", nullable = false, insertable = false, updatable = false)
     private UUID conversationId;
@@ -206,7 +205,7 @@ public class Turn extends Entity<UUID> {
     @Override
     public String toString() {
         return String.format("Turn{id=%s, seq=%d, role=%s, content='%s', intent=%s}",
-                id, sequenceNumber, role,
+                getId(), sequenceNumber, role,
                 content != null ? content.substring(0, Math.min(50, content.length())) : "(null)",
                 intent);
     }

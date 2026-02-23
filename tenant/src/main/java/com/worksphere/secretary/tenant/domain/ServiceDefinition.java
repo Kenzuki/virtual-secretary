@@ -1,6 +1,5 @@
 package com.worksphere.secretary.tenant.domain;
 
-import com.worksphere.secretary.domain.core.Entity;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -11,7 +10,7 @@ import java.util.UUID;
  */
 @jakarta.persistence.Entity
 @Table(name = "services")
-public class ServiceDefinition extends Entity<UUID> {
+public class ServiceDefinition extends JpaEntity<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;

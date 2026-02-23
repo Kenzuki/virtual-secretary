@@ -1,6 +1,5 @@
 package com.worksphere.secretary.tenant.domain;
 
-import com.worksphere.secretary.domain.core.Entity;
 import jakarta.persistence.*;
 
 import java.time.DayOfWeek;
@@ -12,7 +11,7 @@ import java.util.UUID;
  */
 @jakarta.persistence.Entity
 @Table(name = "business_hours")
-public class BusinessHours extends Entity<UUID> {
+public class BusinessHours extends JpaEntity<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;

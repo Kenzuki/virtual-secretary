@@ -1,7 +1,6 @@
 package com.worksphere.secretary.tenant.domain;
 
 import com.worksphere.secretary.domain.common.TenantId;
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -17,7 +16,7 @@ import java.util.*;
  */
 @Entity
 @Table(name = "tenants")
-public class TenantConfiguration extends AggregateRoot<UUID> {
+public class TenantConfiguration extends JpaAggregateRoot<UUID> {
 
     @Column(name = "company_name", nullable = false)
     private String companyName;
@@ -263,9 +262,6 @@ public class TenantConfiguration extends AggregateRoot<UUID> {
 
     @PrePersist
     protected void onCreate() {
-        if (id == null) {
-            id = UUID.randomUUID();
-        }
         if (createdAt == null) {
             createdAt = Instant.now();
         }

@@ -1,7 +1,6 @@
 package com.worksphere.secretary.knowledge.domain;
 
 import com.worksphere.secretary.domain.common.TenantId;
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.exception.ValidationException;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Array;
@@ -23,7 +22,7 @@ import java.util.UUID;
         @Index(name = "idx_knowledge_tenant_active", columnList = "tenant_id, is_active")
     }
 )
-public class KnowledgeEntry extends AggregateRoot<UUID> {
+public class KnowledgeEntry extends JpaAggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
@@ -185,9 +184,6 @@ public class KnowledgeEntry extends AggregateRoot<UUID> {
 
     @PrePersist
     protected void onCreate() {
-        if (id == null) {
-            id = UUID.randomUUID();
-        }
         if (createdAt == null) {
             createdAt = Instant.now();
         }

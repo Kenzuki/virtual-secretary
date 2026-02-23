@@ -1,6 +1,5 @@
 package com.worksphere.secretary.telephony.domain.model;
 
-import com.worksphere.secretary.domain.core.Entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Table;
 
@@ -16,7 +15,7 @@ import java.util.UUID;
  */
 @jakarta.persistence.Entity
 @Table(name = "tenant_phone_numbers")
-public class TenantPhoneNumber extends Entity<UUID> {
+public class TenantPhoneNumber extends JpaEntity<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;

@@ -1,7 +1,6 @@
 package com.worksphere.secretary.booking.domain.model;
 
 import com.worksphere.secretary.booking.domain.event.*;
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -20,7 +19,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "appointments")
-public class Appointment extends AggregateRoot<UUID> {
+public class Appointment extends JpaAggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
@@ -137,7 +136,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.status = AppointmentStatus.RESCHEDULED;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentRescheduled(this.id, this.tenantId, this.customerId, this.serviceType, oldTimeSlot, newTimeSlot, this.customerName, this.customerPhone));
+        registerEvent(new AppointmentRescheduled(this.getId(), this.tenantId, this.customerId, this.serviceType, oldTimeSlot, newTimeSlot, this.customerName, this.customerPhone));
         return Result.success(this);
     }
 
@@ -158,7 +157,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.cancellationReason = reason;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentCancelled(this.id, this.tenantId, this.customerId, this.serviceType, this.timeSlot, this.customerName, this.customerPhone, reason));
+        registerEvent(new AppointmentCancelled(this.getId(), this.tenantId, this.customerId, this.serviceType, this.timeSlot, this.customerName, this.customerPhone, reason));
         return Result.success(this);
     }
 
@@ -178,7 +177,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.status = AppointmentStatus.CONFIRMED;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentConfirmed(this.id));
+        registerEvent(new AppointmentConfirmed(this.getId()));
         return Result.success(this);
     }
 
@@ -198,7 +197,7 @@ public class Appointment extends AggregateRoot<UUID> {
         this.status = AppointmentStatus.COMPLETED;
         this.updatedAt = LocalDateTime.now();
 
-        registerEvent(new AppointmentCompleted(this.id));
+        registerEvent(new AppointmentCompleted(this.getId()));
         return Result.success(this);
     }
 

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.domain.event.CallAnswered;
 import com.worksphere.secretary.telephony.domain.event.CallEnded;
@@ -25,7 +24,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "calls")
 @JsonIgnoreProperties({"domainEvents"})
-public class Call extends AggregateRoot<UUID> {
+public class Call extends JpaAggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
@@ -156,7 +155,7 @@ public class Call extends AggregateRoot<UUID> {
 
         // Register domain event
         registerEvent(new CallAnswered(
-                this.id,
+                this.getId(),
                 this.tenantId,
                 this.twilioCallSid,
                 this.answeredAt
@@ -185,7 +184,7 @@ public class Call extends AggregateRoot<UUID> {
 
         // Register domain event
         registerEvent(new CallEnded(
-                this.id,
+                this.getId(),
                 this.tenantId,
                 this.twilioCallSid,
                 callDuration.seconds(),
@@ -218,7 +217,7 @@ public class Call extends AggregateRoot<UUID> {
 
         // Register domain event
         registerEvent(new CallFailed(
-                this.id,
+                this.getId(),
                 this.tenantId,
                 this.twilioCallSid,
                 reason,

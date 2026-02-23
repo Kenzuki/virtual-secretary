@@ -1,6 +1,5 @@
 package com.worksphere.secretary.telephony.domain.model;
 
-import com.worksphere.secretary.domain.core.Entity;
 import com.worksphere.secretary.tenant.domain.EscalationPolicy;
 import jakarta.persistence.*;
 
@@ -16,7 +15,7 @@ import java.util.UUID;
  */
 @jakarta.persistence.Entity
 @Table(name = "escalation_sessions")
-public class EscalationSession extends Entity<UUID> {
+public class EscalationSession extends JpaEntity<UUID> {
 
     public enum Status {
         INITIATED,

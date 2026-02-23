@@ -4,7 +4,6 @@ import com.worksphere.secretary.conversation.domain.event.ConversationEnded;
 import com.worksphere.secretary.conversation.domain.event.ConversationStarted;
 import com.worksphere.secretary.conversation.domain.event.StateTransitioned;
 import com.worksphere.secretary.conversation.domain.event.TurnAdded;
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import com.worksphere.secretary.domain.core.Result;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -18,7 +17,7 @@ import java.util.*;
  */
 @Entity
 @Table(name = "conversations")
-public class Conversation extends AggregateRoot<UUID> {
+public class Conversation extends JpaAggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;

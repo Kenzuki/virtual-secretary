@@ -1,6 +1,5 @@
 package com.worksphere.secretary.booking.domain.model;
 
-import com.worksphere.secretary.domain.core.AggregateRoot;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -18,7 +17,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "customers")
-public class Customer extends AggregateRoot<UUID> {
+public class Customer extends JpaAggregateRoot<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
@@ -151,11 +150,11 @@ public class Customer extends AggregateRoot<UUID> {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Customer customer = (Customer) o;
-        return Objects.equals(id, customer.id);
+        return Objects.equals(getId(), customer.getId());
     }
 
     @Override
     public String toString() {
-        return "Customer{id=" + id + ", tenantId=" + tenantId + "}";
+        return "Customer{id=" + getId() + ", tenantId=" + tenantId + "}";
     }
 }
