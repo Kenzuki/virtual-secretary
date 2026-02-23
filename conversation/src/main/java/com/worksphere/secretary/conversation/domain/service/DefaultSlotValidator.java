@@ -7,7 +7,10 @@ import com.worksphere.secretary.conversation.domain.model.IntentType;
 import com.worksphere.secretary.domain.core.Result;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +26,15 @@ public class DefaultSlotValidator implements SlotValidator {
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
     );
+
+    private static final Duration MIN_BOOKING_NOTICE = Duration.ofMinutes(15);
+    private static final Period MAX_BOOKING_HORIZON = Period.ofYears(1);
+
+    private final Clock clock;
+
+    public DefaultSlotValidator(Clock clock) {
+        this.clock = clock;
+    }
 
     @Override
     public Result<ConversationSlot> validateSlots(UUID tenantId, Intent intent, ConversationSlot slots) {
@@ -50,8 +62,11 @@ public class DefaultSlotValidator implements SlotValidator {
 
         // Validate datetime if present
         slots.getDateTimeISO().ifPresent(dateTime -> {
-            if (dateTime.isBefore(LocalDateTime.now())) {
-                errors.add("DateTime must be in the future: " + dateTime);
+            LocalDateTime now = LocalDateTime.now(clock);
+            if (!dateTime.isAfter(now.plus(MIN_BOOKING_NOTICE))) {
+                errors.add("DateTime must be at least 15 minutes in the future: " + dateTime);
+            } else if (dateTime.isAfter(now.plus(MAX_BOOKING_HORIZON))) {
+                errors.add("DateTime cannot be more than 1 year in the future: " + dateTime);
             }
         });
 

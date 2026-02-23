@@ -7,7 +7,10 @@ import com.worksphere.secretary.domain.core.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,12 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DefaultSlotValidatorTest {
 
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-02-23T12:00:00Z"), ZoneOffset.UTC);
+
     private DefaultSlotValidator validator;
     private UUID tenantId;
 
     @BeforeEach
     void setUp() {
-        validator = new DefaultSlotValidator();
+        validator = new DefaultSlotValidator(FIXED_CLOCK);
         tenantId = UUID.randomUUID();
     }
 
@@ -32,7 +37,7 @@ class DefaultSlotValidatorTest {
                 ConversationSlot.CUSTOMER_NAME, "Jan Kowalski",
                 ConversationSlot.CUSTOMER_PHONE, "+48123456789",
                 ConversationSlot.SERVICE_TYPE, "haircut",
-                ConversationSlot.DATETIME_ISO, LocalDateTime.now().plusDays(1).toString()
+                ConversationSlot.DATETIME_ISO, LocalDateTime.now(FIXED_CLOCK).plusDays(2).toString()
         ));
 
         Result<ConversationSlot> result = validator.validateSlots(tenantId, intent, slots);
@@ -88,7 +93,7 @@ class DefaultSlotValidatorTest {
         Result<ConversationSlot> result = validator.validateSlots(tenantId, intent, slots);
 
         assertThat(result.isFailure()).isTrue();
-        assertThat(result.getError().orElse("")).contains("must be in the future");
+        assertThat(result.getError().orElse("")).contains("at least 15 minutes in the future");
     }
 
     @Test
@@ -198,6 +203,47 @@ class DefaultSlotValidatorTest {
         String error = result.getError().orElse("");
         assertThat(error).contains("Invalid phone");
         assertThat(error).contains("Invalid email");
-        assertThat(error).contains("must be in the future");
+        assertThat(error).contains("at least 15 minutes in the future");
+    }
+
+    @Test
+    void shouldRejectDateTimeTooSoon() {
+        Intent intent = Intent.of(IntentType.BOOK_APPOINTMENT);
+        String tooSoon = LocalDateTime.now(FIXED_CLOCK).plusSeconds(10).toString();
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+                ConversationSlot.DATETIME_ISO, tooSoon
+        ));
+
+        Result<ConversationSlot> result = validator.validateSlots(tenantId, intent, slots);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError().orElse("")).contains("at least 15 minutes in the future");
+    }
+
+    @Test
+    void shouldRejectDateTimeTooFarInFuture() {
+        Intent intent = Intent.of(IntentType.BOOK_APPOINTMENT);
+        String tooFar = LocalDateTime.now(FIXED_CLOCK).plusYears(5).toString();
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+                ConversationSlot.DATETIME_ISO, tooFar
+        ));
+
+        Result<ConversationSlot> result = validator.validateSlots(tenantId, intent, slots);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError().orElse("")).contains("cannot be more than 1 year in the future");
+    }
+
+    @Test
+    void shouldAcceptDateTimeTwoDaysFromNow() {
+        Intent intent = Intent.of(IntentType.INFO_QUERY);
+        String twoDays = LocalDateTime.now(FIXED_CLOCK).plusDays(2).toString();
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+                ConversationSlot.DATETIME_ISO, twoDays
+        ));
+
+        Result<ConversationSlot> result = validator.validateSlots(tenantId, intent, slots);
+
+        assertThat(result.isSuccess()).isTrue();
     }
 }
