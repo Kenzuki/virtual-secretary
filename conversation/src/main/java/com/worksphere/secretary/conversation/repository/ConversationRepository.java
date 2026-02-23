@@ -2,6 +2,9 @@ package com.worksphere.secretary.conversation.repository;
 
 import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.conversation.domain.model.ConversationState;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,14 +32,17 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
     Optional<Conversation> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
-     * Finds all active conversations for a tenant.
-     * Active means: state != GOODBYE and endedAt IS NULL
+     * Finds active conversations for a tenant, paginated.
+     * Active means: state != GOODBYE and endedAt IS NULL.
+     * Uses an entity graph to JOIN FETCH turns in a single query, eliminating N+1.
      *
      * @param tenantId the tenant ID
-     * @return list of active conversations
+     * @param pageable pagination / sorting parameters
+     * @return page of active conversations with turns pre-loaded
      */
+    @EntityGraph(attributePaths = {"turns"})
     @Query("SELECT c FROM Conversation c WHERE c.tenantId = :tenantId AND c.state != 'GOODBYE' AND c.endedAt IS NULL")
-    List<Conversation> findActiveConversations(@Param("tenantId") UUID tenantId);
+    Page<Conversation> findActiveConversations(@Param("tenantId") UUID tenantId, Pageable pageable);
 
     /**
      * Finds all conversations in a specific state for a tenant.

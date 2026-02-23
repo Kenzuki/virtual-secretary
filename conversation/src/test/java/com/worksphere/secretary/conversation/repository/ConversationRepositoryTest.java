@@ -9,6 +9,8 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.test.context.ActiveProfiles;
 
+import org.springframework.data.domain.PageRequest;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -82,7 +84,7 @@ class ConversationRepositoryTest {
         repository.saveAll(List.of(active1, active2, ended));
 
         // When
-        List<Conversation> activeConversations = repository.findActiveConversations(tenantId);
+        List<Conversation> activeConversations = repository.findActiveConversations(tenantId, PageRequest.of(0, 50)).getContent();
 
         // Then
         assertThat(activeConversations).hasSize(2);
@@ -172,8 +174,8 @@ class ConversationRepositoryTest {
         repository.save(createConversation(tenantB, "+48300000003"));
 
         // When
-        List<Conversation> tenantAActive = repository.findActiveConversations(tenantA);
-        List<Conversation> tenantBActive = repository.findActiveConversations(tenantB);
+        List<Conversation> tenantAActive = repository.findActiveConversations(tenantA, PageRequest.of(0, 50)).getContent();
+        List<Conversation> tenantBActive = repository.findActiveConversations(tenantB, PageRequest.of(0, 50)).getContent();
 
         // Then
         assertThat(tenantAActive).hasSize(2);

@@ -40,7 +40,7 @@ public class Conversation extends AggregateRoot<UUID> {
     @Column(name = "ended_at")
     private LocalDateTime endedAt;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "conversation_id", nullable = false)
     @OrderBy("sequenceNumber ASC")
     private List<Turn> turns = new ArrayList<>();

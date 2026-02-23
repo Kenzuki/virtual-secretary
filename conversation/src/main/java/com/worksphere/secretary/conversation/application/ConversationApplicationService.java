@@ -22,6 +22,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -192,15 +195,17 @@ public class ConversationApplicationService {
     }
 
     /**
-     * Retrieves all active conversations for a tenant.
+     * Retrieves active conversations for a tenant, paginated.
+     * Turns are pre-loaded via JOIN FETCH to avoid N+1 queries.
      *
      * @param tenantId the tenant identifier
-     * @return list of active conversations
+     * @param pageable pagination parameters (use e.g. {@code PageRequest.of(0, 50)})
+     * @return page of active conversations
      */
     @Transactional(readOnly = true)
-    public List<Conversation> getActiveConversations(UUID tenantId) {
-        logger.debug("Fetching active conversations for tenant {}", tenantId);
-        return repository.findActiveConversations(tenantId);
+    public Page<Conversation> getActiveConversations(UUID tenantId, Pageable pageable) {
+        logger.debug("Fetching active conversations for tenant {}, page {}", tenantId, pageable);
+        return repository.findActiveConversations(tenantId, pageable);
     }
 
     /**
