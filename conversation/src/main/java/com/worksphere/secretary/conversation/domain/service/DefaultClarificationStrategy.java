@@ -15,13 +15,13 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
 
     // User-friendly prompts for each slot
     private static final Map<String, String> SLOT_PROMPTS = Map.of(
-        ConversationSlot.CUSTOMER_NAME, "May I have your name, please?",
-        ConversationSlot.CUSTOMER_PHONE, "What phone number should I use to contact you?",
-        ConversationSlot.CUSTOMER_EMAIL, "What email address should I use to contact you?",
-        ConversationSlot.SERVICE_TYPE, "What type of service are you interested in?",
-        ConversationSlot.DATETIME_ISO, "When would you like to schedule this appointment?",
-        ConversationSlot.PREFERRED_DATE, "What date would work best for you?",
-        ConversationSlot.PREFERRED_TIME, "What time would be convenient for you?"
+        ConversationSlot.CUSTOMER_NAME, "Jak mam się do Pana/Pani zwracać?",
+        ConversationSlot.CUSTOMER_PHONE, "Jaki numer telefonu mam wpisać?",
+        ConversationSlot.CUSTOMER_EMAIL, "Jaki adres e-mail mam wpisać?",
+        ConversationSlot.SERVICE_TYPE, "Jakiego rodzaju usługa Pana/Panią interesuje?",
+        ConversationSlot.DATETIME_ISO, "Na kiedy chce Pan/Pani umówić wizytę?",
+        ConversationSlot.PREFERRED_DATE, "Jaka data byłaby dla Pana/Pani najlepsza?",
+        ConversationSlot.PREFERRED_TIME, "O której godzinie woli Pan/Pani przyjść?"
     );
 
     @Override
@@ -32,7 +32,7 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
     ) {
         String promptText = SLOT_PROMPTS.getOrDefault(
             slotName,
-            String.format("Could you please provide %s?", slotName.replace("_", " "))
+            String.format("Czy może Pan/Pani podać %s?", slotName.replace("_", " "))
         );
 
         return ClarificationPrompt.forMissingSlot(
@@ -50,15 +50,15 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
         String promptText;
 
         if (possibleIntents.isEmpty()) {
-            promptText = "I'm not sure I understood. Could you please tell me how I can help you today?";
+            promptText = "Przepraszam, nie zrozumiałem. Jak mogę pomóc?";
         } else if (possibleIntents.size() == 1) {
             Intent intent = possibleIntents.getFirst();
             promptText = String.format(
-                "Just to confirm, you'd like to %s. Is that correct?",
+                "Chcę się upewnić — chce Pan/Pani %s. Czy dobrze rozumiem?",
                 getIntentDescription(intent.getType())
             );
         } else {
-            promptText = "I'm not quite sure what you'd like to do. Are you looking to book, reschedule, or cancel an appointment?";
+            promptText = "Nie jestem pewien, co chce Pan/Pani zrobić. Czy chce Pan/Pani umówić, przełożyć czy odwołać wizytę?";
         }
 
         return ClarificationPrompt.forLowConfidence(
@@ -75,19 +75,19 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
     ) {
         String promptText = switch (slotName) {
             case ConversationSlot.CUSTOMER_PHONE ->
-                String.format("I'm sorry, '%s' doesn't appear to be a valid phone number. " +
-                    "Could you please provide your phone number in a format like 555-1234 or (555) 123-4567?",
+                String.format("Przepraszam, '%s' to nieprawidłowy numer telefonu. " +
+                    "Czy może Pan/Pani podać numer w formacie np. 555-1234 lub (555) 123-4567?",
                     invalidValue);
             case ConversationSlot.CUSTOMER_EMAIL ->
-                String.format("I'm sorry, '%s' doesn't appear to be a valid email address. " +
-                    "Could you please provide a valid email address?",
+                String.format("Przepraszam, '%s' to nieprawidłowy adres e-mail. " +
+                    "Czy może Pan/Pani podać poprawny adres?",
                     invalidValue);
             case ConversationSlot.DATETIME_ISO ->
-                "I'm sorry, I couldn't understand the date and time. " +
-                    "Could you please specify when you'd like the appointment? " +
-                    "For example, 'tomorrow at 2pm' or 'next Monday at 10am'.";
+                "Przepraszam, nie rozumiem podanej daty i godziny. " +
+                    "Kiedy chce Pan/Pani umówić wizytę? " +
+                    "Na przykład: 'jutro o 14:00' lub 'w poniedziałek o 10:00'.";
             default ->
-                String.format("I'm sorry, the value '%s' is not valid for %s. %s",
+                String.format("Przepraszam, wartość '%s' jest nieprawidłowa dla pola %s. %s",
                     invalidValue, slotName.replace("_", " "), validationError);
         };
 
@@ -104,15 +104,15 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
      */
     private String getIntentDescription(IntentType intentType) {
         return switch (intentType) {
-            case BOOK_APPOINTMENT -> "book an appointment";
-            case RESCHEDULE -> "reschedule an appointment";
-            case CANCEL -> "cancel an appointment";
-            case INFO_QUERY -> "get some information";
-            case GREETING -> "say hello";
-            case GOODBYE -> "end the conversation";
-            case ESCALATE -> "speak with a team member";
-            case CLARIFICATION -> "clarify something";
-            case UNKNOWN -> "help you with something";
+            case BOOK_APPOINTMENT -> "umówić wizytę";
+            case RESCHEDULE -> "przełożyć wizytę";
+            case CANCEL -> "odwołać wizytę";
+            case INFO_QUERY -> "uzyskać informacje";
+            case GREETING -> "przywitać się";
+            case GOODBYE -> "zakończyć rozmowę";
+            case ESCALATE -> "porozmawiać z konsultantem";
+            case CLARIFICATION -> "wyjaśnić coś";
+            case UNKNOWN -> "pomóc Panu/Pani z czymś";
         };
     }
 }

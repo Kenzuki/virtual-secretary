@@ -90,8 +90,8 @@ class ConversationOrchestratorIntegrationTest {
         assertThat(result2.suggestedState()).isEqualTo(ConversationState.SLOT_FILLING);
         // Should ask for SERVICE_TYPE first (highest priority)
         assertThat(result2.responseText()).containsAnyOf(
-            "What type of service",
-            "service"
+            "Jakiego rodzaju usługa",
+            "usługa"
         );
 
         // Simulate slot accumulation: user provides service type
@@ -118,7 +118,7 @@ class ConversationOrchestratorIntegrationTest {
         OrchestrationResult result3 = orchResult3.getValue().orElseThrow();
         assertThat(result3.action()).isEqualTo(ConversationAction.CONTINUE_SLOT_FILLING);
         // Should ask for next slot (CUSTOMER_NAME)
-        assertThat(result3.responseText()).containsAnyOf("name", "May I have your name");
+        assertThat(result3.responseText()).containsAnyOf("Jak mam się", "zwracać");
 
         // Simulate accumulated slots
         conversation.addUserTurn(
@@ -144,7 +144,7 @@ class ConversationOrchestratorIntegrationTest {
         OrchestrationResult result4 = orchResult4.getValue().orElseThrow();
         assertThat(result4.action()).isEqualTo(ConversationAction.CONTINUE_SLOT_FILLING);
         // Should ask for last slot (CUSTOMER_PHONE)
-        assertThat(result4.responseText()).containsAnyOf("phone", "contact");
+        assertThat(result4.responseText()).containsAnyOf("telefonu", "numer");
 
         // Step 5: Provide phone - all slots complete
         conversation.addUserTurn(

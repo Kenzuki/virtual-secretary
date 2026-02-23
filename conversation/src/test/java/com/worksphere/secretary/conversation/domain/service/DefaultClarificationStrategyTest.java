@@ -33,7 +33,7 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).isEqualTo("May I have your name, please?");
+        assertThat(prompt.question()).isEqualTo("Jak mam się do Pana/Pani zwracać?");
         assertThat(prompt.reason()).isEqualTo("missing_slot");
         assertThat(prompt.context()).isEqualTo(ConversationSlot.CUSTOMER_NAME);
         assertThat(prompt.suggestedNext()).isEqualTo("continue_slot_filling");
@@ -54,7 +54,7 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).isEqualTo("What phone number should I use to contact you?");
+        assertThat(prompt.question()).isEqualTo("Jaki numer telefonu mam wpisać?");
         assertThat(prompt.reason()).isEqualTo("missing_slot");
     }
 
@@ -73,7 +73,7 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).isEqualTo("What type of service are you interested in?");
+        assertThat(prompt.question()).isEqualTo("Jakiego rodzaju usługa Pana/Panią interesuje?");
         assertThat(prompt.reason()).isEqualTo("missing_slot");
     }
 
@@ -92,7 +92,7 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).isEqualTo("When would you like to schedule this appointment?");
+        assertThat(prompt.question()).isEqualTo("Na kiedy chce Pan/Pani umówić wizytę?");
         assertThat(prompt.reason()).isEqualTo("missing_slot");
     }
 
@@ -111,7 +111,7 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).contains("Could you please provide unknown slot");
+        assertThat(prompt.question()).contains("Czy może Pan/Pani podać unknown slot");
         assertThat(prompt.reason()).isEqualTo("missing_slot");
     }
 
@@ -126,8 +126,8 @@ class DefaultClarificationStrategyTest {
         ClarificationPrompt prompt = strategy.generateIntentClarification(possibleIntents, confidence);
 
         // Then
-        assertThat(prompt.question()).contains("I'm not sure I understood");
-        assertThat(prompt.question()).contains("how I can help you");
+        assertThat(prompt.question()).contains("Przepraszam, nie zrozumiałem");
+        assertThat(prompt.question()).contains("Jak mogę pomóc");
         assertThat(prompt.reason()).isEqualTo("low_confidence");
     }
 
@@ -142,8 +142,8 @@ class DefaultClarificationStrategyTest {
         ClarificationPrompt prompt = strategy.generateIntentClarification(possibleIntents, confidence);
 
         // Then
-        assertThat(prompt.question()).contains("book an appointment");
-        assertThat(prompt.question()).contains("Is that correct?");
+        assertThat(prompt.question()).contains("umówić wizytę");
+        assertThat(prompt.question()).contains("Czy dobrze rozumiem?");
         assertThat(prompt.reason()).isEqualTo("low_confidence");
     }
 
@@ -161,7 +161,7 @@ class DefaultClarificationStrategyTest {
         ClarificationPrompt prompt = strategy.generateIntentClarification(possibleIntents, confidence);
 
         // Then
-        assertThat(prompt.question()).contains("book, reschedule, or cancel");
+        assertThat(prompt.question()).contains("umówić, przełożyć czy odwołać wizytę");
         assertThat(prompt.reason()).isEqualTo("low_confidence");
     }
 
@@ -177,7 +177,7 @@ class DefaultClarificationStrategyTest {
 
         // Then
         assertThat(prompt.question()).contains("abc123");
-        assertThat(prompt.question()).contains("doesn't appear to be a valid phone number");
+        assertThat(prompt.question()).contains("to nieprawidłowy numer telefonu");
         assertThat(prompt.question()).contains("555-1234");
         assertThat(prompt.reason()).isEqualTo("validation_error");
         assertThat(prompt.context()).contains("customer_phone");
@@ -196,7 +196,7 @@ class DefaultClarificationStrategyTest {
 
         // Then
         assertThat(prompt.question()).contains("notanemail");
-        assertThat(prompt.question()).contains("doesn't appear to be a valid email address");
+        assertThat(prompt.question()).contains("to nieprawidłowy adres e-mail");
         assertThat(prompt.reason()).isEqualTo("validation_error");
     }
 
@@ -211,8 +211,8 @@ class DefaultClarificationStrategyTest {
         );
 
         // Then
-        assertThat(prompt.question()).contains("couldn't understand the date and time");
-        assertThat(prompt.question()).contains("tomorrow at 2pm");
+        assertThat(prompt.question()).contains("nie rozumiem podanej daty i godziny");
+        assertThat(prompt.question()).contains("jutro o 14:00");
         assertThat(prompt.reason()).isEqualTo("validation_error");
     }
 
@@ -228,7 +228,7 @@ class DefaultClarificationStrategyTest {
 
         // Then
         assertThat(prompt.question()).contains("invalid_value");
-        assertThat(prompt.question()).contains("is not valid for some slot");
+        assertThat(prompt.question()).contains("jest nieprawidłowa dla pola some slot");
         assertThat(prompt.question()).contains("Value is invalid");
         assertThat(prompt.reason()).isEqualTo("validation_error");
     }
