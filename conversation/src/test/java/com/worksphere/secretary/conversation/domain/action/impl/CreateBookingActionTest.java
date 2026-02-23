@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,6 +51,13 @@ class CreateBookingActionTest {
         action = new CreateBookingAction(bookingService, customerRepository, serviceRepository);
         tenantId = new TenantId(UUID.randomUUID());
         conversation = Conversation.start(tenantId.value(), CallerId.of("+1234567890"));
+
+        // Default stub: resolve "Haircut" for all tests that don't specifically test service lookup
+        ServiceDefinition haircutService = mock(ServiceDefinition.class);
+        lenient().when(haircutService.getName()).thenReturn("Haircut");
+        lenient().when(haircutService.getDurationMinutes()).thenReturn(45);
+        lenient().when(serviceRepository.findByTenantIdAndName(any(UUID.class), eq("Haircut")))
+            .thenReturn(Optional.of(haircutService));
     }
 
     @Test
@@ -361,7 +369,7 @@ class CreateBookingActionTest {
     }
 
     @Test
-    void shouldUseDefaultDurationWhenServiceNotFound() {
+    void shouldFailWhenServiceTypeNotFound() {
         // Given
         LocalDateTime appointmentTime = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0);
         ConversationSlot slots = ConversationSlot.of(Map.of(
@@ -375,31 +383,16 @@ class CreateBookingActionTest {
         when(serviceRepository.findByTenantIdAndName(tenantId.value(), "UnknownService"))
             .thenReturn(Optional.empty());
 
-        UUID customerId = UUID.randomUUID();
-        Customer newCustomer = mock(Customer.class);
-        when(newCustomer.getId()).thenReturn(customerId);
-
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
-            .thenReturn(Optional.empty());
-        when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
-
-        UUID appointmentId = UUID.randomUUID();
-        when(mockAppointment.getId()).thenReturn(appointmentId);
-        when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
-        when(bookingService.createBooking(any(CreateBookingCommand.class)))
-            .thenReturn(Result.success(mockAppointment));
-
         // When
         ActionResult<Appointment> result = action.execute(context);
 
         // Then
-        assertThat(result.isSuccess()).isTrue();
-        verify(serviceRepository).findByTenantIdAndName(tenantId.value(), "UnknownService");
-
-        // Verify command uses default duration (60 minutes)
-        ArgumentCaptor<CreateBookingCommand> commandCaptor = ArgumentCaptor.forClass(CreateBookingCommand.class);
-        verify(bookingService).createBooking(commandCaptor.capture());
-        assertThat(commandCaptor.getValue().serviceType().getDurationMinutes()).isEqualTo(60);
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getErrorMessage().orElse(""))
+            .contains("UnknownService")
+            .contains("not configured");
+        verifyNoInteractions(bookingService);
+        verifyNoInteractions(customerRepository);
     }
 
     @Test
@@ -571,9 +564,6 @@ class CreateBookingActionTest {
         when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.empty());
         when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
-
-        when(serviceRepository.findByTenantIdAndName(tenantId.value(), "Haircut"))
-            .thenReturn(Optional.empty()); // Will use default duration
 
         UUID appointmentId = UUID.randomUUID();
         when(mockAppointment.getId()).thenReturn(appointmentId);

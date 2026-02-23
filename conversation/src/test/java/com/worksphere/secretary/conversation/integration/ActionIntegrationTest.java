@@ -288,6 +288,7 @@ class ActionIntegrationTest {
                 "john@example.com"
         );
         customerRepository.save(existingCustomer);
+        serviceRepository.save(createService(tenantId, "Haircut", 30));
 
         // Mock booking service
         Appointment mockAppointment = mock(Appointment.class);
@@ -329,6 +330,7 @@ class ActionIntegrationTest {
     @DisplayName("CreateBooking: creates new customer when not found by phone")
     void testCreateBooking_CreatesNewCustomer() {
         // Given: No existing customer
+        serviceRepository.save(createService(tenantId, "Massage", 45));
 
         // Mock booking service
         Appointment mockAppointment = mock(Appointment.class);

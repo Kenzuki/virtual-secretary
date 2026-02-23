@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 /**
@@ -47,9 +48,6 @@ public class CreateBookingAction implements Action<Appointment> {
 
     private static final Logger logger = LoggerFactory.getLogger(CreateBookingAction.class);
     private static final String ACTION_NAME = "CREATE_BOOKING";
-
-    // Default service duration if not specified
-    private static final int DEFAULT_DURATION_MINUTES = 60;
 
     private final BookingApplicationService bookingService;
     private final CustomerRepository customerRepository;
@@ -112,8 +110,14 @@ public class CreateBookingAction implements Action<Appointment> {
             // Caller's verified session phone (used to detect self-service vs third-party bookings)
             String callerPhone = context.conversation().getCallerId().identifier();
 
-            // Get service duration from repository
-            int durationMinutes = getServiceDuration(context.tenantId().value(), serviceTypeName);
+            // Get service duration from repository — fail fast if service not configured
+            OptionalInt durationOpt = getServiceDuration(context.tenantId().value(), serviceTypeName);
+            if (durationOpt.isEmpty()) {
+                return ActionResult.failure(
+                    "Service type '" + serviceTypeName + "' is not configured for this tenant. Cannot create booking."
+                );
+            }
+            int durationMinutes = durationOpt.getAsInt();
 
             // Create service type with actual duration
             ServiceType serviceType = ServiceType.of(serviceTypeName, durationMinutes);
@@ -266,27 +270,19 @@ public class CreateBookingAction implements Action<Appointment> {
         return savedCustomer.getId();
     }
 
-    /**
-     * Gets the service duration from the repository.
-     * Falls back to default duration if service is not found.
-     *
-     * @param tenantId Tenant ID
-     * @param serviceTypeName Service type name
-     * @return Duration in minutes
-     */
-    private int getServiceDuration(UUID tenantId, String serviceTypeName) {
+    private OptionalInt getServiceDuration(UUID tenantId, String serviceTypeName) {
         var serviceOpt = serviceRepository.findByTenantIdAndName(tenantId, serviceTypeName);
 
         if (serviceOpt.isEmpty()) {
-            logger.debug("Service type '{}' not found for tenant {}, using default duration: {} minutes",
-                    serviceTypeName, tenantId, DEFAULT_DURATION_MINUTES);
-            return DEFAULT_DURATION_MINUTES;
+            logger.warn("Service type '{}' not found for tenant {} — cannot determine booking duration",
+                    serviceTypeName, tenantId);
+            return OptionalInt.empty();
         }
 
         ServiceDefinition service = serviceOpt.get();
         int duration = service.getDurationMinutes();
 
         logger.debug("Using service '{}' duration: {} minutes for booking", service.getName(), duration);
-        return duration;
+        return OptionalInt.of(duration);
     }
 }
