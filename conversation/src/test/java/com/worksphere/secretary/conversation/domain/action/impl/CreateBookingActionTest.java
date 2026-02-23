@@ -391,7 +391,7 @@ class CreateBookingActionTest {
         assertThat(result.getErrorMessage().orElse(""))
             .contains("UnknownService")
             .contains("not configured");
-        verifyNoInteractions(bookingService);
+        verify(bookingService, never()).createBooking(any());
         verifyNoInteractions(customerRepository);
     }
 
@@ -504,6 +504,40 @@ class CreateBookingActionTest {
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorMessage().orElse("")).contains("couldn't create the booking");
         verify(bookingService).createBooking(any(CreateBookingCommand.class));
+    }
+
+    @Test
+    void shouldReturnExistingBookingWhenAlreadyCreatedForSameConversation() {
+        // Given - same conversation, same slots
+        LocalDateTime appointmentTime = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0);
+        ConversationSlot slots = ConversationSlot.of(Map.of(
+            "customer_name", "John Doe",
+            "customer_phone", "+1234567890",
+            "service_type", "Haircut",
+            "datetime_iso", appointmentTime.toString()
+        ));
+        ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
+
+        // Existing active appointment for this conversation's sourceCallId
+        UUID existingId = UUID.randomUUID();
+        when(mockAppointment.getId()).thenReturn(existingId);
+        when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
+        when(bookingService.findAppointmentsBySourceCall(
+                eq(tenantId.value()), eq(conversation.getId().toString())))
+            .thenReturn(List.of(mockAppointment));
+
+        // When
+        ActionResult<Appointment> result = action.execute(context);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getData().orElseThrow()).isEqualTo(mockAppointment);
+        assertThat(result.getMetadata("appointmentId")).isEqualTo(existingId);
+        assertThat(result.getMetadata("status")).isEqualTo("CONFIRMED");
+
+        // Critical: no duplicate booking created
+        verify(bookingService, never()).createBooking(any());
+        verifyNoInteractions(customerRepository);
     }
 
     @Test

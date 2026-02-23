@@ -17,9 +17,12 @@ import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
+
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -107,6 +110,30 @@ public class CreateBookingAction implements Action<Appointment> {
             // Optional fields
             String customerEmail = slots.getCustomerEmail().orElse(null);
 
+            // Idempotency guard: return existing booking if one already exists for this conversation
+            String sourceCallId = context.conversation().getId().toString();
+            List<Appointment> existing = bookingService.findAppointmentsBySourceCall(
+                context.tenantId().value(), sourceCallId);
+            if (existing.stream().anyMatch(a ->
+                    a.getStatus() == AppointmentStatus.SCHEDULED ||
+                    a.getStatus() == AppointmentStatus.CONFIRMED  ||
+                    a.getStatus() == AppointmentStatus.RESCHEDULED)) {
+                Appointment existingAppt = existing.stream()
+                    .filter(a -> a.getStatus() == AppointmentStatus.SCHEDULED ||
+                                 a.getStatus() == AppointmentStatus.CONFIRMED  ||
+                                 a.getStatus() == AppointmentStatus.RESCHEDULED)
+                    .findFirst().orElseThrow();
+                logger.info("Idempotency: booking already exists for conversation {}, returning existing: {}",
+                    sourceCallId, existingAppt.getId());
+                Map<String, Object> metadata = new HashMap<>();
+                metadata.put("appointmentId", existingAppt.getId());
+                metadata.put("customerName", customerName);
+                metadata.put("serviceType", serviceTypeName);
+                metadata.put("scheduledAt", dateTime.toString());
+                metadata.put("status", existingAppt.getStatus().name());
+                return ActionResult.success(existingAppt, metadata);
+            }
+
             // Caller's verified session phone (used to detect self-service vs third-party bookings)
             String callerPhone = context.conversation().getCallerId().identifier();
 
@@ -134,9 +161,6 @@ public class CreateBookingAction implements Action<Appointment> {
                 customerEmail,
                 callerPhone
             );
-
-            // Get source call ID from conversation
-            String sourceCallId = context.conversation().getId().toString();
 
             // Build the command
             CreateBookingCommand command = new CreateBookingCommand(
