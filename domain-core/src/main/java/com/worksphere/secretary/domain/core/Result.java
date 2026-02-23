@@ -39,7 +39,7 @@ public sealed interface Result<T> permits Result.Success, Result.Failure {
     }
 
     default Optional<T> getValue() {
-        return this instanceof Success<T>(T value) ? Optional.of(value) : Optional.empty();
+        return this instanceof Success<T>(T value) ? Optional.ofNullable(value) : Optional.empty();
     }
 
     default Optional<String> getError() {

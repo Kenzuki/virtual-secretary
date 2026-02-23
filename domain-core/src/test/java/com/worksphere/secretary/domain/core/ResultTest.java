@@ -49,7 +49,7 @@ class ResultTest {
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.isFailure()).isFalse();
-        // getValue() uses Optional.of(null) which throws NPE - so null success has no accessible value
+        assertThat(result.getValue()).isEmpty();   // Optional.ofNullable(null) → empty
         assertThat(result.getError()).isEmpty();
     }
 
