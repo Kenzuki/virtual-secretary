@@ -206,6 +206,8 @@ public class Turn extends Entity<UUID> {
     @Override
     public String toString() {
         return String.format("Turn{id=%s, seq=%d, role=%s, content='%s', intent=%s}",
-                id, sequenceNumber, role, content.substring(0, Math.min(50, content.length())), intent);
+                id, sequenceNumber, role,
+                content != null ? content.substring(0, Math.min(50, content.length())) : "(null)",
+                intent);
     }
 }
