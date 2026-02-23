@@ -86,7 +86,7 @@ public class ConversationApplicationService {
         logger.debug("Saved conversation {} to database", conversation.getId());
 
         // Cache for fast access
-        cache.put(tenantId, conversation);
+        updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
         List<DomainEvent> events = conversation.getDomainEvents();
@@ -135,12 +135,7 @@ public class ConversationApplicationService {
         logger.debug("Saved conversation {} state transition to database", conversationId);
 
         // Update cache (or evict if ended)
-        if (conversation.getState().isTerminal()) {
-            cache.evict(tenantId, conversationId);
-            logger.debug("Evicted ended conversation {} from cache", conversationId);
-        } else {
-            cache.put(tenantId, conversation);
-        }
+        updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
         List<DomainEvent> events = conversation.getDomainEvents();
@@ -265,7 +260,7 @@ public class ConversationApplicationService {
         logger.debug("Saved conversation {} with new user turn to database", conversationId);
 
         // Update cache
-        cache.put(tenantId, conversation);
+        updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
         List<DomainEvent> events = conversation.getDomainEvents();
@@ -315,7 +310,7 @@ public class ConversationApplicationService {
         logger.debug("Saved conversation {} with new assistant turn to database", conversationId);
 
         // Update cache
-        cache.put(tenantId, conversation);
+        updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
         List<DomainEvent> events = conversation.getDomainEvents();
@@ -505,12 +500,7 @@ public class ConversationApplicationService {
         conversation = repository.save(conversation);
         logger.debug("Saved conversation {} with orchestration results to database", conversationId);
 
-        if (conversation.getState().isTerminal()) {
-            cache.evict(tenantId, conversationId);
-            logger.debug("Evicted ended conversation {} from cache", conversationId);
-        } else {
-            cache.put(tenantId, conversation);
-        }
+        updateCacheAfterSave(tenantId, conversation);
 
         // 9. Store and publish domain events
         List<DomainEvent> events = conversation.getDomainEvents();
@@ -544,6 +534,15 @@ public class ConversationApplicationService {
 
         logger.info("Processed utterance with orchestration for conversation {}", conversationId);
         return Result.success(response);
+    }
+
+    private void updateCacheAfterSave(UUID tenantId, Conversation conversation) {
+        if (conversation.getState().isTerminal()) {
+            cache.evict(tenantId, conversation.getId());
+            logger.debug("Evicted terminal conversation {} from cache", conversation.getId());
+        } else {
+            cache.put(tenantId, conversation);
+        }
     }
 
     /**
