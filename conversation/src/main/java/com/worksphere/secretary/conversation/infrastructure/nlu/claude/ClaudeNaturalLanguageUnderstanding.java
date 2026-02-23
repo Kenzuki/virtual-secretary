@@ -2,6 +2,7 @@ package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 
 import com.worksphere.secretary.conversation.application.TokenUsageService;
 import com.worksphere.secretary.conversation.config.ContextManagementProperties;
+import com.worksphere.secretary.conversation.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
 import com.worksphere.secretary.conversation.domain.service.nlu.NaturalLanguageUnderstanding;
@@ -65,7 +66,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
     @Override
     public Result<NLUResult> analyze(String transcript, ConversationContext context, TenantId tenantId) {
         logger.debug("Analyzing transcript for tenant {}: '{}'", tenantId.value(),
-                transcript.substring(0, Math.min(50, transcript.length())));
+                LogMasker.maskTranscript(transcript));
 
         // Extract conversation ID from the last turn if available
         ConversationId conversationId = null;

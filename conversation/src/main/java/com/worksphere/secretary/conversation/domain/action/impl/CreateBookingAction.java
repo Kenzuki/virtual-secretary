@@ -13,6 +13,7 @@ import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceReposit
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
+import com.worksphere.secretary.conversation.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -174,8 +175,7 @@ public class CreateBookingAction implements Action<Appointment> {
                 sourceCallId
             );
 
-            logger.debug("Creating booking for {} at {} for service {}",
-                customerName, dateTime, serviceTypeName);
+            logger.debug("Creating booking for [CUSTOMER] at {} for service {}", dateTime, serviceTypeName);
 
             // Execute the command
             Result<Appointment> result = bookingService.createBooking(command);
@@ -188,8 +188,8 @@ public class CreateBookingAction implements Action<Appointment> {
 
             Appointment appointment = result.getValue().orElseThrow();
 
-            logger.info("Successfully created booking: {} for customer: {} at {}",
-                appointment.getId(), customerName, dateTime);
+            logger.info("Successfully created booking: {} for customer: [CUSTOMER] at {}",
+                appointment.getId(), dateTime);
 
             // Create metadata
             Map<String, Object> metadata = new HashMap<>();
@@ -246,7 +246,7 @@ public class CreateBookingAction implements Action<Appointment> {
             String email,
             String callerPhone
     ) {
-        logger.debug("Finding or creating customer: phone={}, email={}", phoneNumber, email);
+        logger.debug("Finding or creating customer: phone={}, email={}", LogMasker.maskPhoneNumber(phoneNumber), LogMasker.maskEmail(email));
 
         boolean isSelfService = phoneNumber.equals(callerPhone);
 
