@@ -8,12 +8,14 @@ import java.util.Set;
  * Represents the state of a conversation in the state machine.
  * <p>
  * State transitions:
- * <li>GREETING → INFO_QUERY, SLOT_FILLING, ESCALATION, GOODBYE</li>
- * <li>INFO_QUERY → INFO_QUERY, SLOT_FILLING, ESCALATION, GOODBYE</li>
- * <li>SLOT_FILLING → SLOT_FILLING, CONFIRMATION, ESCALATION, GOODBYE</li
- * <li>CONFIRMATION → SLOT_FILLING, GOODBYE, ESCALATION</li>
- * <li>ESCALATION → GOODBYE</li>
- * <li>GOODBYE → (terminal state, no transitions)</li>
+ * <ul>
+ *   <li>{@code GREETING} → {@code INFO_QUERY}, {@code SLOT_FILLING}, {@code ESCALATION}, {@code GOODBYE}</li>
+ *   <li>{@code INFO_QUERY} → {@code INFO_QUERY} (follow-up query), {@code SLOT_FILLING}, {@code ESCALATION}, {@code GOODBYE}</li>
+ *   <li>{@code SLOT_FILLING} → {@code SLOT_FILLING} (more slots needed), {@code CONFIRMATION}, {@code ESCALATION}, {@code GOODBYE}</li>
+ *   <li>{@code CONFIRMATION} → {@code SLOT_FILLING} (user corrects data), {@code ESCALATION}, {@code GOODBYE}</li>
+ *   <li>{@code ESCALATION} → {@code GOODBYE}</li>
+ *   <li>{@code GOODBYE} — terminal state, no further transitions allowed</li>
+ * </ul>
  */
 public enum ConversationState {
     /**
