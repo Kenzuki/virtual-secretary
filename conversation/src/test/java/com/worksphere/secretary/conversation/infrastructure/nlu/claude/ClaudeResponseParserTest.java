@@ -392,6 +392,30 @@ class ClaudeResponseParserTest {
     }
 
     @Test
+    void parse_shouldHandleMalformedConfidenceInPartialExtraction() {
+        metrics.reset();
+        // Malformed JSON with a numeric-looking but unparseable confidence value.
+        // The regex [0-9.]+ captures "1.2.3"; without the fix Double.parseDouble would throw
+        // NumberFormatException and discard the already-extracted intent.
+        String partialJson = """
+                Some text before
+                { "intent": "GREETING", "confidence": 1.2.3, malformed field }
+                Some text after
+                """;
+
+        ChatResponse response = createChatResponse(partialJson);
+        Result<NLUResult> result = parser.parse(response);
+
+        assertTrue(result.isSuccess(), "Parse should succeed even with malformed confidence");
+        NLUResult nlu = result.getValue().orElseThrow();
+        assertEquals(IntentType.GREETING, nlu.intent().getType(),
+                "Intent must be preserved despite confidence parse failure");
+        assertEquals(0.3, nlu.confidence().asDouble(), 0.001,
+                "Confidence should fall back to 0.3 safe default");
+        assertEquals(1, metrics.getStats().partialSuccess());
+    }
+
+    @Test
     void parse_shouldUseFallbackForCompletelyMalformedResponse() {
         metrics.reset();
         String malformedResponse = "This is just plain text with no JSON at all";

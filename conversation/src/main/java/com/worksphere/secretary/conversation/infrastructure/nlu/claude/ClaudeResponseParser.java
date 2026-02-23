@@ -167,8 +167,14 @@ public class ClaudeResponseParser {
                 return Optional.empty();
             }
 
-            double confidence = confidenceStr != null ?
-                Double.parseDouble(confidenceStr) : 0.3;
+            double confidence = 0.3;
+            if (confidenceStr != null) {
+                try {
+                    confidence = Double.parseDouble(confidenceStr);
+                } catch (NumberFormatException e) {
+                    logger.debug("Unparseable confidence value '{}', using default 0.3", confidenceStr);
+                }
+            }
 
             // Build minimal result
             Intent mappedIntent = mapIntent(intent);
