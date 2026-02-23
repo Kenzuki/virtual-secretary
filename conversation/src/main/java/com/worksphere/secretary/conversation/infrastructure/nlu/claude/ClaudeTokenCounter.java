@@ -93,35 +93,11 @@ public class ClaudeTokenCounter {
         var metadata = response.getMetadata();
         var usage = metadata.getUsage();
 
-        // Extract token counts from Spring AI Usage object
-        // Note: Method names may vary by Spring AI version
-        Integer promptTokensInt = usage.getPromptTokens();
-        Integer outputTokensInt = null;
-        Integer totalTokensInt = usage.getTotalTokens();
-
-        // Try to get output/completion tokens (method name varies by version)
-        try {
-            // Try getGenerationTokens() first (newer versions)
-            var method = usage.getClass().getMethod("getGenerationTokens");
-            Object result = method.invoke(usage);
-            if (result instanceof Integer) {
-                outputTokensInt = (Integer) result;
-            } else if (result instanceof Long) {
-                outputTokensInt = ((Long) result).intValue();
-            }
-        } catch (Exception e) {
-            // Fallback: calculate from total - prompt
-            outputTokensInt = totalTokensInt - promptTokensInt;
-        }
-
-        long promptTokens = promptTokensInt;
-        long completionTokens = outputTokensInt != null ? outputTokensInt : 0;
-        long totalTokens = totalTokensInt;
-
+        // Spring AI 1.0.0-M6+ renamed getGenerationTokens() → getCompletionTokens()
         return new TokenUsage(
-                (int) promptTokens,
-                (int) completionTokens,
-                (int) totalTokens
+                usage.getPromptTokens(),
+                usage.getCompletionTokens(),
+                usage.getTotalTokens()
         );
     }
 

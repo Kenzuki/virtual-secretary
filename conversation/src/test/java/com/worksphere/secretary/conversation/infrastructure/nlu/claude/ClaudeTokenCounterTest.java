@@ -70,6 +70,7 @@ class ClaudeTokenCounterTest {
         when(response.getMetadata()).thenReturn(metadata);
         when(metadata.getUsage()).thenReturn(usage);
         when(usage.getPromptTokens()).thenReturn(100);
+        when(usage.getCompletionTokens()).thenReturn(50);
         when(usage.getTotalTokens()).thenReturn(150);
 
         TokenUsage result = tokenCounter.extractUsage(response);
@@ -114,6 +115,44 @@ class ClaudeTokenCounterTest {
         int remaining = tokenCounter.tokensRemaining(used);
 
         assertThat(remaining).isEqualTo(0);
+    }
+
+    @Test
+    void shouldExtractUsageUsingCompletionTokensDirectly() {
+        ChatResponse response = mock(ChatResponse.class);
+        ChatResponseMetadata metadata = mock(ChatResponseMetadata.class);
+        Usage usage = mock(Usage.class);
+
+        when(response.getMetadata()).thenReturn(metadata);
+        when(metadata.getUsage()).thenReturn(usage);
+        when(usage.getPromptTokens()).thenReturn(100);
+        when(usage.getCompletionTokens()).thenReturn(75);
+        when(usage.getTotalTokens()).thenReturn(175);
+
+        TokenUsage result = tokenCounter.extractUsage(response);
+
+        assertThat(result.promptTokens()).isEqualTo(100);
+        assertThat(result.completionTokens()).isEqualTo(75);
+        assertThat(result.totalTokens()).isEqualTo(175);
+    }
+
+    @Test
+    void shouldHandleNullTokenCountsGracefully() {
+        ChatResponse response = mock(ChatResponse.class);
+        ChatResponseMetadata metadata = mock(ChatResponseMetadata.class);
+        Usage usage = mock(Usage.class);
+
+        when(response.getMetadata()).thenReturn(metadata);
+        when(metadata.getUsage()).thenReturn(usage);
+        when(usage.getPromptTokens()).thenReturn(0);
+        when(usage.getCompletionTokens()).thenReturn(0);
+        when(usage.getTotalTokens()).thenReturn(0);
+
+        TokenUsage result = tokenCounter.extractUsage(response);
+
+        assertThat(result.promptTokens()).isEqualTo(0);
+        assertThat(result.completionTokens()).isEqualTo(0);
+        assertThat(result.totalTokens()).isEqualTo(0);
     }
 
     @Test
