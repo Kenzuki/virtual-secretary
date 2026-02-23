@@ -8,9 +8,15 @@ import com.worksphere.secretary.domain.core.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -366,5 +372,31 @@ class ConversationTest {
         assertThat(turns.get(0).getSequenceNumber()).isEqualTo(0);
         assertThat(turns.get(1).getSequenceNumber()).isEqualTo(1);
         assertThat(turns.get(2).getSequenceNumber()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldNotProduceDuplicateSequenceNumbersUnderConcurrency() throws Exception {
+        Conversation conversation = Conversation.start(tenantId, callerId);
+        Intent intent = Intent.of(IntentType.GREETING);
+        Confidence confidence = Confidence.high();
+        int threads = 10;
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+            List<Future<?>> futures = new ArrayList<>();
+
+            for (int i = 0; i < threads; i++) {
+                futures.add(executor.submit(() ->
+                        conversation.addUserTurn("test", intent, Map.of(), confidence)
+                ));
+            }
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+
+            List<Integer> sequences = conversation.getTurns().stream()
+                    .map(Turn::getSequenceNumber)
+                    .sorted()
+                    .toList();
+            List<Integer> expected = IntStream.range(0, threads).boxed().toList();
+            assertThat(sequences).isEqualTo(expected);
+        }
     }
 }

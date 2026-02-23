@@ -56,7 +56,8 @@ public class Conversation extends AggregateRoot<UUID> {
     })
     private Intent currentIntent;
 
-    private int turnSequence = 0;
+    @Version
+    private long version;
 
     protected Conversation() {
         super();
@@ -177,7 +178,7 @@ public class Conversation extends AggregateRoot<UUID> {
      * @param confidence the intent confidence
      * @return Result with this conversation if successful
      */
-    public Result<Conversation> addUserTurn(
+    public synchronized Result<Conversation> addUserTurn(
             String transcript,
             Intent intent,
             Map<String, String> extractedSlots,
@@ -193,7 +194,7 @@ public class Conversation extends AggregateRoot<UUID> {
         Turn turn = Turn.user(
                 this.getId(),
                 this.tenantId,
-                turnSequence++,
+                turns.size(),
                 transcript,
                 intent,
                 extractedSlots,
@@ -232,7 +233,7 @@ public class Conversation extends AggregateRoot<UUID> {
      * @param response the assistant's response
      * @return Result with this conversation if successful
      */
-    public Result<Conversation> addAssistantTurn(String response) {
+    public synchronized Result<Conversation> addAssistantTurn(String response) {
         if (response == null || response.isBlank()) {
             return Result.failure("Response cannot be null or blank");
         }
@@ -243,7 +244,7 @@ public class Conversation extends AggregateRoot<UUID> {
         Turn turn = Turn.assistant(
                 this.getId(),
                 this.tenantId,
-                turnSequence++,
+                turns.size(),
                 response
         );
 
