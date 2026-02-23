@@ -22,6 +22,9 @@ public record UserId(UUID value) implements ValueObject {
     }
 
     public static UserId of(String value) {
+        if (value == null) {
+            throw new ValidationException("UserId cannot be null");
+        }
         try {
             return new UserId(UUID.fromString(value));
         } catch (IllegalArgumentException e) {

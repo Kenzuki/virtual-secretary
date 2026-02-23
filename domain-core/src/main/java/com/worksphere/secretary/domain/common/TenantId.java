@@ -22,6 +22,9 @@ public record TenantId(UUID value) implements ValueObject {
     }
 
     public static TenantId of(String value) {
+        if (value == null) {
+            throw new ValidationException("TenantId cannot be null");
+        }
         try {
             return new TenantId(UUID.fromString(value));
         } catch (IllegalArgumentException e) {

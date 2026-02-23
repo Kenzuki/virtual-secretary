@@ -47,6 +47,14 @@ class TenantIdTest {
     }
 
     @Test
+    @DisplayName("should throw ValidationException for null String")
+    void shouldThrowForNullString() {
+        assertThatThrownBy(() -> TenantId.of((String) null))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("TenantId cannot be null");
+    }
+
+    @Test
     @DisplayName("should throw ValidationException for invalid UUID string")
     void shouldThrowForInvalidUuidString() {
         assertThatThrownBy(() -> TenantId.of("not-a-uuid"))
