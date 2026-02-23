@@ -279,7 +279,7 @@ public class Conversation extends AggregateRoot<UUID> {
      * @param count the number of recent turns to retrieve
      * @return list of recent turns (may be fewer than count if conversation is short)
      */
-    public List<Turn> getRecentTurns(int count) {
+    public synchronized List<Turn> getRecentTurns(int count) {
         if (count <= 0) {
             return Collections.emptyList();
         }
