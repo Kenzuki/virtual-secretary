@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.integration;
 
+import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -45,7 +46,8 @@ class ConversationOrchestratorIntegrationTest {
         orchestrator = new DefaultConversationOrchestrator(
             slotFillingEngine,
             clarificationStrategy,
-            slotValidator
+            slotValidator,
+            new ConversationProperties()
         );
 
         tenantId = TenantId.generate();

@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
 import com.worksphere.secretary.domain.core.Result;
@@ -28,10 +29,12 @@ class DefaultConversationOrchestratorTest {
         slotFillingEngine = mock(SlotFillingEngine.class);
         clarificationStrategy = mock(ClarificationStrategy.class);
         slotValidator = mock(SlotValidator.class);
+        ConversationProperties properties = new ConversationProperties();
         orchestrator = new DefaultConversationOrchestrator(
             slotFillingEngine,
             clarificationStrategy,
-            slotValidator
+            slotValidator,
+            properties
         );
     }
 

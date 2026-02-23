@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
 import com.worksphere.secretary.domain.core.Result;
@@ -12,7 +13,8 @@ import java.util.Objects;
  * Default implementation of ConversationOrchestrator.
  * <p>
  * Core orchestration logic:
- * 1. Check confidence level (< 0.3 = escalate, 0.3-0.5 = clarify)
+ * 1. Check confidence level (below conversation.confidence.very-low-threshold = escalate,
+ *    between very-low-threshold and conversation.confidence.low-threshold = clarify)
  * 2. Handle terminal intents (GOODBYE, ESCALATE)
  * 3. Handle informational intents (GREETING, INFO_QUERY)
  * 4. Manage slot-filling flow for booking-related intents
@@ -23,19 +25,18 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
     private final SlotFillingEngine slotFillingEngine;
     private final ClarificationStrategy clarificationStrategy;
     private final SlotValidator slotValidator;
-
-    // Confidence thresholds
-    private static final double VERY_LOW_CONFIDENCE_THRESHOLD = 0.3;
-    private static final double LOW_CONFIDENCE_THRESHOLD = 0.5;
+    private final ConversationProperties properties;
 
     public DefaultConversationOrchestrator(
         SlotFillingEngine slotFillingEngine,
         ClarificationStrategy clarificationStrategy,
-        SlotValidator slotValidator
+        SlotValidator slotValidator,
+        ConversationProperties properties
     ) {
         this.slotFillingEngine = Objects.requireNonNull(slotFillingEngine, "SlotFillingEngine cannot be null");
         this.clarificationStrategy = Objects.requireNonNull(clarificationStrategy, "ClarificationStrategy cannot be null");
         this.slotValidator = Objects.requireNonNull(slotValidator, "SlotValidator cannot be null");
+        this.properties = Objects.requireNonNull(properties, "ConversationProperties cannot be null");
     }
 
     @Override
@@ -64,13 +65,13 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         }
 
         // Step 2: Check confidence level
-        if (confidence.asDouble() < VERY_LOW_CONFIDENCE_THRESHOLD) {
+        if (confidence.asDouble() < properties.getVeryLowThreshold()) {
             return Result.success(OrchestrationResult.escalate(
                 "I'm having difficulty understanding. "
             ));
         }
 
-        if (confidence.asDouble() < LOW_CONFIDENCE_THRESHOLD) {
+        if (confidence.asDouble() < properties.getLowThreshold()) {
             // If LLM provided specific slots needing clarification, use those
             if (!needsClarification.isEmpty()) {
                 String firstSlot = needsClarification.getFirst();

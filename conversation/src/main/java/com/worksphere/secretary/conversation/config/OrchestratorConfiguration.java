@@ -30,12 +30,14 @@ public class OrchestratorConfiguration {
     public ConversationOrchestrator conversationOrchestrator(
         SlotFillingEngine slotFillingEngine,
         ClarificationStrategy clarificationStrategy,
-        SlotValidator slotValidator
+        SlotValidator slotValidator,
+        ConversationProperties conversationProperties
     ) {
         return new DefaultConversationOrchestrator(
             slotFillingEngine,
             clarificationStrategy,
-            slotValidator
+            slotValidator,
+            conversationProperties
         );
     }
 
