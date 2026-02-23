@@ -4,7 +4,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Registry and executor for conversation actions.
@@ -21,23 +25,39 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ActionExecutor {
     private static final Logger logger = LoggerFactory.getLogger(ActionExecutor.class);
+    private static final long DEFAULT_TIMEOUT_SECONDS = 30L;
 
     private final Map<String, Action<?>> actionRegistry;
+    private final long timeoutSeconds;
 
     /**
-     * Creates a new ActionExecutor with an empty registry.
+     * Creates a new ActionExecutor with an empty registry and default timeout.
      */
     public ActionExecutor() {
-        this.actionRegistry = new ConcurrentHashMap<>();
+        this(List.of(), DEFAULT_TIMEOUT_SECONDS);
     }
 
     /**
-     * Creates a new ActionExecutor with pre-registered actions.
+     * Creates a new ActionExecutor with pre-registered actions and default timeout.
      *
      * @param actions the actions to register
      */
     public ActionExecutor(List<Action<?>> actions) {
-        this();
+        this(actions, DEFAULT_TIMEOUT_SECONDS);
+    }
+
+    /**
+     * Creates a new ActionExecutor with pre-registered actions and a custom timeout.
+     *
+     * @param actions        the actions to register
+     * @param timeoutSeconds maximum seconds an action may run before being cancelled
+     */
+    public ActionExecutor(List<Action<?>> actions, long timeoutSeconds) {
+        if (timeoutSeconds <= 0) {
+            throw new IllegalArgumentException("timeoutSeconds must be positive, got: " + timeoutSeconds);
+        }
+        this.timeoutSeconds = timeoutSeconds;
+        this.actionRegistry = new ConcurrentHashMap<>();
         if (actions != null) {
             actions.forEach(this::registerAction);
         }
@@ -146,10 +166,15 @@ public class ActionExecutor {
             return ActionResult.failure("Action '" + actionName + "' cannot be executed: preconditions not met");
         }
 
-        // Execute the action
+        // Execute the action with a timeout to prevent thread exhaustion
         try {
-            logger.info("Executing action '{}' for tenant '{}'", actionName, context.tenantId());
-            ActionResult<?> result = action.execute(context);
+            logger.info("Executing action '{}' for tenant '{}' (timeout: {}s)",
+                actionName, context.tenantId(), timeoutSeconds);
+
+            ActionResult<?> result = CompletableFuture
+                .supplyAsync(() -> action.execute(context))
+                .orTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .join();
 
             if (result.isSuccess()) {
                 logger.info("Action '{}' completed successfully", actionName);
@@ -159,9 +184,16 @@ public class ActionExecutor {
 
             return (ActionResult<T>) result;
 
-        } catch (Exception e) {
-            logger.error("Exception during execution of action '{}': {}", actionName, e.getMessage(), e);
-            return ActionResult.failure("Action execution failed: " + e.getMessage());
+        } catch (CompletionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof TimeoutException) {
+                logger.error("Action '{}' timed out after {}s — external service did not respond",
+                    actionName, timeoutSeconds);
+                return ActionResult.failure(
+                    "Action '" + actionName + "' timed out after " + timeoutSeconds + "s");
+            }
+            logger.error("Exception during execution of action '{}': {}", actionName, cause.getMessage(), cause);
+            return ActionResult.failure("Action execution failed: " + cause.getMessage());
         }
     }
 

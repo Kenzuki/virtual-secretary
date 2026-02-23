@@ -5,8 +5,12 @@ import com.worksphere.secretary.domain.common.TenantId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Timeout;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -264,5 +268,52 @@ class ActionExecutorTest {
         public ActionResult<String> execute(ActionContext context) {
             throw new RuntimeException("Intentional failure for testing");
         }
+    }
+
+    private static class SlowAction implements Action<String> {
+        private final long sleepMillis;
+
+        SlowAction(long sleepMillis) {
+            this.sleepMillis = sleepMillis;
+        }
+
+        @Override
+        public String getName() {
+            return "SLOW_ACTION";
+        }
+
+        @Override
+        public ActionResult<String> execute(ActionContext context) {
+            try {
+                Thread.sleep(sleepMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return ActionResult.success("Completed after delay");
+        }
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    void shouldReturnFailureWhenActionExceedsTimeout() {
+        // Given - executor with 1s timeout; action sleeps 3s
+        ActionExecutor timedExecutor = new ActionExecutor(List.of(), 1L);
+        timedExecutor.registerAction(new SlowAction(3_000));
+
+        // When
+        long startMs = System.currentTimeMillis();
+        ActionResult<String> result = timedExecutor.execute("SLOW_ACTION", testContext);
+        long elapsedMs = System.currentTimeMillis() - startMs;
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getErrorMessage())
+            .isPresent()
+            .get()
+            .asString()
+            .containsIgnoringCase("timed out")
+            .contains("SLOW_ACTION")
+            .contains("1s");
+        assertThat(elapsedMs).isLessThan(2_500L);
     }
 }

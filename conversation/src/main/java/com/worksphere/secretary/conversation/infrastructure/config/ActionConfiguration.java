@@ -14,6 +14,7 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -33,6 +34,9 @@ import java.util.List;
 public class ActionConfiguration {
 
     private static final Logger logger = LoggerFactory.getLogger(ActionConfiguration.class);
+
+    @Value("${conversation.action.timeout-seconds:30}")
+    private long actionTimeoutSeconds;
 
     /**
      * Creates the TransferHumanAction bean.
@@ -108,7 +112,7 @@ public class ActionConfiguration {
             createBookingAction
         );
 
-        ActionExecutor executor = new ActionExecutor(actions);
+        ActionExecutor executor = new ActionExecutor(actions, actionTimeoutSeconds);
 
         logger.info("ActionExecutor initialized with {} actions: {}",
             executor.getActionCount(),
