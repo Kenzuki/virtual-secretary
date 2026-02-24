@@ -168,9 +168,23 @@ class OAuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("hasActiveConnection should return true when token exists")
-    void hasActiveConnectionShouldReturnTrueWhenTokenExists() {
-        when(tokenRepository.existsForTenant(tenantId, provider)).thenReturn(true);
+    @DisplayName("hasActiveConnection should return false when no token exists")
+    void hasActiveConnectionShouldReturnFalseWhenNoToken() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.empty());
+
+        boolean result = service.hasActiveConnection(tenantId, provider);
+
+        assertThat(result).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasActiveConnection should return true when token is not expired")
+    void hasActiveConnectionShouldReturnTrueWhenTokenIsValid() {
+        OAuthToken validToken = new OAuthToken(
+                tenantId, provider, "access-token", "refresh-token",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(validToken));
 
         boolean result = service.hasActiveConnection(tenantId, provider);
 
@@ -178,9 +192,27 @@ class OAuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("hasActiveConnection should return false when no token exists")
-    void hasActiveConnectionShouldReturnFalseWhenNoToken() {
-        when(tokenRepository.existsForTenant(tenantId, provider)).thenReturn(false);
+    @DisplayName("hasActiveConnection should return true when token is expired but has refresh token")
+    void hasActiveConnectionShouldReturnTrueWhenExpiredWithRefreshToken() {
+        OAuthToken expiredWithRefresh = new OAuthToken(
+                tenantId, provider, "access-token", "refresh-token",
+                Instant.now().minusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(expiredWithRefresh));
+
+        boolean result = service.hasActiveConnection(tenantId, provider);
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    @DisplayName("hasActiveConnection should return false when token is expired and has no refresh token")
+    void hasActiveConnectionShouldReturnFalseWhenExpiredWithoutRefreshToken() {
+        OAuthToken expiredNoRefresh = new OAuthToken(
+                tenantId, provider, "access-token", null,
+                Instant.now().minusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(expiredNoRefresh));
 
         boolean result = service.hasActiveConnection(tenantId, provider);
 

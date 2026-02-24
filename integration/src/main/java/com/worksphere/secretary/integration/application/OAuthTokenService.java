@@ -243,7 +243,9 @@ public class OAuthTokenService {
      * Checks if a tenant has an active OAuth connection.
      */
     public boolean hasActiveConnection(TenantId tenantId, CalendarProvider provider) {
-        return tokenRepository.existsForTenant(tenantId, provider);
+        return tokenRepository.findByTenantIdAndProvider(tenantId, provider)
+            .map(token -> !token.isExpired(0) || token.getRefreshToken() != null)
+            .orElse(false);
     }
 
     /**
