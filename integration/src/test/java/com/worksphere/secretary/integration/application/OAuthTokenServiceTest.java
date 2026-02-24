@@ -243,12 +243,13 @@ class OAuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("refreshAccessToken should preserve existing refresh token when Google omits it")
-    void refreshAccessTokenShouldPreserveExistingRefreshTokenWhenGoogleOmitsIt() {
+    @DisplayName("getValidAccessToken should preserve existing refresh token when Google omits it")
+    void getValidAccessTokenShouldPreserveExistingRefreshTokenWhenGoogleOmitsIt() {
         OAuthToken token = new OAuthToken(
                 tenantId, provider, "old-access-token", "original-refresh-token",
                 Instant.now().plusSeconds(60), "calendar"
         );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(token));
 
         GoogleTokenApiResponse apiResponse = new GoogleTokenApiResponse("new-access-token", null, 3600L, null);
         // refresh_token deliberately absent — Google's normal behaviour on refresh
@@ -256,7 +257,7 @@ class OAuthTokenServiceTest {
                 .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
 
-        Result<String> result = service.refreshAccessToken(token);
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getValue()).isPresent();
@@ -265,33 +266,35 @@ class OAuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("refreshAccessToken should update refresh token when Google returns a new one")
-    void refreshAccessTokenShouldUpdateRefreshTokenWhenGoogleReturnsNewOne() {
+    @DisplayName("getValidAccessToken should update refresh token when Google returns a new one")
+    void getValidAccessTokenShouldUpdateRefreshTokenWhenGoogleReturnsNewOne() {
         OAuthToken token = new OAuthToken(
                 tenantId, provider, "old-access-token", "old-refresh-token",
                 Instant.now().plusSeconds(60), "calendar"
         );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(token));
 
         GoogleTokenApiResponse apiResponse = new GoogleTokenApiResponse("new-access-token", "new-refresh-token", 3600L, null);
         when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(GoogleTokenApiResponse.class)))
                 .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
 
-        Result<String> result = service.refreshAccessToken(token);
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(token.getRefreshToken()).isEqualTo("new-refresh-token");
     }
 
     @Test
-    @DisplayName("refreshAccessToken should return failure when token has no refresh token")
-    void refreshAccessTokenShouldReturnFailureWhenTokenHasNoRefreshToken() {
+    @DisplayName("getValidAccessToken should return failure when token has no refresh token")
+    void getValidAccessTokenShouldReturnFailureWhenTokenHasNoRefreshToken() {
         OAuthToken token = new OAuthToken(
                 tenantId, provider, "access-token", null,
                 Instant.now().plusSeconds(60), "calendar"
         );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(token));
 
-        Result<String> result = service.refreshAccessToken(token);
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isPresent();

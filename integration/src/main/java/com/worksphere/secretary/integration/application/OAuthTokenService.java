@@ -106,8 +106,7 @@ public class OAuthTokenService {
     /**
      * Refreshes an expired access token using the refresh token.
      */
-    @Transactional
-    public Result<String> refreshAccessToken(OAuthToken token) {
+    private Result<String> refreshAccessToken(OAuthToken token) {
         if (token.getRefreshToken() == null) {
             logger.error("No refresh token available for tenant={}, provider={}",
                 token.getTenantId(), token.getProvider());
