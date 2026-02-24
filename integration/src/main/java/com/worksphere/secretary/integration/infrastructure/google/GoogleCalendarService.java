@@ -1,5 +1,6 @@
 package com.worksphere.secretary.integration.infrastructure.google;
 
+import com.google.api.client.googleapis.json.GoogleJsonResponseException;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.client.util.DateTime;
@@ -182,11 +183,14 @@ public class GoogleCalendarService implements CalendarIntegration {
 
             return Result.success(domainEvent);
 
-        } catch (IOException e) {
+        } catch (GoogleJsonResponseException e) {
             logger.error("Failed to update event ID={} for tenant={}", eventId, tenantId, e);
-            if (e.getMessage() != null && e.getMessage().contains("404")) {
+            if (e.getStatusCode() == 404) {
                 return Result.failure("Event not found");
             }
+            return Result.failure("Failed to update event: " + e.getMessage());
+        } catch (IOException e) {
+            logger.error("Failed to update event ID={} for tenant={}", eventId, tenantId, e);
             return Result.failure("Failed to update event: " + e.getMessage());
         } catch (Exception e) {
             logger.error("Unexpected error updating event ID={} for tenant={}", eventId, tenantId, e);
@@ -217,11 +221,14 @@ public class GoogleCalendarService implements CalendarIntegration {
 
             return Result.success(null);
 
-        } catch (IOException e) {
+        } catch (GoogleJsonResponseException e) {
             logger.error("Failed to delete event ID={} for tenant={}", eventId, tenantId, e);
-            if (e.getMessage() != null && e.getMessage().contains("404")) {
+            if (e.getStatusCode() == 404) {
                 return Result.failure("Event not found");
             }
+            return Result.failure("Failed to delete event: " + e.getMessage());
+        } catch (IOException e) {
+            logger.error("Failed to delete event ID={} for tenant={}", eventId, tenantId, e);
             return Result.failure("Failed to delete event: " + e.getMessage());
         } catch (Exception e) {
             logger.error("Unexpected error deleting event ID={} for tenant={}", eventId, tenantId, e);
@@ -254,11 +261,14 @@ public class GoogleCalendarService implements CalendarIntegration {
 
             return Result.success(domainEvent);
 
-        } catch (IOException e) {
+        } catch (GoogleJsonResponseException e) {
             logger.error("Failed to retrieve event ID={} for tenant={}", eventId, tenantId, e);
-            if (e.getMessage() != null && e.getMessage().contains("404")) {
+            if (e.getStatusCode() == 404) {
                 return Result.failure("Event not found");
             }
+            return Result.failure("Failed to retrieve event: " + e.getMessage());
+        } catch (IOException e) {
+            logger.error("Failed to retrieve event ID={} for tenant={}", eventId, tenantId, e);
             return Result.failure("Failed to retrieve event: " + e.getMessage());
         } catch (Exception e) {
             logger.error("Unexpected error retrieving event ID={} for tenant={}", eventId, tenantId, e);
