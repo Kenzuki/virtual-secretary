@@ -34,6 +34,11 @@ public class OpenAIEmbeddingService implements EmbeddingService {
 
     private static final Logger logger = LoggerFactory.getLogger(OpenAIEmbeddingService.class);
     private static final String OPENAI_EMBEDDINGS_URL = "https://api.openai.com/v1/embeddings";
+    private static final Map<String, Integer> MODEL_DIMENSIONS = Map.of(
+            "text-embedding-3-small", 1536,
+            "text-embedding-3-large", 3072,
+            "text-embedding-ada-002", 1536
+    );
 
     private final RestTemplate restTemplate;
     private final OpenAIProperties properties;
@@ -195,9 +200,14 @@ public class OpenAIEmbeddingService implements EmbeddingService {
 
     @Override
     public int getEmbeddingDimensions() {
-        // text-embedding-3-small: 1536 dimensions
-        // text-embedding-3-large: 3072 dimensions
-        return properties.getEmbeddingModel().contains("large") ? 3072 : 1536;
+        String model = properties.getEmbeddingModel();
+        Integer dimensions = MODEL_DIMENSIONS.get(model);
+        if (dimensions == null) {
+            throw new IllegalArgumentException(
+                    "Unknown OpenAI embedding model: '" + model + "'. Known models: " + MODEL_DIMENSIONS.keySet()
+            );
+        }
+        return dimensions;
     }
 
     @Override

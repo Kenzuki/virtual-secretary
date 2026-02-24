@@ -127,4 +127,31 @@ class EmbeddingProviderSwitchingTest {
             assertThat(service).isInstanceOf(OpenAIEmbeddingService.class);
         }
     }
+
+    @SpringBootTest(classes = {
+            EmbeddingServiceConfiguration.class,
+            LocalEmbeddingConfiguration.class,
+            LocalEmbeddingProperties.class,
+            OllamaEmbeddingClient.class,
+            LocalEmbeddingService.class,
+            OpenAIConfiguration.class,
+            OpenAIProperties.class,
+            OpenAIEmbeddingService.class
+    })
+    @TestPropertySource(properties = {
+            "embedding.provider=OPENAI",
+            "openai.api-key=test-key",
+            "openai.embedding-model=text-embedding-3-large"
+    })
+    static class LargeModelTest {
+
+        @Autowired
+        private ApplicationContext context;
+
+        @Test
+        void shouldReturn3072Dimensions_ForLargeModel() {
+            EmbeddingService service = context.getBean(EmbeddingService.class);
+            assertThat(service.getEmbeddingDimensions()).isEqualTo(3072);
+        }
+    }
 }
