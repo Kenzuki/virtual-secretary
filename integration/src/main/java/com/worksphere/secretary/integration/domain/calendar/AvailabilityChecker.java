@@ -119,7 +119,6 @@ public class AvailabilityChecker {
             slots.addAll(generateSlotsForDay(
                 dayStart,
                 dayEnd,
-                closeInstant,
                 serviceDurationMinutes,
                 slotIntervalMinutes
             ));
@@ -134,7 +133,6 @@ public class AvailabilityChecker {
     private static List<TimeSlot> generateSlotsForDay(
         Instant dayStart,
         Instant dayEnd,
-        Instant closeInstant,
         int serviceDurationMinutes,
         int slotIntervalMinutes
     ) {
@@ -144,12 +142,8 @@ public class AvailabilityChecker {
         while (currentSlotStart.isBefore(dayEnd)) {
             Instant slotEnd = currentSlotStart.plus(serviceDurationMinutes, ChronoUnit.MINUTES);
 
-            // Check if slot fits within business hours (must end before close time)
-            if (slotEnd.isAfter(closeInstant)) {
-                break;
-            }
-
-            // Check if slot fits within the query range
+            // dayEnd = min(closeInstant, queryEnd), so this single check covers both
+            // "slot exceeds business hours" and "slot exceeds query range"
             if (slotEnd.isAfter(dayEnd)) {
                 break;
             }
