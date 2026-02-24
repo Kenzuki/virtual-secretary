@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -34,15 +35,21 @@ public class GoogleCalendarService implements CalendarIntegration {
     private final OAuthTokenService tokenService;
     private final GoogleCalendarMapper mapper;
     private final GoogleCalendarProperties properties;
+    private final NetHttpTransport httpTransport;
+    // One Calendar instance per access token. Stale entries after token rotation are
+    // negligible (bounded by tenant count) and naturally displaced by new entries.
+    private final ConcurrentHashMap<String, Calendar> calendarCache = new ConcurrentHashMap<>();
 
     public GoogleCalendarService(
             OAuthTokenService tokenService,
             GoogleCalendarMapper mapper,
-            GoogleCalendarProperties properties
+            GoogleCalendarProperties properties,
+            NetHttpTransport httpTransport
     ) {
         this.tokenService = tokenService;
         this.mapper = mapper;
         this.properties = properties;
+        this.httpTransport = httpTransport;
     }
 
     @Override
@@ -62,7 +69,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
 
             FreeBusyRequest freeBusyRequest = new FreeBusyRequest()
                 .setTimeMin(new DateTime(startTime.toEpochMilli()))
@@ -109,7 +116,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
             Event googleEvent = mapper.toGoogleEvent(request);
 
             Event createdEvent = service.events()
@@ -154,7 +161,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
 
             // First, retrieve the existing event
             Event existingEvent = service.events()
@@ -200,7 +207,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
 
             service.events()
                 .delete(properties.defaultCalendarId(), eventId)
@@ -235,7 +242,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
 
             Event googleEvent = service.events()
                 .get(properties.defaultCalendarId(), eventId)
@@ -276,7 +283,7 @@ public class GoogleCalendarService implements CalendarIntegration {
             String accessToken = tokenResult.getValue().orElseThrow(
                 () -> new IllegalStateException("Success result has no value")
             );
-            Calendar service = createCalendarService(accessToken);
+            Calendar service = getOrCreateCalendarService(accessToken);
 
             Events events = service.events()
                 .list(properties.defaultCalendarId())
@@ -305,15 +312,18 @@ public class GoogleCalendarService implements CalendarIntegration {
     }
 
     /**
-     * Creates a Google Calendar service instance with the provided access token.
+     * Returns a cached Calendar service instance for the given access token,
+     * creating one on first use. The shared NetHttpTransport enables HTTP connection reuse.
      */
-    private Calendar createCalendarService(String accessToken) {
-        return new Calendar.Builder(
-            new NetHttpTransport(),
-            GsonFactory.getDefaultInstance(),
-            new GoogleAuthCredential(accessToken)
-        )
-            .setApplicationName(APPLICATION_NAME)
-            .build();
+    private Calendar getOrCreateCalendarService(String accessToken) {
+        return calendarCache.computeIfAbsent(accessToken, token ->
+            new Calendar.Builder(
+                httpTransport,
+                GsonFactory.getDefaultInstance(),
+                new GoogleAuthCredential(token)
+            )
+                .setApplicationName(APPLICATION_NAME)
+                .build()
+        );
     }
 }

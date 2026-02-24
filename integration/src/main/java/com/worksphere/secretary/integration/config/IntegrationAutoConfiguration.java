@@ -1,5 +1,6 @@
 package com.worksphere.secretary.integration.config;
 
+import com.google.api.client.http.javanet.NetHttpTransport;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
@@ -32,5 +33,10 @@ public class IntegrationAutoConfiguration {
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(10000);
         return new RestTemplate(factory);
+    }
+
+    @Bean
+    public NetHttpTransport googleNetHttpTransport() {
+        return new NetHttpTransport();
     }
 }
