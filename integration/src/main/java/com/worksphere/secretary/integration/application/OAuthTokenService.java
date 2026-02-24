@@ -31,6 +31,7 @@ public class OAuthTokenService {
 
     private static final Logger logger = LoggerFactory.getLogger(OAuthTokenService.class);
     private static final String GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+    private static final String GOOGLE_REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
 
     private final OAuthTokenRepository tokenRepository;
     private final GoogleOAuthProperties oAuthProperties;
@@ -179,16 +180,62 @@ public class OAuthTokenService {
 
     /**
      * Revokes OAuth access for a tenant.
+     * Also calls Google's token revocation endpoint (best-effort — local deletion always proceeds).
      */
     @Transactional
     public Result<Void> revokeAccess(TenantId tenantId, CalendarProvider provider) {
         try {
+            Optional<OAuthToken> tokenOpt = tokenRepository.findByTenantIdAndProvider(tenantId, provider);
+            tokenOpt.ifPresent(this::revokeTokenOnGoogle);
+
             tokenRepository.deleteByTenantIdAndProvider(tenantId, provider);
             logger.info("Revoked OAuth access for tenant={}, provider={}", tenantId, provider);
             return Result.success(null);
         } catch (Exception e) {
             logger.error("Failed to revoke OAuth access for tenant={}, provider={}", tenantId, provider, e);
             return Result.failure("Failed to revoke access: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Calls Google's token revocation endpoint (best-effort — errors are logged, not propagated).
+     * Prefers revoking the refresh token; falls back to the access token.
+     */
+    private void revokeTokenOnGoogle(OAuthToken token) {
+        String tokenToRevoke = token.getRefreshToken() != null
+                ? token.getRefreshToken()
+                : token.getAccessToken();
+
+        if (tokenToRevoke == null) {
+            logger.warn("No token available to revoke on Google for tenant={}", token.getTenantId());
+            return;
+        }
+
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+            MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+            body.add("token", tokenToRevoke);
+
+            HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
+
+            ResponseEntity<Void> response = restTemplate.exchange(
+                    GOOGLE_REVOKE_ENDPOINT,
+                    HttpMethod.POST,
+                    request,
+                    Void.class
+            );
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                logger.info("Successfully revoked token on Google for tenant={}", token.getTenantId());
+            } else {
+                logger.warn("Unexpected status {} when revoking token on Google for tenant={}",
+                        response.getStatusCode(), token.getTenantId());
+            }
+        } catch (Exception e) {
+            logger.warn("Failed to revoke token on Google for tenant={} (proceeding with local deletion): {}",
+                    token.getTenantId(), e.getMessage());
         }
     }
 

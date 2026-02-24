@@ -118,11 +118,52 @@ class OAuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("revokeAccess should delete token from repository")
+    @DisplayName("revokeAccess should revoke token on Google and delete from repository")
     void revokeAccessShouldDeleteToken() {
+        OAuthToken token = new OAuthToken(
+                tenantId, provider, "access-token", "refresh-token",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(token));
+        when(restTemplate.exchange(eq("https://oauth2.googleapis.com/revoke"), eq(HttpMethod.POST),
+                any(HttpEntity.class), eq(Void.class)))
+                .thenReturn(new ResponseEntity<>(HttpStatus.OK));
+
         Result<Void> result = service.revokeAccess(tenantId, provider);
 
         assertThat(result.isSuccess()).isTrue();
+        verify(restTemplate).exchange(eq("https://oauth2.googleapis.com/revoke"), eq(HttpMethod.POST),
+                any(HttpEntity.class), eq(Void.class));
+        verify(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
+    }
+
+    @Test
+    @DisplayName("revokeAccess should still delete locally when Google revocation fails")
+    void revokeAccessShouldStillDeleteLocallyWhenGoogleRevocationFails() {
+        OAuthToken token = new OAuthToken(
+                tenantId, provider, "access-token", "refresh-token",
+                Instant.now().plusSeconds(3600), "calendar"
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.of(token));
+        when(restTemplate.exchange(eq("https://oauth2.googleapis.com/revoke"), eq(HttpMethod.POST),
+                any(HttpEntity.class), eq(Void.class)))
+                .thenThrow(new RuntimeException("Google unavailable"));
+
+        Result<Void> result = service.revokeAccess(tenantId, provider);
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
+    }
+
+    @Test
+    @DisplayName("revokeAccess should succeed without calling Google when no token exists")
+    void revokeAccessShouldSucceedWhenNoTokenExists() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.empty());
+
+        Result<Void> result = service.revokeAccess(tenantId, provider);
+
+        assertThat(result.isSuccess()).isTrue();
+        verifyNoInteractions(restTemplate);
         verify(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
     }
 
@@ -162,6 +203,7 @@ class OAuthTokenServiceTest {
     @Test
     @DisplayName("revokeAccess should return failure when repository throws exception")
     void revokeAccessShouldReturnFailureOnException() {
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider)).thenReturn(Optional.empty());
         doThrow(new RuntimeException("DB error"))
                 .when(tokenRepository).deleteByTenantIdAndProvider(tenantId, provider);
 
