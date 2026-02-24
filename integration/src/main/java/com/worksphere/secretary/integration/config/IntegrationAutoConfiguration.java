@@ -2,9 +2,12 @@ package com.worksphere.secretary.integration.config;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * Auto-configuration for the integration module.
@@ -22,4 +25,12 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     GoogleCalendarProperties.class
 })
 public class IntegrationAutoConfiguration {
+
+    @Bean
+    public RestTemplate googleOAuthRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(10000);
+        return new RestTemplate(factory);
+    }
 }

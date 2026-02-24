@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
@@ -36,13 +37,9 @@ public class OAuthTokenService {
     private final RestTemplate restTemplate;
 
     @Autowired
-    public OAuthTokenService(OAuthTokenRepository tokenRepository, GoogleOAuthProperties oAuthProperties) {
-        this(tokenRepository, oAuthProperties, new RestTemplate());
-    }
-
-    OAuthTokenService(OAuthTokenRepository tokenRepository,
-                      GoogleOAuthProperties oAuthProperties,
-                      RestTemplate restTemplate) {
+    public OAuthTokenService(OAuthTokenRepository tokenRepository,
+                             GoogleOAuthProperties oAuthProperties,
+                             @Qualifier("googleOAuthRestTemplate") RestTemplate restTemplate) {
         this.tokenRepository = tokenRepository;
         this.oAuthProperties = oAuthProperties;
         this.restTemplate = restTemplate;

@@ -6,6 +6,8 @@ import com.worksphere.secretary.integration.config.GoogleOAuthProperties;
 import com.worksphere.secretary.integration.domain.CalendarProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -41,11 +43,16 @@ public class GoogleOAuthService {
     private final OAuthTokenService tokenService;
     private final RestTemplate restTemplate;
 
-    public GoogleOAuthService(GoogleOAuthProperties properties, OAuthTokenService tokenService) {
+    @Autowired
+    public GoogleOAuthService(GoogleOAuthProperties properties, OAuthTokenService tokenService, @Qualifier("googleOAuthRestTemplate") RestTemplate restTemplate) {
         this.properties = properties;
         this.tokenService = tokenService;
-        this.restTemplate = new RestTemplate();
+        this.restTemplate = restTemplate;
         this.hmacKey = resolveHmacKey();
+    }
+
+    GoogleOAuthService(GoogleOAuthProperties properties, OAuthTokenService tokenService) {
+        this(properties, tokenService, new RestTemplate());
     }
 
     private static SecretKey resolveHmacKey() {
