@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -89,5 +92,35 @@ class AggregateRootTest {
         aggregate.clearDomainEvents();
 
         assertThat(aggregate.getDomainEvents()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should handle concurrent event registration without losing writes")
+    void shouldHandleConcurrentEventRegistration() throws InterruptedException {
+        TestAggregate aggregate = new TestAggregate(UUID.randomUUID());
+        int threadCount = 10;
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(threadCount);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(threadCount)) {
+            for (int i = 0; i < threadCount; i++) {
+                int idx = i;
+                executor.submit(() -> {
+                    try {
+                        startLatch.await();
+                        aggregate.publishEvent(new TestEvent("event-" + idx));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        doneLatch.countDown();
+                    }
+                });
+            }
+
+            startLatch.countDown();
+            doneLatch.await();
+
+            assertThat(aggregate.getDomainEvents()).hasSize(threadCount);
+        }
     }
 }

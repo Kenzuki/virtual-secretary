@@ -1,15 +1,15 @@
 package com.worksphere.secretary.domain.core;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Base class for DDD Aggregate Roots.
  * Aggregates are consistency boundaries and entry points for domain operations.
  */
 public abstract class AggregateRoot<ID> extends Entity<ID> {
-    private final List<DomainEvent> domainEvents = new ArrayList<>();
+    private final List<DomainEvent> domainEvents = new CopyOnWriteArrayList<>();
 
     protected AggregateRoot() {
         super();
