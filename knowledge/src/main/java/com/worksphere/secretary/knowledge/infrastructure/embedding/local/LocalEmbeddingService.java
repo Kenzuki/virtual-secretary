@@ -194,25 +194,96 @@ public class LocalEmbeddingService implements EmbeddingService {
 
     /**
      * Truncates text if it would exceed the token limit when combined with the prefix.
-     * Uses a rough estimation of 1 token ≈ 4 characters to avoid tokenizer dependency.
+     * Uses a character-type-aware token estimator to handle CJK ideographs and emojis,
+     * which consume more tokens per character than ASCII text.
      *
      * @param text the original text
      * @param prefix the prefix to be added
-     * @return truncated text that fits within token limits
+     * @return truncated text that fits within token limits, or empty string if the prefix
+     *         alone exceeds the token limit
      */
     private String truncateIfNeeded(String text, String prefix) {
         int maxTokens = properties.getMaxTokens();
 
-        // Rough token estimation: 1 token ≈ 4 characters
-        // This is conservative but avoids tokenizer dependency
-        int prefixTokens = prefix.length() / 4;
+        // Character-type-aware token estimation (see estimateTokens for details)
+        int prefixTokens = estimateTokens(prefix);
         int availableTokens = maxTokens - prefixTokens;
-        int maxChars = availableTokens * 4;
 
-        if (text.length() > maxChars) {
-            return text.substring(0, maxChars);
+        if (availableTokens <= 0) {
+            log.warn("Prefix alone exceeds token limit for model {}; returning empty text",
+                    properties.getModelName());
+            return "";
         }
 
-        return text;
+        if (estimateTokens(text) <= availableTokens) {
+            return text;
+        }
+
+        return truncateToTokenBudget(text, availableTokens);
+    }
+
+    /**
+     * Estimates the number of tokens in the given text using character-type-aware weights:
+     * <ul>
+     *   <li>ASCII / Latin: 1 token per 4 characters (ceiling)</li>
+     *   <li>CJK ideographs, Hiragana, Katakana, Hangul: 2 tokens per character</li>
+     *   <li>Emoji / supplementary (code point > U+FFFF): 3 tokens per code point</li>
+     * </ul>
+     * Ceiling division for ASCII avoids underestimating and triggering over-limit submissions.
+     */
+    // Package-private for testability
+    int estimateTokens(String text) {
+        int tokens = 0;
+        int asciiCount = 0;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            if (cp > 0xFFFF) {
+                tokens += (asciiCount + 3) / 4 + 3;
+                asciiCount = 0;
+            } else if (isCJKOrWideChar(cp)) {
+                tokens += (asciiCount + 3) / 4 + 2;
+                asciiCount = 0;
+            } else {
+                asciiCount++;
+            }
+            i += Character.charCount(cp);
+        }
+        tokens += (asciiCount + 3) / 4; // flush remaining ASCII with ceiling
+        return tokens;
+    }
+
+    /**
+     * Returns true for CJK ideographs and wide East-Asian script code points
+     * that each tokenize as roughly 2 tokens.
+     */
+    private boolean isCJKOrWideChar(int cp) {
+        Character.UnicodeBlock block = Character.UnicodeBlock.of(cp);
+        return block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS
+                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A
+                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B
+                || block == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS
+                || block == Character.UnicodeBlock.HIRAGANA
+                || block == Character.UnicodeBlock.KATAKANA
+                || block == Character.UnicodeBlock.HANGUL_SYLLABLES
+                || block == Character.UnicodeBlock.HANGUL_JAMO;
+    }
+
+    /**
+     * Binary-searches for the longest code-point-aligned prefix of {@code text} whose
+     * estimated token count is at most {@code maxTokens}. The binary search is O(n log n)
+     * rather than the O(n²) of a naive scan.
+     */
+    private String truncateToTokenBudget(String text, int maxTokens) {
+        int lo = 0, hi = text.codePointCount(0, text.length());
+        while (lo < hi) {
+            int mid = lo + (hi - lo + 1) / 2;
+            int endIndex = text.offsetByCodePoints(0, mid);
+            if (estimateTokens(text.substring(0, endIndex)) <= maxTokens) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return text.substring(0, text.offsetByCodePoints(0, lo));
     }
 }

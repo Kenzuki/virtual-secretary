@@ -2,9 +2,12 @@ package com.worksphere.secretary.knowledge.infrastructure.embedding.local;
 
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestClientException;
@@ -184,5 +187,115 @@ class LocalEmbeddingServiceTest {
 
         // Then
         assertThat(dimensions).isEqualTo(1024);
+    }
+
+    @Nested
+    class TruncationTests {
+
+        private static final int DIMS = 1024;
+        private final float[] mockVector = new float[DIMS];
+
+        /** Builds a service with prefixes enabled and the given query/doc prefix and token limit. */
+        private LocalEmbeddingService buildService(String prefix, int maxTokens) {
+            LocalEmbeddingProperties props = new LocalEmbeddingProperties();
+            props.setModelName("test-model");
+            props.setDimensions(DIMS);
+            props.setMaxTokens(maxTokens);
+
+            LocalEmbeddingProperties.PrefixConfiguration prefixConfig =
+                    new LocalEmbeddingProperties.PrefixConfiguration();
+            prefixConfig.setEnabled(true);
+            prefixConfig.setQuery(prefix);
+            prefixConfig.setDocument(prefix);
+            props.setPrefixes(prefixConfig);
+
+            lenient().when(mockClient.generateEmbedding(anyString())).thenReturn(mockVector);
+            return new LocalEmbeddingService(mockClient, props);
+        }
+
+        @Test
+        void shouldNotTruncate_WhenAsciiTextFitsInTokenBudget() {
+            // prefix "q:" = ceil(2/4) = 1 token; available = 512 - 1 = 511 tokens
+            // text "What is the refund policy?" = ceil(26/4) = 7 tokens → fits
+            LocalEmbeddingService svc = buildService("q:", 512);
+            String text = "What is the refund policy?";
+
+            Result<Embedding> result = svc.generateEmbedding(text, EmbeddingType.QUERY);
+
+            assertThat(result.isSuccess()).isTrue();
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(mockClient).generateEmbedding(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("q:" + text);
+        }
+
+        @Test
+        void shouldTruncate_WhenCJKTextExceedsTokenBudget() {
+            // prefix "q:" = 1 token; maxTokens=5; available=4
+            // each CJK char = 2 tokens; budget=4 → max 2 CJK chars
+            LocalEmbeddingService svc = buildService("q:", 5);
+            String text = "你好世界加油"; // 6 CJK chars = 12 tokens > 4
+
+            assertThat(svc.estimateTokens(text)).isEqualTo(12);
+            assertThat(svc.estimateTokens("你好")).isEqualTo(4);
+
+            Result<Embedding> result = svc.generateEmbedding(text, EmbeddingType.QUERY);
+
+            assertThat(result.isSuccess()).isTrue();
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(mockClient).generateEmbedding(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("q:你好");
+        }
+
+        @Test
+        void shouldTruncate_WhenEmojiTextExceedsTokenBudget() {
+            // prefix "q" = 1 token; maxTokens=4; available=3
+            // each emoji (U+1F600, cp > 0xFFFF) = 3 tokens; budget=3 → max 1 emoji
+            LocalEmbeddingService svc = buildService("q", 4);
+            String twoEmojis = "\uD83D\uDE00\uD83D\uDE00"; // 😀😀
+
+            assertThat(svc.estimateTokens("\uD83D\uDE00")).isEqualTo(3);
+            assertThat(svc.estimateTokens(twoEmojis)).isEqualTo(6);
+
+            Result<Embedding> result = svc.generateEmbedding(twoEmojis, EmbeddingType.QUERY);
+
+            assertThat(result.isSuccess()).isTrue();
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(mockClient).generateEmbedding(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("q\uD83D\uDE00");
+        }
+
+        @Test
+        void shouldTruncate_WhenAsciiTextExceedsTokenBudget() {
+            // prefix "q:" = 1 token; maxTokens=3; available=2 tokens
+            // ASCII: ceil(n/4) ≤ 2 → max 8 chars
+            LocalEmbeddingService svc = buildService("q:", 3);
+            String text = "Hello, World!"; // 13 chars = ceil(13/4)=4 tokens > 2
+
+            assertThat(svc.estimateTokens(text)).isEqualTo(4);
+            assertThat(svc.estimateTokens("Hello, W")).isEqualTo(2); // 8 chars = 2 tokens
+
+            Result<Embedding> result = svc.generateEmbedding(text, EmbeddingType.QUERY);
+
+            assertThat(result.isSuccess()).isTrue();
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(mockClient).generateEmbedding(captor.capture());
+            assertThat(captor.getValue()).isEqualTo("q:Hello, W");
+        }
+
+        @Test
+        void shouldReturnEmpty_WhenPrefixAloneExceedsTokenBudget() {
+            // prefix "search_document: " = 17 chars = ceil(17/4) = 5 tokens
+            // maxTokens=3 → available = -2 → guard triggers → text part = ""
+            LocalEmbeddingService svc = buildService("search_document: ", 3);
+            String text = "Hello";
+
+            Result<Embedding> result = svc.generateEmbedding(text, EmbeddingType.QUERY);
+
+            assertThat(result.isSuccess()).isTrue();
+            ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+            verify(mockClient).generateEmbedding(captor.capture());
+            // text part is empty; client receives only the prefix
+            assertThat(captor.getValue()).isEqualTo("search_document: ");
+        }
     }
 }
