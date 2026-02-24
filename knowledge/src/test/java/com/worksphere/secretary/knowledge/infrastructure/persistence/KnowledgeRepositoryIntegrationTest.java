@@ -103,7 +103,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching by semantic similarity
         String queryEmbedding = Embedding.ofUnsafe(queryVector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             2.0, // max distance
@@ -113,11 +113,11 @@ class KnowledgeRepositoryIntegrationTest {
         // Then: results ordered by distance (closest first)
         assertThat(results).hasSize(2);
 
-        UUID firstId = (UUID) results.get(0)[0];
-        Double firstDistance = ((Number) results.get(0)[1]).doubleValue();
+        UUID firstId = results.get(0).getId();
+        Double firstDistance = results.get(0).getDistance();
 
-        UUID secondId = (UUID) results.get(1)[0];
-        Double secondDistance = ((Number) results.get(1)[1]).doubleValue();
+        UUID secondId = results.get(1).getId();
+        Double secondDistance = results.get(1).getDistance();
 
         assertThat(firstId).isEqualTo(similar.getId());
         assertThat(secondId).isEqualTo(dissimilar.getId());
@@ -136,7 +136,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching with identical vector
         String queryEmbedding = Embedding.ofUnsafe(vector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             2.0,
@@ -145,7 +145,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // Then: distance should be ~0.0 (identical vectors)
         assertThat(results).hasSize(1);
-        Double distance = ((Number) results.getFirst()[1]).doubleValue();
+        Double distance = results.getFirst().getDistance();
 
         // Distance for identical normalized vectors should be close to 0
         assertThat(distance).isCloseTo(0.0, org.assertj.core.api.Assertions.within(0.001));
@@ -175,7 +175,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching with restrictive maxDistance (only very similar)
         String queryEmbedding = Embedding.ofUnsafe(queryVector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             0.5, // restrictive max distance (similarity ~0.75)
@@ -184,7 +184,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // Then: only very similar entry is returned
         assertThat(results).hasSize(1);
-        UUID resultId = (UUID) results.getFirst()[0];
+        UUID resultId = results.getFirst().getId();
         assertThat(resultId).isEqualTo(entry1.getId());
     }
 
@@ -205,7 +205,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching within tenant A
         String queryEmbedding = Embedding.ofUnsafe(vector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             2.0,
@@ -214,7 +214,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // Then: only tenant A's entry is returned
         assertThat(results).hasSize(1);
-        UUID resultId = (UUID) results.getFirst()[0];
+        UUID resultId = results.getFirst().getId();
         assertThat(resultId).isEqualTo(entryA.getId());
     }
 
@@ -234,7 +234,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching by semantic similarity
         String queryEmbedding = Embedding.ofUnsafe(vector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             2.0,
@@ -243,7 +243,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // Then: only entry with embedding is returned
         assertThat(results).hasSize(1);
-        UUID resultId = (UUID) results.getFirst()[0];
+        UUID resultId = results.getFirst().getId();
         assertThat(resultId).isEqualTo(withEmbedding.getId());
     }
 
@@ -337,7 +337,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // When: searching (only active entries should be returned)
         String queryEmbedding = Embedding.ofUnsafe(vector).toPgVectorString();
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantAId,
             queryEmbedding,
             2.0,
@@ -346,7 +346,7 @@ class KnowledgeRepositoryIntegrationTest {
 
         // Then: only active entry is returned
         assertThat(results).hasSize(1);
-        UUID resultId = (UUID) results.getFirst()[0];
+        UUID resultId = results.getFirst().getId();
         assertThat(resultId).isEqualTo(active.getId());
     }
 

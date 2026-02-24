@@ -6,13 +6,13 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService.KnowledgeSearchResult;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
+import com.worksphere.secretary.knowledge.infrastructure.persistence.SemanticSearchResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -48,9 +48,10 @@ class KnowledgeSearchServiceImplTest {
     void shouldConvertDistanceToSimilarity_Correctly() {
         // Given: repository returns distance 0.0 (identical vectors)
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
+        SemanticSearchResult identicalResult = mockResult(entry.getId(), 0.0);
 
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), 0.0}));
+            .thenReturn(List.of(identicalResult));
 
         when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
@@ -72,9 +73,10 @@ class KnowledgeSearchServiceImplTest {
     void shouldConvertDistanceToSimilarity_OppositeVectors() {
         // Given: repository returns distance 2.0 (opposite vectors)
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
+        SemanticSearchResult oppositeResult = mockResult(entry.getId(), 2.0);
 
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), 2.0}));
+            .thenReturn(List.of(oppositeResult));
 
         when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
@@ -254,11 +256,10 @@ class KnowledgeSearchServiceImplTest {
         KnowledgeEntry similar2 = createEntry(tenantId, "Similar question 2?", "Similar answer 2");
 
         // Mock repository to return similar entries using actual entry IDs
-        List<Object[]> mockResults = new ArrayList<>();
-        mockResults.add(new Object[]{similar1.getId(), 0.1});
-        mockResults.add(new Object[]{similar2.getId(), 0.2});
+        SemanticSearchResult r1 = mockResult(similar1.getId(), 0.1);
+        SemanticSearchResult r2 = mockResult(similar2.getId(), 0.2);
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(mockResults);
+            .thenReturn(List.of(r1, r2));
 
         when(repository.findAllById(anyIterable())).thenReturn(List.of(similar1, similar2));
 
@@ -307,8 +308,9 @@ class KnowledgeSearchServiceImplTest {
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
 
         // Distance slightly negative (floating point error)
+        SemanticSearchResult negativeDistResult = mockResult(entry.getId(), -0.001);
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), -0.001}));
+            .thenReturn(List.of(negativeDistResult));
 
         when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
@@ -356,6 +358,13 @@ class KnowledgeSearchServiceImplTest {
     }
 
     // Helper methods
+
+    private SemanticSearchResult mockResult(UUID id, double distance) {
+        SemanticSearchResult result = mock(SemanticSearchResult.class);
+        when(result.getId()).thenReturn(id);
+        when(result.getDistance()).thenReturn(distance);
+        return result;
+    }
 
     private KnowledgeEntry createEntry(TenantId tenantId, String question, String answer) {
         return new KnowledgeEntry(

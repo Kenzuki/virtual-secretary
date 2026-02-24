@@ -6,6 +6,7 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
+import com.worksphere.secretary.knowledge.infrastructure.persistence.SemanticSearchResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -58,7 +59,7 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
 
         String embeddingVector = queryEmbedding.toPgVectorString();
 
-        List<Object[]> results = repository.findBySemanticSimilarity(
+        List<SemanticSearchResult> results = repository.findBySemanticSimilarity(
             tenantId.value(),
             embeddingVector,
             maxDistance,
@@ -71,9 +72,9 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
 
         // Build ordered id→distance map preserving HNSW sort order
         LinkedHashMap<UUID, Double> distanceById = new LinkedHashMap<>();
-        for (Object[] row : results) {
-            UUID id = (UUID) row[0];
-            double distance = ((Number) row[1]).doubleValue();
+        for (SemanticSearchResult result : results) {
+            UUID id = result.getId();
+            double distance = result.getDistance();
             distanceById.put(id, distance);
         }
 

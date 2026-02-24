@@ -32,7 +32,7 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, UUID>
      * @param embeddingVector the query embedding as pgvector string format '[0.1,0.2,...]'
      * @param maxDistance maximum cosine distance (smaller = more similar)
      * @param limit maximum number of results
-     * @return list of [id, distance] pairs ordered by distance ascending
+     * @return list of semantic search results ordered by distance ascending
      */
     @Query(value = """
         SELECT ke.id,
@@ -45,7 +45,7 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, UUID>
         ORDER BY distance ASC
         LIMIT :limit
         """, nativeQuery = true)
-    List<Object[]> findBySemanticSimilarity(
+    List<SemanticSearchResult> findBySemanticSimilarity(
         @Param("tenantId") UUID tenantId,
         @Param("embeddingVector") String embeddingVector,
         @Param("maxDistance") double maxDistance,
