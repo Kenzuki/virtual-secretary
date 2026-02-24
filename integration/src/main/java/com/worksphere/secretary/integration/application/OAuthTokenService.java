@@ -18,7 +18,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -161,20 +160,19 @@ public class OAuthTokenService {
             GOOGLE_TOKEN_ENDPOINT,
             HttpMethod.POST,
             request,
-            Map.class
+            GoogleTokenApiResponse.class
         );
 
         if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
             throw new RuntimeException("Token refresh failed with status: " + response.getStatusCode());
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = response.getBody();
+        GoogleTokenApiResponse apiResponse = response.getBody();
 
         return new RefreshTokenResponse(
-            (String) responseBody.get("access_token"),
-            (String) responseBody.get("refresh_token"),
-            ((Number) responseBody.getOrDefault("expires_in", 3600)).longValue()
+            apiResponse.accessToken(),
+            apiResponse.refreshToken(),
+            apiResponse.effectiveExpiresIn()
         );
     }
 

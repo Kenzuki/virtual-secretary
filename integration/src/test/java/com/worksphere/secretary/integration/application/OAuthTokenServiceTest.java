@@ -19,8 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -252,12 +250,10 @@ class OAuthTokenServiceTest {
                 Instant.now().plusSeconds(60), "calendar"
         );
 
-        Map<String, Object> responseBody = new HashMap<>();
-        responseBody.put("access_token", "new-access-token");
-        responseBody.put("expires_in", 3600);
+        GoogleTokenApiResponse apiResponse = new GoogleTokenApiResponse("new-access-token", null, 3600L, null);
         // refresh_token deliberately absent — Google's normal behaviour on refresh
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(GoogleTokenApiResponse.class)))
+                .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
 
         Result<String> result = service.refreshAccessToken(token);
@@ -276,12 +272,9 @@ class OAuthTokenServiceTest {
                 Instant.now().plusSeconds(60), "calendar"
         );
 
-        Map<String, Object> responseBody = new HashMap<>();
-        responseBody.put("access_token", "new-access-token");
-        responseBody.put("refresh_token", "new-refresh-token");
-        responseBody.put("expires_in", 3600);
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        GoogleTokenApiResponse apiResponse = new GoogleTokenApiResponse("new-access-token", "new-refresh-token", 3600L, null);
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(GoogleTokenApiResponse.class)))
+                .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
 
         Result<String> result = service.refreshAccessToken(token);
@@ -315,11 +308,9 @@ class OAuthTokenServiceTest {
         when(tokenRepository.findByTenantIdAndProvider(tenantId, provider))
                 .thenReturn(Optional.of(expiringToken));
 
-        Map<String, Object> responseBody = new HashMap<>();
-        responseBody.put("access_token", "refreshed-access-token");
-        responseBody.put("expires_in", 3600);
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        GoogleTokenApiResponse apiResponse = new GoogleTokenApiResponse("refreshed-access-token", null, 3600L, null);
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(GoogleTokenApiResponse.class)))
+                .thenReturn(new ResponseEntity<>(apiResponse, HttpStatus.OK));
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(expiringToken);
 
         Result<String> result = service.getValidAccessToken(tenantId, provider);
@@ -327,6 +318,6 @@ class OAuthTokenServiceTest {
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get()).isEqualTo("refreshed-access-token");
-        verify(restTemplate).exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class));
+        verify(restTemplate).exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(GoogleTokenApiResponse.class));
     }
 }

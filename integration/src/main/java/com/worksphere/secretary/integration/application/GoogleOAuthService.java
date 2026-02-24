@@ -21,7 +21,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Map;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -145,21 +144,20 @@ public class GoogleOAuthService {
             GOOGLE_TOKEN_ENDPOINT,
             HttpMethod.POST,
             request,
-            Map.class
+            GoogleTokenApiResponse.class
         );
 
         if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
             throw new RuntimeException("Token exchange failed with status: " + response.getStatusCode());
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> responseBody = response.getBody();
+        GoogleTokenApiResponse apiResponse = response.getBody();
 
         return new TokenResponse(
-            (String) responseBody.get("access_token"),
-            (String) responseBody.get("refresh_token"),
-            ((Number) responseBody.getOrDefault("expires_in", 3600)).longValue(),
-            (String) responseBody.get("scope")
+            apiResponse.accessToken(),
+            apiResponse.refreshToken(),
+            apiResponse.effectiveExpiresIn(),
+            apiResponse.scope()
         );
     }
 
