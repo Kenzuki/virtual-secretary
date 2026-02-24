@@ -3,7 +3,9 @@ package com.worksphere.secretary.domain.core;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,6 +14,10 @@ class DomainEventTest {
     static class TestDomainEvent extends DomainEvent {
         TestDomainEvent() {
             super();
+        }
+
+        TestDomainEvent(Clock clock) {
+            super(clock);
         }
     }
 
@@ -33,14 +39,13 @@ class DomainEventTest {
     }
 
     @Test
-    @DisplayName("should set occurredOn to non-null Instant")
+    @DisplayName("should set occurredOn to the time provided by the clock")
     void shouldSetOccurredOnTimestamp() {
-        Instant before = Instant.now();
-        TestDomainEvent event = new TestDomainEvent();
-        Instant after = Instant.now();
+        Instant fixedInstant = Instant.parse("2026-02-24T10:00:00Z");
+        Clock fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC);
 
-        assertThat(event.getOccurredOn()).isNotNull();
-        assertThat(event.getOccurredOn()).isAfterOrEqualTo(before);
-        assertThat(event.getOccurredOn()).isBeforeOrEqualTo(after);
+        TestDomainEvent event = new TestDomainEvent(fixedClock);
+
+        assertThat(event.getOccurredOn()).isEqualTo(fixedInstant);
     }
 }

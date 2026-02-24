@@ -1,5 +1,6 @@
 package com.worksphere.secretary.domain.core;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -12,8 +13,12 @@ public abstract class DomainEvent {
     private final Instant occurredOn;
 
     protected DomainEvent() {
+        this(Clock.systemUTC());
+    }
+
+    protected DomainEvent(Clock clock) {
         this.eventId = UUID.randomUUID();
-        this.occurredOn = Instant.now();
+        this.occurredOn = Instant.now(clock);
     }
 
     public UUID getEventId() {
