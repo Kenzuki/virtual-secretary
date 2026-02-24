@@ -35,6 +35,12 @@ public class OpenAIProperties {
     private int rateLimitRequestsPerMinute = 60;
 
     /**
+     * Time in minutes after which an idle tenant rate-limit bucket is evicted from memory.
+     * Default: 10 minutes.
+     */
+    private int rateLimitBucketIdleExpiryMinutes = 10;
+
+    /**
      * Number of consecutive failures before the circuit opens.
      */
     private int circuitBreakerFailureThreshold = 5;
@@ -56,6 +62,7 @@ public class OpenAIProperties {
                 ", embeddingModel='" + embeddingModel + "'" +
                 ", timeoutMs=" + timeoutMs +
                 ", rateLimitRequestsPerMinute=" + rateLimitRequestsPerMinute +
+                ", rateLimitBucketIdleExpiryMinutes=" + rateLimitBucketIdleExpiryMinutes +
                 ", circuitBreakerFailureThreshold=" + circuitBreakerFailureThreshold +
                 ", circuitBreakerRecoveryTimeoutMs=" + circuitBreakerRecoveryTimeoutMs +
                 ']';
@@ -87,6 +94,14 @@ public class OpenAIProperties {
 
     public void setRateLimitRequestsPerMinute(int rateLimitRequestsPerMinute) {
         this.rateLimitRequestsPerMinute = rateLimitRequestsPerMinute;
+    }
+
+    public int getRateLimitBucketIdleExpiryMinutes() {
+        return rateLimitBucketIdleExpiryMinutes;
+    }
+
+    public void setRateLimitBucketIdleExpiryMinutes(int rateLimitBucketIdleExpiryMinutes) {
+        this.rateLimitBucketIdleExpiryMinutes = rateLimitBucketIdleExpiryMinutes;
     }
 
     public int getCircuitBreakerFailureThreshold() {

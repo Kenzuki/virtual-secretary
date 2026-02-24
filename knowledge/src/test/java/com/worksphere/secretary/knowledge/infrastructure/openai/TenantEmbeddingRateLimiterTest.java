@@ -18,6 +18,7 @@ class TenantEmbeddingRateLimiterTest {
     void setUp() {
         OpenAIProperties properties = mock(OpenAIProperties.class);
         when(properties.getRateLimitRequestsPerMinute()).thenReturn(5);
+        when(properties.getRateLimitBucketIdleExpiryMinutes()).thenReturn(10);
         rateLimiter = new TenantEmbeddingRateLimiter(properties);
         tenantId = UUID.randomUUID();
     }
@@ -68,5 +69,22 @@ class TenantEmbeddingRateLimiterTest {
 
         // But consuming 1 or 2 should still succeed
         assertThat(rateLimiter.tryConsume(tenantId, 2)).isTrue();
+    }
+
+    @Test
+    void testEvictedTenantBucket_IsRecreatedFresh() {
+        // Exhaust the bucket completely
+        for (int i = 0; i < 5; i++) {
+            assertThat(rateLimiter.tryConsume(tenantId)).isTrue();
+        }
+        assertThat(rateLimiter.tryConsume(tenantId)).isFalse();
+
+        // Simulate TTL eviction by manual invalidation
+        rateLimiter.getBuckets().invalidate(tenantId);
+
+        // After eviction, tenant gets a fresh full bucket on next access
+        assertThat(rateLimiter.tryConsume(tenantId))
+                .as("Evicted tenant should get a fresh bucket")
+                .isTrue();
     }
 }

@@ -24,6 +24,9 @@ dependencies {
     // Rate limiting
     implementation("com.bucket4j:bucket4j_jdk17-core:8.16.1")
 
+    // In-memory cache with TTL eviction (for rate limiter bucket cleanup)
+    implementation("com.github.ben-manes.caffeine:caffeine")
+
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-test-autoconfigure")
