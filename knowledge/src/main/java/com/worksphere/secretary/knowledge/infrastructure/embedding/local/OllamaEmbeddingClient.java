@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -22,6 +23,7 @@ public class OllamaEmbeddingClient {
 
     private static final Logger log = LoggerFactory.getLogger(OllamaEmbeddingClient.class);
     private static final String EMBEDDING_ENDPOINT = "/api/embeddings";
+    private static final String BATCH_EMBEDDING_ENDPOINT = "/api/embed";
 
     private final RestTemplate restTemplate;
     private final LocalEmbeddingProperties properties;
@@ -66,39 +68,61 @@ public class OllamaEmbeddingClient {
     }
 
     /**
-     * Generate embeddings for multiple texts.
-     * Note: Ollama API processes one text at a time, so this calls the API sequentially.
+     * Generate embeddings for multiple texts using a single HTTP call.
+     * Requires Ollama v0.3.0+ (POST /api/embed with array input).
+     * Falls back to sequential calls if the batch endpoint is unavailable.
      *
      * @param texts Input texts to embed
      * @return List of embedding vectors
-     * @throws RestClientException if any Ollama API call fails
+     * @throws RestClientException if the API call fails and fallback also fails
      */
     public List<float[]> generateEmbeddings(String[] texts) throws RestClientException {
-        log.debug("Generating embeddings for {} texts", texts.length);
+        log.debug("Generating embeddings for {} texts via batch endpoint", texts.length);
 
-        List<float[]> embeddings = new ArrayList<>();
+        String url = properties.getApiUrl() + BATCH_EMBEDDING_ENDPOINT;
+        BatchEmbeddingRequest request = new BatchEmbeddingRequest(
+                properties.getModelName(), Arrays.asList(texts));
 
-        for (String text : texts) {
-            float[] embedding = generateEmbedding(text);
-            embeddings.add(embedding);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<BatchEmbeddingRequest> entity = new HttpEntity<>(request, headers);
+
+        try {
+            BatchEmbeddingResponse response = restTemplate.postForObject(
+                    url, entity, BatchEmbeddingResponse.class);
+
+            if (response == null || response.embeddings() == null || response.embeddings().isEmpty()) {
+                throw new RestClientException("Empty batch response from Ollama API");
+            }
+
+            log.debug("Successfully generated {} embeddings via batch endpoint", response.embeddings().size());
+            return response.embeddings();
+
+        } catch (RestClientException e) {
+            log.warn("Batch endpoint unavailable (requires Ollama v0.3.0+), falling back to sequential: {}",
+                    e.getMessage());
+            return generateEmbeddingsSequentially(texts);
         }
+    }
 
-        log.debug("Successfully generated {} embeddings", embeddings.size());
+    private List<float[]> generateEmbeddingsSequentially(String[] texts) {
+        List<float[]> embeddings = new ArrayList<>();
+        for (String text : texts) {
+            embeddings.add(generateEmbedding(text));
+        }
+        log.debug("Successfully generated {} embeddings (sequential fallback)", embeddings.size());
         return embeddings;
     }
 
-    /**
-     * Ollama embedding request format.
-     */
-    private record EmbeddingRequest(
-            String model,
-            String prompt
-    ) {}
+    // POST /api/embeddings  — single text
+    private record EmbeddingRequest(String model, String prompt) {}
 
-    /**
-     * Ollama embedding response format.
-     */
-    private record EmbeddingResponse(
-            @JsonProperty("embedding") float[] embedding
+    private record EmbeddingResponse(@JsonProperty("embedding") float[] embedding) {}
+
+    // POST /api/embed  — Ollama v0.3.0+, array input (package-private for testability)
+    record BatchEmbeddingRequest(String model, List<String> input) {}
+
+    record BatchEmbeddingResponse(
+            @JsonProperty("embeddings") List<float[]> embeddings
     ) {}
 }
