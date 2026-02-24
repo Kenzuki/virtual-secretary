@@ -12,12 +12,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +37,9 @@ class OAuthTokenServiceTest {
     @Mock
     private GoogleOAuthProperties oAuthProperties;
 
+    @Mock
+    private RestTemplate restTemplate;
+
     private OAuthTokenService service;
 
     private TenantId tenantId;
@@ -36,7 +47,7 @@ class OAuthTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OAuthTokenService(tokenRepository, oAuthProperties);
+        service = new OAuthTokenService(tokenRepository, oAuthProperties, restTemplate);
         tenantId = TenantId.generate();
         provider = CalendarProvider.GOOGLE_CALENDAR;
     }
@@ -156,5 +167,91 @@ class OAuthTokenServiceTest {
         Result<Void> result = service.revokeAccess(tenantId, provider);
 
         assertThat(result.isFailure()).isTrue();
+    }
+
+    @Test
+    @DisplayName("refreshAccessToken should preserve existing refresh token when Google omits it")
+    void refreshAccessTokenShouldPreserveExistingRefreshTokenWhenGoogleOmitsIt() {
+        OAuthToken token = new OAuthToken(
+                tenantId, provider, "old-access-token", "original-refresh-token",
+                Instant.now().plusSeconds(60), "calendar"
+        );
+
+        Map<String, Object> responseBody = new HashMap<>();
+        responseBody.put("access_token", "new-access-token");
+        responseBody.put("expires_in", 3600);
+        // refresh_token deliberately absent — Google's normal behaviour on refresh
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
+
+        Result<String> result = service.refreshAccessToken(token);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
+        assertThat(result.getValue().get()).isEqualTo("new-access-token");
+        assertThat(token.getRefreshToken()).isEqualTo("original-refresh-token");
+    }
+
+    @Test
+    @DisplayName("refreshAccessToken should update refresh token when Google returns a new one")
+    void refreshAccessTokenShouldUpdateRefreshTokenWhenGoogleReturnsNewOne() {
+        OAuthToken token = new OAuthToken(
+                tenantId, provider, "old-access-token", "old-refresh-token",
+                Instant.now().plusSeconds(60), "calendar"
+        );
+
+        Map<String, Object> responseBody = new HashMap<>();
+        responseBody.put("access_token", "new-access-token");
+        responseBody.put("refresh_token", "new-refresh-token");
+        responseBody.put("expires_in", 3600);
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        when(tokenRepository.save(any(OAuthToken.class))).thenReturn(token);
+
+        Result<String> result = service.refreshAccessToken(token);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(token.getRefreshToken()).isEqualTo("new-refresh-token");
+    }
+
+    @Test
+    @DisplayName("refreshAccessToken should return failure when token has no refresh token")
+    void refreshAccessTokenShouldReturnFailureWhenTokenHasNoRefreshToken() {
+        OAuthToken token = new OAuthToken(
+                tenantId, provider, "access-token", null,
+                Instant.now().plusSeconds(60), "calendar"
+        );
+
+        Result<String> result = service.refreshAccessToken(token);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent();
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
+    @DisplayName("getValidAccessToken should trigger refresh when token is expiring")
+    void getValidAccessTokenShouldTriggerRefreshWhenTokenIsExpiring() {
+        OAuthToken expiringToken = new OAuthToken(
+                tenantId, provider, "old-access-token", "refresh-token",
+                Instant.now().plusSeconds(60), "calendar"  // within 5-minute buffer
+        );
+        when(tokenRepository.findByTenantIdAndProvider(tenantId, provider))
+                .thenReturn(Optional.of(expiringToken));
+
+        Map<String, Object> responseBody = new HashMap<>();
+        responseBody.put("access_token", "refreshed-access-token");
+        responseBody.put("expires_in", 3600);
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(new ResponseEntity<>(responseBody, HttpStatus.OK));
+        when(tokenRepository.save(any(OAuthToken.class))).thenReturn(expiringToken);
+
+        Result<String> result = service.getValidAccessToken(tenantId, provider);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).isPresent();
+        assertThat(result.getValue().get()).isEqualTo("refreshed-access-token");
+        verify(restTemplate).exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class));
     }
 }
