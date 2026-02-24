@@ -15,11 +15,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.*;
 
 /**
@@ -47,13 +47,12 @@ class KnowledgeSearchServiceImplTest {
     @Test
     void shouldConvertDistanceToSimilarity_Correctly() {
         // Given: repository returns distance 0.0 (identical vectors)
-        UUID entryId = UUID.randomUUID();
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
 
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entryId, 0.0}));
+            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), 0.0}));
 
-        when(repository.findById(entryId)).thenReturn(Optional.of(entry));
+        when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
         // When: semantic search
         Embedding queryEmbedding = createTestEmbedding();
@@ -72,13 +71,12 @@ class KnowledgeSearchServiceImplTest {
     @Test
     void shouldConvertDistanceToSimilarity_OppositeVectors() {
         // Given: repository returns distance 2.0 (opposite vectors)
-        UUID entryId = UUID.randomUUID();
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
 
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entryId, 2.0}));
+            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), 2.0}));
 
-        when(repository.findById(entryId)).thenReturn(Optional.of(entry));
+        when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
         // When: semantic search
         Embedding queryEmbedding = createTestEmbedding();
@@ -262,8 +260,7 @@ class KnowledgeSearchServiceImplTest {
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
             .thenReturn(mockResults);
 
-        when(repository.findById(similar1.getId())).thenReturn(Optional.of(similar1));
-        when(repository.findById(similar2.getId())).thenReturn(Optional.of(similar2));
+        when(repository.findAllById(anyIterable())).thenReturn(List.of(similar1, similar2));
 
         // When: find similar entries
         List<KnowledgeSearchResult> results = service.findSimilarEntries(
@@ -307,14 +304,13 @@ class KnowledgeSearchServiceImplTest {
     @Test
     void shouldClampSimilarityScore_ToValidRange() {
         // Given: repository returns distance slightly outside expected range due to floating point
-        UUID entryId = UUID.randomUUID();
         KnowledgeEntry entry = createEntry(tenantId, "Question?", "Answer");
 
         // Distance slightly negative (floating point error)
         when(repository.findBySemanticSimilarity(any(), anyString(), anyDouble(), anyInt()))
-            .thenReturn(java.util.Collections.singletonList(new Object[]{entryId, -0.001}));
+            .thenReturn(java.util.Collections.singletonList(new Object[]{entry.getId(), -0.001}));
 
-        when(repository.findById(entryId)).thenReturn(Optional.of(entry));
+        when(repository.findAllById(anyIterable())).thenReturn(List.of(entry));
 
         // When: semantic search
         List<KnowledgeSearchResult> results = service.semanticSearch(

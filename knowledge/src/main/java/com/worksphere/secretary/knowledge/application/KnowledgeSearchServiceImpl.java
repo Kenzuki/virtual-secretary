@@ -12,8 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -62,22 +65,38 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
             maxResults
         );
 
-        return results.stream()
-            .map(row -> {
-                UUID id = (UUID) row[0];
-                double distance = ((Number) row[1]).doubleValue();
+        if (results.isEmpty()) {
+            return List.of();
+        }
 
-                // Convert distance back to similarity score
-                // similarity = 1 - (distance / 2)
+        // Build ordered id→distance map preserving HNSW sort order
+        LinkedHashMap<UUID, Double> distanceById = new LinkedHashMap<>();
+        for (Object[] row : results) {
+            UUID id = (UUID) row[0];
+            double distance = ((Number) row[1]).doubleValue();
+            distanceById.put(id, distance);
+        }
+
+        // Single batch fetch — 1 IN query instead of N findById queries
+        Map<UUID, KnowledgeEntry> entitiesById = repository
+            .findAllById(distanceById.keySet())
+            .stream()
+            .collect(Collectors.toMap(KnowledgeEntry::getId, Function.identity()));
+
+        // Reassemble in original distance order
+        return distanceById.entrySet().stream()
+            .filter(e -> {
+                if (!entitiesById.containsKey(e.getKey())) {
+                    logger.warn("Knowledge entry not found during semantic search: {}", e.getKey());
+                    return false;
+                }
+                return true;
+            })
+            .map(e -> {
+                double distance = e.getValue();
                 double similarity = 1.0 - (distance / 2.0);
-
-                // Clamp to [0, 1] range to handle floating-point precision issues
                 similarity = Math.max(0.0, Math.min(1.0, similarity));
-
-                KnowledgeEntry entry = repository.findById(id)
-                    .orElseThrow(() -> new IllegalStateException("Entry not found: " + id));
-
-                return new KnowledgeSearchResult(entry, similarity);
+                return new KnowledgeSearchResult(entitiesById.get(e.getKey()), similarity);
             })
             .collect(Collectors.toList());
     }
