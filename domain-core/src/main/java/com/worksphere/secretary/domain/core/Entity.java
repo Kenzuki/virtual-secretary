@@ -24,9 +24,13 @@ public abstract class Entity<ID> {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null) return false;
+        Class<?> thisClass = this.getClass();
+        Class<?> oClass = o.getClass();
+        if (!thisClass.isAssignableFrom(oClass) && !oClass.isAssignableFrom(thisClass)) return false;
+        if (getId() == null) return false;
         Entity<?> entity = (Entity<?>) o;
-        return Objects.equals(getId(), entity.getId());
+        return getId().equals(entity.getId());
     }
 
     @Override
