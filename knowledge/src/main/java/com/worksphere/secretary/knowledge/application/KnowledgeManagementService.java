@@ -129,15 +129,16 @@ public class KnowledgeManagementService {
         }
 
         try {
-            // Capture old values before mapper updates
-            String oldQuestion = entry.getQuestion();
-            String oldAnswer = entry.getAnswer();
+            // Determine content change by comparing request values against current entity
+            // BEFORE mapper runs — avoids implicit dependency on mapper side-effects.
+            // Mirrors mapper's own null/blank guard so only real content changes trigger re-embedding.
+            boolean contentChanged =
+                    (request.question() != null && !request.question().isBlank()
+                            && !request.question().trim().equals(entry.getQuestion())) ||
+                    (request.answer() != null && !request.answer().isBlank()
+                            && !request.answer().trim().equals(entry.getAnswer()));
 
             knowledgeMapper.updateEntityFromRequest(request, entry);
-
-            // Check if question or answer changed
-            boolean contentChanged = !oldQuestion.equals(entry.getQuestion()) ||
-                                     !oldAnswer.equals(entry.getAnswer());
 
             if (contentChanged) {
                 // Regenerate embedding with new content

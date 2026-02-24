@@ -238,6 +238,39 @@ class KnowledgeManagementServiceTest {
     }
 
     @Test
+    void testUpdateKnowledgeEntry_ContentChangedDetectedFromRequest_EvenIfMapperDoesNothing() {
+        // Given
+        UUID entryId = UUID.randomUUID();
+        KnowledgeEntry entry = new KnowledgeEntry(
+            tenantId,
+            "Old question?",
+            "Old answer",
+            KnowledgeCategory.of("general")
+        );
+        UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
+            "New question?",   // different from entity
+            null,
+            null,
+            null
+        );
+        Embedding embedding = createTestEmbedding();
+
+        when(knowledgeRepository.findById(entryId)).thenReturn(Optional.of(entry));
+        // Mapper intentionally does nothing — simulates a mapper bug or change
+        doNothing().when(knowledgeMapper).updateEntityFromRequest(request, entry);
+        when(embeddingService.generateEmbedding(anyString(), any(EmbeddingType.class)))
+                .thenReturn(Result.success(embedding));
+        when(knowledgeRepository.save(any(KnowledgeEntry.class))).thenReturn(entry);
+
+        // When
+        Result<KnowledgeEntry> result = service.updateKnowledgeEntry(tenantId, entryId, request);
+
+        // Then — embedding regenerated because REQUEST had new question, regardless of mapper
+        assertThat(result.isSuccess()).isTrue();
+        verify(embeddingService).generateEmbedding(anyString(), any(EmbeddingType.class));
+    }
+
+    @Test
     void testUpdateKnowledgeEntry_EmbeddingFailure_KeepsOldEmbedding() {
         // Given
         UUID entryId = UUID.randomUUID();
