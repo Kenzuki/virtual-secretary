@@ -1,5 +1,7 @@
 package com.worksphere.secretary.telephony.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -13,7 +15,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "spring.deepgram")
 @Validated
 public record DeepgramProperties(
-        @NotBlank String apiKey,
+        @JsonIgnore @NotBlank String apiKey,
         @NotBlank String model,
         @NotBlank String language,
         @NotNull Boolean punctuate,
@@ -47,6 +49,18 @@ public record DeepgramProperties(
      *
      * @return Full WebSocket URL with query parameters
      */
+    @Override
+    public @NonNull String toString() {
+        return "DeepgramProperties[" +
+                "apiKey='" + (apiKey != null ? "***" : "null") + "'" +
+                ", model='" + model + "'" +
+                ", language='" + language + "'" +
+                ", punctuate=" + punctuate +
+                ", timeout=" + timeout +
+                ", websocket=" + websocket +
+                ']';
+    }
+
     public String buildWebSocketUrl() {
         return String.format(
                 "%s?model=%s&language=%s&punctuate=%s&encoding=mulaw&sample_rate=8000",

@@ -1,5 +1,6 @@
 package com.worksphere.secretary.knowledge.infrastructure.openai;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -43,8 +44,21 @@ public class OpenAIProperties {
      */
     private long circuitBreakerRecoveryTimeoutMs = 60_000;
 
+    @JsonIgnore
     public String getApiKey() {
         return apiKey;
+    }
+
+    @Override
+    public String toString() {
+        return "OpenAIProperties[" +
+                "apiKey='" + (apiKey != null ? "***" : "null") + "'" +
+                ", embeddingModel='" + embeddingModel + "'" +
+                ", timeoutMs=" + timeoutMs +
+                ", rateLimitRequestsPerMinute=" + rateLimitRequestsPerMinute +
+                ", circuitBreakerFailureThreshold=" + circuitBreakerFailureThreshold +
+                ", circuitBreakerRecoveryTimeoutMs=" + circuitBreakerRecoveryTimeoutMs +
+                ']';
     }
 
     public void setApiKey(String apiKey) {

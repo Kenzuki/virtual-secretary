@@ -1,5 +1,7 @@
 package com.worksphere.secretary.integration.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.List;
@@ -10,7 +12,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "integration.google.oauth2")
 public record GoogleOAuthProperties(
     String clientId,
-    String clientSecret,
+    @JsonIgnore String clientSecret,
     String redirectUri,
     List<String> scopes,
     String authorizationUri,
@@ -30,6 +32,19 @@ public record GoogleOAuthProperties(
                 "https://www.googleapis.com/auth/calendar.events"
             );
         }
+    }
+
+    @Override
+    public @NonNull String toString() {
+        return "GoogleOAuthProperties[" +
+                "clientId='" + clientId + "'" +
+                ", clientSecret='" + (clientSecret != null ? "***" : "null") + "'" +
+                ", redirectUri='" + redirectUri + "'" +
+                ", scopes=" + scopes +
+                ", authorizationUri='" + authorizationUri + "'" +
+                ", tokenUri='" + tokenUri + "'" +
+                ", userInfoUri='" + userInfoUri + "'" +
+                ']';
     }
 
     public String getScopeString() {

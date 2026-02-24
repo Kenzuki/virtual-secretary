@@ -1,5 +1,7 @@
 package com.worksphere.secretary.telephony.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.Objects;
@@ -9,8 +11,8 @@ import java.util.Objects;
  */
 @ConfigurationProperties(prefix = "telephony.twilio")
 public record TwilioProperties(
-        String accountSid,
-        String authToken,
+        @JsonIgnore String accountSid,
+        @JsonIgnore String authToken,
         String phoneNumber,
         String webhookBaseUrl,
         boolean enableSignatureValidation,
@@ -89,6 +91,31 @@ public record TwilioProperties(
                 streamTokenTtlSeconds = 300; // 5 minutes default
             }
         }
+
+        @Override
+        public @NonNull String toString() {
+            return "MediaStreaming[" +
+                    "enabled=" + enabled +
+                    ", bufferSize=" + bufferSize +
+                    ", audioSendIntervalMs=" + audioSendIntervalMs +
+                    ", enableStreamTokenValidation=" + enableStreamTokenValidation +
+                    ", streamTokenSecret='" + (streamTokenSecret != null ? "***" : "null") + "'" +
+                    ", streamTokenTtlSeconds=" + streamTokenTtlSeconds +
+                    ']';
+        }
+    }
+
+    @Override
+    public @NonNull String toString() {
+        return "TwilioProperties[" +
+                "accountSid='" + (accountSid != null ? "***" : "null") + "'" +
+                ", authToken='" + (authToken != null ? "***" : "null") + "'" +
+                ", phoneNumber='" + phoneNumber + "'" +
+                ", webhookBaseUrl='" + webhookBaseUrl + "'" +
+                ", enableSignatureValidation=" + enableSignatureValidation +
+                ", recording=" + recording +
+                ", mediaStreaming=" + mediaStreaming +
+                ']';
     }
 
     /**

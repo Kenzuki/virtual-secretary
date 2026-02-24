@@ -1,5 +1,7 @@
 package com.worksphere.secretary.telephony.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -13,7 +15,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "spring.eleven-labs")
 @Validated
 public record ElevenLabsProperties(
-        @NotBlank String apiKey,
+        @JsonIgnore @NotBlank String apiKey,
         @NotBlank String model,
         @NotBlank String defaultVoiceId,
         @NotNull VoiceSettings voiceSettings,
@@ -39,6 +41,18 @@ public record ElevenLabsProperties(
         if (cache == null) {
             throw new IllegalArgumentException("ElevenLabs cache config must not be null");
         }
+    }
+
+    @Override
+    public @NonNull String toString() {
+        return "ElevenLabsProperties[" +
+                "apiKey='" + (apiKey != null ? "***" : "null") + "'" +
+                ", model='" + model + "'" +
+                ", defaultVoiceId='" + defaultVoiceId + "'" +
+                ", voiceSettings=" + voiceSettings +
+                ", websocket=" + websocket +
+                ", cache=" + cache +
+                ']';
     }
 
     /**
