@@ -71,6 +71,24 @@ class TimestampTest {
     }
 
     @Test
+    @DisplayName("should throw ValidationException when isBefore receives null")
+    void shouldThrowForNullIsBeforeArgument() {
+        Timestamp timestamp = Timestamp.of(Instant.parse("2026-01-15T10:00:00Z"));
+        assertThatThrownBy(() -> timestamp.isBefore(null))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("cannot be null");
+    }
+
+    @Test
+    @DisplayName("should throw ValidationException when isAfter receives null")
+    void shouldThrowForNullIsAfterArgument() {
+        Timestamp timestamp = Timestamp.of(Instant.parse("2026-01-15T10:00:00Z"));
+        assertThatThrownBy(() -> timestamp.isAfter(null))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("cannot be null");
+    }
+
+    @Test
     @DisplayName("should convert to string representation")
     void shouldConvertToString() {
         Instant instant = Instant.parse("2026-01-15T10:00:00Z");

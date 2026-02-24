@@ -26,10 +26,16 @@ public record Timestamp(Instant value) implements ValueObject {
     }
 
     public boolean isBefore(Timestamp other) {
+        if (other == null) {
+            throw new ValidationException("Timestamp argument cannot be null");
+        }
         return value.isBefore(other.value);
     }
 
     public boolean isAfter(Timestamp other) {
+        if (other == null) {
+            throw new ValidationException("Timestamp argument cannot be null");
+        }
         return value.isAfter(other.value);
     }
 
