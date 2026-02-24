@@ -18,10 +18,10 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 /**
  * Google Calendar implementation of CalendarIntegration interface.
@@ -300,22 +300,38 @@ public class GoogleCalendarService implements CalendarIntegration {
             );
             Calendar service = getOrCreateCalendarService(accessToken);
 
-            Events events = service.events()
-                .list(properties.defaultCalendarId())
-                .setTimeMin(new DateTime(startTime.toEpochMilli()))
-                .setTimeMax(new DateTime(endTime.toEpochMilli()))
-                .setMaxResults(properties.maxResultsPerPage())
-                .setOrderBy("startTime")
-                .setSingleEvents(true)
-                .execute();
+            List<CalendarEvent> allEvents = new ArrayList<>();
+            String pageToken = null;
 
-            List<CalendarEvent> domainEvents = events.getItems().stream()
-                .map(mapper::toDomainEvent)
-                .collect(Collectors.toList());
+            do {
+                Calendar.Events.List request = service.events()
+                    .list(properties.defaultCalendarId())
+                    .setTimeMin(new DateTime(startTime.toEpochMilli()))
+                    .setTimeMax(new DateTime(endTime.toEpochMilli()))
+                    .setMaxResults(properties.maxResultsPerPage())
+                    .setOrderBy("startTime")
+                    .setSingleEvents(true);
 
-            logger.info("Found {} events for tenant={}", domainEvents.size(), tenantId);
+                if (pageToken != null) {
+                    request.setPageToken(pageToken);
+                }
 
-            return Result.success(domainEvents);
+                Events events = request.execute();
+
+                List<Event> items = events.getItems();
+                if (items != null) {
+                    items.stream()
+                        .map(mapper::toDomainEvent)
+                        .forEach(allEvents::add);
+                }
+
+                pageToken = events.getNextPageToken();
+
+            } while (pageToken != null);
+
+            logger.info("Found {} events for tenant={}", allEvents.size(), tenantId);
+
+            return Result.success(allEvents);
 
         } catch (IOException e) {
             logger.error("Failed to list events for tenant={}", tenantId, e);
