@@ -367,9 +367,14 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(response.successCount()).isEqualTo(3);
+        assertThat(response.failureCount()).isEqualTo(0);
         assertThat(entry1.hasEmbedding()).isTrue();
         assertThat(entry2.hasEmbedding()).isFalse();
         assertThat(entry3.hasEmbedding()).isFalse();
+        // 2 embedding failures should be recorded in errors
+        assertThat(response.errors()).hasSize(2);
+        assertThat(response.errors()).extracting(BulkImportResponse.ImportError::errorMessage)
+                .allMatch(msg -> msg.startsWith("Embedding generation failed:"));
         verify(knowledgeRepository, times(3)).save(any(KnowledgeEntry.class));
     }
 

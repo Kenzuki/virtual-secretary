@@ -361,6 +361,14 @@ public class KnowledgeManagementService {
                     );
                     if (singleResult.isSuccess()) {
                         entries.get(i).setEmbedding(singleResult.getValue().orElseThrow(), modelName);
+                    } else {
+                        String errorMessage = singleResult.getError().orElse("Unknown error");
+                        log.warn("Individual embedding failed for entry at index {}: {}", validIndices.get(i), errorMessage);
+                        errors.add(new BulkImportResponse.ImportError(
+                                validIndices.get(i),
+                                entries.get(i).getQuestion(),
+                                "Embedding generation failed: " + errorMessage
+                        ));
                     }
                 }
             }
