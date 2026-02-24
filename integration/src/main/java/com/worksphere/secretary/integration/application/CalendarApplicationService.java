@@ -212,21 +212,9 @@ public class CalendarApplicationService {
     }
 
     /**
-     * Identifies the provider type from the implementation class name.
+     * Identifies the provider type by delegating to the implementation itself.
      */
     private CalendarProvider identifyProvider(CalendarIntegration integration) {
-        String className = integration.getClass().getSimpleName();
-
-        if (className.contains("Google")) {
-            return CalendarProvider.GOOGLE_CALENDAR;
-        } else if (className.contains("Microsoft") || className.contains("365")) {
-            return CalendarProvider.MICROSOFT_365;
-        } else if (className.contains("Outlook")) {
-            return CalendarProvider.OUTLOOK;
-        }
-
-        throw new IllegalArgumentException(
-            "Cannot identify provider for integration: " + className
-        );
+        return integration.providerType();
     }
 }

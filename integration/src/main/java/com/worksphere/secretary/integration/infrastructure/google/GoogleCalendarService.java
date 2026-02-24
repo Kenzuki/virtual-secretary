@@ -54,6 +54,11 @@ public class GoogleCalendarService implements CalendarIntegration {
     }
 
     @Override
+    public CalendarProvider providerType() {
+        return CalendarProvider.GOOGLE_CALENDAR;
+    }
+
+    @Override
     public Result<AvailabilityResult> checkAvailability(
             TenantId tenantId,
             Instant startTime,

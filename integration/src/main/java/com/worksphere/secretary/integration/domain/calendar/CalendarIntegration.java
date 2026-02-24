@@ -2,11 +2,14 @@ package com.worksphere.secretary.integration.domain.calendar;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.integration.domain.CalendarProvider;
 
 import java.time.Instant;
 import java.util.List;
 
 public interface CalendarIntegration {
+
+    CalendarProvider providerType();
 
     Result<AvailabilityResult> checkAvailability(
             TenantId tenantId,

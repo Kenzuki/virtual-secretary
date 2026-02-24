@@ -45,6 +45,7 @@ class CalendarApplicationServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(googleIntegration.providerType()).thenReturn(CalendarProvider.GOOGLE_CALENDAR);
         service = new CalendarApplicationService(List.of(googleIntegration), tokenService, tenantService);
         tenantId = TenantId.generate();
         provider = CalendarProvider.GOOGLE_CALENDAR;
@@ -77,7 +78,7 @@ class CalendarApplicationServiceTest {
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isPresent();
-        verifyNoInteractions(googleIntegration);
+        verify(googleIntegration, never()).checkAvailability(any(), any(), any());
     }
 
     @Test
@@ -112,6 +113,7 @@ class CalendarApplicationServiceTest {
         );
 
         assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("not supported");
     }
 
@@ -137,6 +139,7 @@ class CalendarApplicationServiceTest {
         Result<List<TimeSlot>> result = service.findAvailableSlots(tenantId, provider, query);
 
         assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("Tenant not found");
     }
 
