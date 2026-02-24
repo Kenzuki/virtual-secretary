@@ -70,7 +70,7 @@ public class OAuthTokenService {
             OAuthToken token;
             if (existing.isPresent()) {
                 token = existing.get();
-                token.updateTokens(accessToken, refreshToken, expiresAt);
+                token.updateTokens(accessToken, refreshToken, expiresAt, scope);
                 logger.info("Updated OAuth token for tenant={}, provider={}", tenantId, provider);
             } else {
                 token = new OAuthToken(tenantId, provider, accessToken, refreshToken, expiresAt, scope);
@@ -126,7 +126,8 @@ public class OAuthTokenService {
             token.updateTokens(
                 response.accessToken(),
                 response.refreshToken(),
-                Instant.now().plusSeconds(response.expiresIn())
+                Instant.now().plusSeconds(response.expiresIn()),
+                null   // scope unchanged on refresh
             );
 
             tokenRepository.save(token);

@@ -74,14 +74,18 @@ public class OAuthToken {
     }
 
     /**
-     * Updates the access token after a refresh operation.
+     * Updates the access token after a refresh or re-authorization operation.
+     * Pass {@code null} for {@code newScope} to preserve the existing scope.
      */
-    public void updateTokens(String newAccessToken, String newRefreshToken, Instant newExpiresAt) {
+    public void updateTokens(String newAccessToken, String newRefreshToken, Instant newExpiresAt, String newScope) {
         this.accessToken = Objects.requireNonNull(newAccessToken, "newAccessToken cannot be null");
         if (newRefreshToken != null) {
             this.refreshToken = newRefreshToken;
         }
         this.expiresAt = Objects.requireNonNull(newExpiresAt, "newExpiresAt cannot be null");
+        if (newScope != null) {
+            this.scope = newScope;
+        }
         this.updatedAt = Instant.now();
     }
 

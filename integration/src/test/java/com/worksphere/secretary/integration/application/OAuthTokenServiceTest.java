@@ -81,11 +81,12 @@ class OAuthTokenServiceTest {
         when(tokenRepository.save(any(OAuthToken.class))).thenReturn(existingToken);
 
         Result<OAuthToken> result = service.storeToken(
-                tenantId, provider, "new-token", "new-refresh", 7200L, "calendar"
+                tenantId, provider, "new-token", "new-refresh", 7200L, "calendar calendar.events"
         );
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(existingToken.getAccessToken()).isEqualTo("new-token");
+        assertThat(existingToken.getScope()).isEqualTo("calendar calendar.events");
         verify(tokenRepository).save(existingToken);
     }
 

@@ -75,11 +75,37 @@ class OAuthTokenTest {
         );
         Instant newExpiry = Instant.now().plusSeconds(7200);
 
-        token.updateTokens("new-access", "new-refresh", newExpiry);
+        token.updateTokens("new-access", "new-refresh", newExpiry, null);
 
         assertThat(token.getAccessToken()).isEqualTo("new-access");
         assertThat(token.getRefreshToken()).isEqualTo("new-refresh");
         assertThat(token.getExpiresAt()).isEqualTo(newExpiry);
+    }
+
+    @Test
+    @DisplayName("should update scope when new scope is provided")
+    void shouldUpdateScopeWhenNewScopeIsProvided() {
+        OAuthToken token = new OAuthToken(
+                tenantId, CalendarProvider.GOOGLE_CALENDAR,
+                "access", "refresh", expiresAt, "calendar.read"
+        );
+
+        token.updateTokens("new-access", null, Instant.now().plusSeconds(7200), "calendar.read calendar.events");
+
+        assertThat(token.getScope()).isEqualTo("calendar.read calendar.events");
+    }
+
+    @Test
+    @DisplayName("should preserve scope when null is passed")
+    void shouldPreserveScopeWhenNullIsPassed() {
+        OAuthToken token = new OAuthToken(
+                tenantId, CalendarProvider.GOOGLE_CALENDAR,
+                "access", "refresh", expiresAt, "calendar.read"
+        );
+
+        token.updateTokens("new-access", null, Instant.now().plusSeconds(7200), null);
+
+        assertThat(token.getScope()).isEqualTo("calendar.read");
     }
 
     @Test
@@ -90,7 +116,7 @@ class OAuthTokenTest {
                 "access", "original-refresh", expiresAt, null
         );
 
-        token.updateTokens("new-access", null, Instant.now().plusSeconds(7200));
+        token.updateTokens("new-access", null, Instant.now().plusSeconds(7200), null);
 
         assertThat(token.getRefreshToken()).isEqualTo("original-refresh");
     }
