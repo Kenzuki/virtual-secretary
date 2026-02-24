@@ -2,6 +2,7 @@ package com.worksphere.secretary.integration.application;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.integration.config.GoogleOAuthProperties;
 import com.worksphere.secretary.integration.domain.CalendarProvider;
 import com.worksphere.secretary.integration.domain.OAuthToken;
 import com.worksphere.secretary.integration.infrastructure.persistence.OAuthTokenRepository;
@@ -30,10 +31,12 @@ public class OAuthTokenService {
     private static final String GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
     private final OAuthTokenRepository tokenRepository;
+    private final GoogleOAuthProperties oAuthProperties;
     private final RestTemplate restTemplate;
 
-    public OAuthTokenService(OAuthTokenRepository tokenRepository) {
+    public OAuthTokenService(OAuthTokenRepository tokenRepository, GoogleOAuthProperties oAuthProperties) {
         this.tokenRepository = tokenRepository;
+        this.oAuthProperties = oAuthProperties;
         this.restTemplate = new RestTemplate();
     }
 
@@ -142,6 +145,8 @@ public class OAuthTokenService {
         MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
         body.add("grant_type", "refresh_token");
         body.add("refresh_token", refreshToken);
+        body.add("client_id", oAuthProperties.clientId());
+        body.add("client_secret", oAuthProperties.clientSecret());
 
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);
 

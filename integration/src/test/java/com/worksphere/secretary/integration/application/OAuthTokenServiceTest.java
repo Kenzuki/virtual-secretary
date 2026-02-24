@@ -4,6 +4,7 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.integration.domain.CalendarProvider;
 import com.worksphere.secretary.integration.domain.OAuthToken;
+import com.worksphere.secretary.integration.config.GoogleOAuthProperties;
 import com.worksphere.secretary.integration.infrastructure.persistence.OAuthTokenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +26,9 @@ class OAuthTokenServiceTest {
     @Mock
     private OAuthTokenRepository tokenRepository;
 
+    @Mock
+    private GoogleOAuthProperties oAuthProperties;
+
     private OAuthTokenService service;
 
     private TenantId tenantId;
@@ -32,7 +36,7 @@ class OAuthTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OAuthTokenService(tokenRepository);
+        service = new OAuthTokenService(tokenRepository, oAuthProperties);
         tenantId = TenantId.generate();
         provider = CalendarProvider.GOOGLE_CALENDAR;
     }
