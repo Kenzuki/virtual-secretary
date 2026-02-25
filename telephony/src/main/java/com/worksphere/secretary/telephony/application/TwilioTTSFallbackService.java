@@ -10,9 +10,14 @@ import org.springframework.stereotype.Service;
  * <p>
  * Stage 10.1 - Phase 4: Graceful Degradation
  * <p>
- * This service provides a fallback mechanism when ElevenLabs TTS fails.
- * It uses Twilio's native TTS capabilities which, while lower quality,
- * ensure the conversation can continue even when external TTS services fail.
+ * NOTE: This service is intentionally disabled (not yet implemented).
+ * {@link #isAvailable(String)} returns {@code false} and {@link #speak(String, String)}
+ * returns a failure result to prevent false confidence in callers.
+ * <p>
+ * A real implementation would require audio streaming back through the WebSocket
+ * (similar to ElevenLabs), which is a separate, larger feature. Using a TwiML
+ * {@code <Say>} redirect is not viable here because {@code redirectCall()} terminates
+ * the WebSocket stream, breaking the call flow for degradation and timeout cases.
  */
 @Service
 public class TwilioTTSFallbackService {
@@ -25,58 +30,29 @@ public class TwilioTTSFallbackService {
     /**
      * Sends text to be spoken using Twilio's built-in TTS.
      * <p>
-     * Note: This is a placeholder implementation. Full implementation would require:
-     * 1. Twilio WebSocket message protocol for TTS commands
-     * 2. Integration with Twilio's <Say> verb or equivalent streaming API
-     * 3. Configuration for voice, language, and speech rate
+     * NOT IMPLEMENTED — always returns a failure result.
+     * Real implementation requires audio streaming back through the WebSocket,
+     * which is a separate, larger feature.
      *
      * @param streamSid Twilio stream SID
      * @param text      Text to synthesize and speak
-     * @return Result indicating success or failure
+     * @return always {@code Result.failure} until implemented
      */
     public Result<Void> speak(String streamSid, String text) {
-        logger.info("Using Twilio TTS fallback for stream {}", streamSid);
-
-        if (text == null || text.isBlank()) {
-            logger.warn("Ignoring empty text for Twilio TTS: streamSid={}", streamSid);
-            return Result.success(null);
-        }
-
-        try {
-            // TODO: Implement actual Twilio TTS call
-            // This would typically involve:
-            // 1. Sending a WebSocket message with TTS command
-            // 2. Using Twilio's <Say> verb in TwiML
-            // 3. Or using Twilio's streaming API for real-time TTS
-
-            logger.debug("Twilio TTS fallback queued (placeholder): streamSid={}, textLength={}",
-                    streamSid, text.length());
-
-            // For now, just log that we would use Twilio TTS
-            logger.warn("Twilio TTS fallback not fully implemented - would speak: '{}'", text);
-
-            return Result.success(null);
-
-        } catch (Exception e) {
-            logger.error("Twilio TTS fallback failed for stream {}: {}", streamSid, e.getMessage(), e);
-            return Result.failure("Twilio TTS fallback failed: " + e.getMessage());
-        }
+        logger.warn("Twilio TTS fallback is not implemented — streamSid={}", streamSid);
+        return Result.failure("Twilio TTS fallback is not implemented");
     }
 
     /**
      * Checks if Twilio TTS fallback is available.
      * <p>
-     * In a full implementation, this would verify:
-     * - Twilio client is configured
-     * - Active call/stream exists
-     * - Necessary permissions are available
+     * Returns {@code false} until the service is implemented. This prevents
+     * callers from attempting the fallback and recording false successes.
      *
      * @param streamSid Stream SID to check
-     * @return true if fallback is available, false otherwise
+     * @return always {@code false} until implemented
      */
     public boolean isAvailable(String streamSid) {
-        // TODO: Implement actual availability check
-        // For now, assume it's always available in theory
-        return true;
+        return false;
     }
 }
