@@ -1,6 +1,7 @@
 package com.worksphere.secretary.telephony.application;
 
 import com.worksphere.secretary.conversation.application.ConversationApplicationService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
@@ -44,7 +45,7 @@ class VoiceProcessingOrchestratorTest {
     private CallEscalationService callEscalationService;
 
     @Mock
-    private MediaStreamService mediaStreamService;
+    private ApplicationEventPublisher eventPublisher;
 
     private VoiceProcessingOrchestrator orchestrator;
 
@@ -55,6 +56,8 @@ class VoiceProcessingOrchestratorTest {
 
     @BeforeEach
     void setUp() {
+        TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
+
         VoicePipelineProperties properties = new VoicePipelineProperties();
         properties.setMinConfidenceThreshold(0.6);
         properties.setMaxLatencyWarningMs(2000);
@@ -69,7 +72,8 @@ class VoiceProcessingOrchestratorTest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
     }
 

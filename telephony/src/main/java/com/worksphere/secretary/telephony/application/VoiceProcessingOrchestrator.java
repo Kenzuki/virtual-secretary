@@ -9,10 +9,12 @@ import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import com.worksphere.secretary.telephony.domain.event.StreamTerminationRequestedEvent;
+import com.worksphere.secretary.telephony.domain.event.TwilioMarkSendRequestedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +60,8 @@ public class VoiceProcessingOrchestrator {
     private final MediaStreamSessionRepository sessionRepository;
     private final VoicePipelineProperties properties;
     private final CallEscalationService callEscalationService;
-    private final MediaStreamService mediaStreamService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final TwilioMarkTracker twilioMarkTracker;
 
     // Track active conversations per stream
     private final ConcurrentHashMap<String, UUID> streamToConversationMap = new ConcurrentHashMap<>();
@@ -218,7 +221,8 @@ public class VoiceProcessingOrchestrator {
             MediaStreamSessionRepository sessionRepository,
             VoicePipelineProperties properties,
             CallEscalationService callEscalationService,
-            @Lazy MediaStreamService mediaStreamService
+            ApplicationEventPublisher eventPublisher,
+            TwilioMarkTracker twilioMarkTracker
     ) {
         this.conversationService = conversationService;
         this.speechSynthesisService = speechSynthesisService;
@@ -227,7 +231,8 @@ public class VoiceProcessingOrchestrator {
         this.sessionRepository = sessionRepository;
         this.properties = properties;
         this.callEscalationService = callEscalationService;
-        this.mediaStreamService = mediaStreamService;
+        this.eventPublisher = eventPublisher;
+        this.twilioMarkTracker = twilioMarkTracker;
     }
 
     /**
@@ -577,8 +582,9 @@ public class VoiceProcessingOrchestrator {
      */
     private void awaitTTSCompletion(String streamSid, long timeoutMs) {
         String markName = streamSid + "-tts-" + markCounter.getAndIncrement();
-        mediaStreamService.sendMarkAndRegister(streamSid, markName);
-        boolean received = mediaStreamService.awaitMark(markName, timeoutMs);
+        twilioMarkTracker.registerMark(markName);
+        eventPublisher.publishEvent(new TwilioMarkSendRequestedEvent(streamSid, markName));
+        boolean received = twilioMarkTracker.awaitMark(markName, timeoutMs);
 
         if (received) {
             logger.debug("TTS completion confirmed via mark for stream {}", streamSid);
@@ -738,7 +744,7 @@ public class VoiceProcessingOrchestrator {
         );
 
         // Signal call termination after escalation
-        mediaStreamService.markPendingTermination(streamSid);
+        eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
 
         logger.info("Auto-escalation executed successfully for call {}", call.getId());
         return Result.success(response);
@@ -867,7 +873,7 @@ public class VoiceProcessingOrchestrator {
         );
 
         // Signal call termination after critical escalation
-        mediaStreamService.markPendingTermination(streamSid);
+        eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
 
         logger.info("Critical degradation escalation executed successfully for call {}", call.getId());
         return Result.success(response);
@@ -934,7 +940,7 @@ public class VoiceProcessingOrchestrator {
         );
 
         // Signal call termination after timeout escalation
-        mediaStreamService.markPendingTermination(streamSid);
+        eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
 
         logger.info("Conversation timeout handled for call {}", call.getId());
         return Result.success(response);
@@ -1017,7 +1023,7 @@ public class VoiceProcessingOrchestrator {
         awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
 
         // Signal call termination
-        mediaStreamService.markPendingTermination(streamSid);
+        eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
 
         // Create goodbye response
         ConversationResponse response = ConversationResponse.of(
@@ -1205,7 +1211,7 @@ public class VoiceProcessingOrchestrator {
             }
 
             // Signal call termination after escalation
-            mediaStreamService.markPendingTermination(streamSid);
+            eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
 
             logger.info("Escalation executed successfully for call {}", call.getId());
             return Result.success(response);
@@ -1253,7 +1259,7 @@ public class VoiceProcessingOrchestrator {
             awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
 
             // 3. Signal call termination - handler will close WebSocket after buffer drains
-            mediaStreamService.markPendingTermination(streamSid);
+            eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
             logger.info("Goodbye message completed for stream {}, call marked for termination", streamSid);
             return Result.success(response);
 

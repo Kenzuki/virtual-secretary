@@ -3,6 +3,8 @@ package com.worksphere.secretary.telephony.application;
 import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.domain.event.StreamTerminationRequestedEvent;
+import com.worksphere.secretary.telephony.domain.event.TwilioMarkSendRequestedEvent;
 import com.worksphere.secretary.telephony.domain.model.AudioChunk;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
@@ -13,6 +15,7 @@ import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepositor
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -43,10 +44,8 @@ public class MediaStreamService {
     private final SpeechSynthesisService speechSynthesisService;
     private final CallRepository callRepository;
     private final VoiceProcessingOrchestrator voiceProcessingOrchestrator;
+    private final TwilioMarkTracker twilioMarkTracker;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
-
-    // Mark event tracking: markName -> CompletableFuture for TTS completion detection
-    private final ConcurrentHashMap<String, CompletableFuture<Void>> pendingMarks = new ConcurrentHashMap<>();
 
     // Outgoing audio sequence counters per stream (independent of session entity)
     private final ConcurrentHashMap<String, AtomicLong> outgoingSequenceCounters = new ConcurrentHashMap<>();
@@ -71,13 +70,15 @@ public class MediaStreamService {
             SpeechProcessingService speechProcessingService,
             SpeechSynthesisService speechSynthesisService,
             CallRepository callRepository,
-            VoiceProcessingOrchestrator voiceProcessingOrchestrator) {
+            VoiceProcessingOrchestrator voiceProcessingOrchestrator,
+            TwilioMarkTracker twilioMarkTracker) {
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
         this.speechProcessingService = speechProcessingService;
         this.speechSynthesisService = speechSynthesisService;
         this.callRepository = callRepository;
         this.voiceProcessingOrchestrator = voiceProcessingOrchestrator;
+        this.twilioMarkTracker = twilioMarkTracker;
     }
 
     /**
@@ -268,79 +269,14 @@ public class MediaStreamService {
     }
 
     /**
-     * Registers a pending mark and returns a future that completes when Twilio
-     * sends back the corresponding mark event (audio playback completed).
-     *
-     * @param markName Unique mark name
-     * @return CompletableFuture that completes when mark is received
-     */
-    public CompletableFuture<Void> registerMark(String markName) {
-        CompletableFuture<Void> future = new CompletableFuture<>();
-        pendingMarks.put(markName, future);
-        return future;
-    }
-
-    /**
-     * Sends a mark message to Twilio and registers a future for it.
-     * Combines sending the mark and registering the await in one operation.
-     *
-     * @param streamSid Stream SID
-     * @param markName  Unique mark name
-     * @return CompletableFuture that completes when the mark event is received
-     */
-    public CompletableFuture<Void> sendMarkAndRegister(String streamSid, String markName) {
-        CompletableFuture<Void> future = registerMark(markName);
-
-        if (markSender != null) {
-            markSender.sendMark(streamSid, markName);
-        } else {
-            logger.warn("No mark sender registered, mark {} will not be sent", markName);
-            future.complete(null); // Complete immediately as fallback
-        }
-
-        return future;
-    }
-
-    /**
      * Called when a mark event is received from Twilio, indicating that
      * all audio up to this mark has been played to the caller.
      *
      * @param markName The mark name from Twilio
      */
     public void handleMark(String markName) {
-        CompletableFuture<Void> future = pendingMarks.remove(markName);
-        if (future != null) {
-            future.complete(null);
-            logger.debug("Mark received and future completed: {}", markName);
-        } else {
-            logger.debug("Mark received but no pending future: {}", markName);
-        }
-    }
-
-    /**
-     * Awaits a mark event with a timeout fallback.
-     * If the mark is not received within the timeout, the future completes exceptionally
-     * but the caller can still continue.
-     *
-     * @param markName  Unique mark name
-     * @param timeoutMs Timeout in milliseconds
-     * @return true if mark was received, false if timed out
-     */
-    public boolean awaitMark(String markName, long timeoutMs) {
-        CompletableFuture<Void> future = pendingMarks.get(markName);
-        if (future == null) {
-            logger.warn("No pending mark registered: {}", markName);
-            return false;
-        }
-
-        try {
-            future.get(timeoutMs, TimeUnit.MILLISECONDS);
-            return true;
-        } catch (Exception e) {
-            logger.debug("Mark await timed out or failed: {} ({}ms)", markName, timeoutMs);
-            pendingMarks.remove(markName);
-            return false;
-        }
+        twilioMarkTracker.resolveMark(markName);
+        logger.debug("Mark received and resolved: {}", markName);
     }
 
     /**
@@ -419,7 +355,7 @@ public class MediaStreamService {
             audioBufferManager.clearBuffers(streamSid);
 
             // Clean up mark tracking and termination state
-            pendingMarks.entrySet().removeIf(e -> e.getKey().startsWith(streamSid));
+            twilioMarkTracker.cleanupForStream(streamSid);
             outgoingSequenceCounters.remove(streamSid);
             pendingTerminations.remove(streamSid);
         } finally {
@@ -450,7 +386,7 @@ public class MediaStreamService {
             audioBufferManager.clearBuffers(streamSid);
 
             // Clean up mark tracking and termination state
-            pendingMarks.entrySet().removeIf(e -> e.getKey().startsWith(streamSid));
+            twilioMarkTracker.cleanupForStream(streamSid);
             outgoingSequenceCounters.remove(streamSid);
             pendingTerminations.remove(streamSid);
         } finally {
@@ -501,6 +437,33 @@ public class MediaStreamService {
      */
     public Optional<AudioChunk> pollOutgoingAudio(String streamSid) {
         return audioBufferManager.pollOutgoing(streamSid);
+    }
+
+    /**
+     * Handles stream termination request published by VoiceProcessingOrchestrator.
+     * Marks the stream as pending termination so the WebSocket handler can close it.
+     *
+     * @param event StreamTerminationRequestedEvent with the stream SID
+     */
+    @EventListener
+    public void onStreamTerminationRequested(StreamTerminationRequestedEvent event) {
+        markPendingTermination(event.getStreamSid());
+    }
+
+    /**
+     * Handles mark send request published by VoiceProcessingOrchestrator.
+     * Sends the mark message through the WebSocket, or resolves it immediately if no sender.
+     *
+     * @param event TwilioMarkSendRequestedEvent with stream SID and mark name
+     */
+    @EventListener
+    public void onTwilioMarkSendRequested(TwilioMarkSendRequestedEvent event) {
+        if (markSender != null) {
+            markSender.sendMark(event.getStreamSid(), event.getMarkName());
+        } else {
+            logger.warn("No mark sender registered, resolving mark {} immediately", event.getMarkName());
+            twilioMarkTracker.resolveMark(event.getMarkName());
+        }
     }
 
     /**

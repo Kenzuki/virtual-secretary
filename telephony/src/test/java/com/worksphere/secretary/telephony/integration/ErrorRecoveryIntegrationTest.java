@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.*;
 import com.worksphere.secretary.telephony.domain.model.Call;
+import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
@@ -75,7 +76,8 @@ class ErrorRecoveryIntegrationTest {
         speechSynthesisService = mock(SpeechSynthesisService.class);
         TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
-        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties for fast error escalation
         properties = new VoicePipelineProperties();
@@ -115,7 +117,8 @@ class ErrorRecoveryIntegrationTest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
     }
 

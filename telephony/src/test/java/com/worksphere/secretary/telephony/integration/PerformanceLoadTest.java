@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.*;
 import com.worksphere.secretary.telephony.domain.model.Call;
+import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
@@ -59,7 +60,8 @@ class PerformanceLoadTest {
         SpeechSynthesisService speechSynthesisService = mock(SpeechSynthesisService.class);
         TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         CallEscalationService callEscalationService = mock(CallEscalationService.class);
-        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
         VoicePipelineProperties properties = new VoicePipelineProperties();
@@ -92,7 +94,8 @@ class PerformanceLoadTest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
     }
 
@@ -363,28 +366,26 @@ class PerformanceLoadTest {
             Instant overallStart = Instant.now();
 
             // Submit all tasks
-            IntStream.range(0, concurrentCalls).forEach(i -> {
-                executor.submit(() -> {
-                    try {
-                        startLatch.await(); // Wait for synchronized start
+            IntStream.range(0, concurrentCalls).forEach(i -> executor.submit(() -> {
+                try {
+                    startLatch.await(); // Wait for synchronized start
 
-                        Instant callStart = Instant.now();
-                        boolean success = processTestCall("MS-perf-test-" + i, utterancesPerCall);
-                        long callLatency = Duration.between(callStart, Instant.now()).toMillis();
+                    Instant callStart = Instant.now();
+                    boolean success = processTestCall("MS-perf-test-" + i, utterancesPerCall);
+                    long callLatency = Duration.between(callStart, Instant.now()).toMillis();
 
-                        if (success) {
-                            successCount.incrementAndGet();
-                        } else {
-                            failureCount.incrementAndGet();
-                        }
-                        latencies.add(callLatency);
-                    } catch (Exception e) {
+                    if (success) {
+                        successCount.incrementAndGet();
+                    } else {
                         failureCount.incrementAndGet();
-                    } finally {
-                        completionLatch.countDown();
                     }
-                });
-            });
+                    latencies.add(callLatency);
+                } catch (Exception e) {
+                    failureCount.incrementAndGet();
+                } finally {
+                    completionLatch.countDown();
+                }
+            }));
 
             // Start all tasks simultaneously
             startLatch.countDown();
@@ -450,7 +451,7 @@ class PerformanceLoadTest {
                         eq(tenantId),
                         eq(conversation.getId()),
                         anyString()
-                )).thenAnswer(invocation -> Result.success(response));
+                )).thenAnswer(_ -> Result.success(response));
 
                 Result<ConversationResponse> result = orchestrator.processTranscript(
                         streamSid,

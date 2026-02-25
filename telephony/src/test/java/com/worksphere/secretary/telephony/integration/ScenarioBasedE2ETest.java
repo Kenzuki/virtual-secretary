@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.*;
 import com.worksphere.secretary.telephony.domain.model.Call;
+import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
@@ -71,7 +72,8 @@ class ScenarioBasedE2ETest {
         speechSynthesisService = mock(SpeechSynthesisService.class);
         TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
-        MediaStreamService mediaStreamService = mock(MediaStreamService.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
         VoicePipelineProperties properties = new VoicePipelineProperties();
@@ -112,7 +114,8 @@ class ScenarioBasedE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
     }
 

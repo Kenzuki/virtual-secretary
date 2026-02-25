@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.*;
 import com.worksphere.secretary.telephony.domain.model.Call;
+import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
@@ -48,7 +49,8 @@ class EdgeCaseE2ETest {
     private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
-    private MediaStreamService mediaStreamService;
+    private ApplicationEventPublisher eventPublisher;
+    private TwilioMarkTracker twilioMarkTracker;
 
     private UUID tenantId;
     private String streamSid;
@@ -85,7 +87,8 @@ class EdgeCaseE2ETest {
         speechSynthesisService = mock(SpeechSynthesisService.class);
         twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
-        mediaStreamService = mock(MediaStreamService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties with default values
         properties = new VoicePipelineProperties();
@@ -130,7 +133,8 @@ class EdgeCaseE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
     }
 
@@ -193,7 +197,8 @@ class EdgeCaseE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
 
         // Initialize
@@ -464,7 +469,8 @@ class EdgeCaseE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
-                mediaStreamService
+                eventPublisher,
+                twilioMarkTracker
         );
 
         // Initialize
