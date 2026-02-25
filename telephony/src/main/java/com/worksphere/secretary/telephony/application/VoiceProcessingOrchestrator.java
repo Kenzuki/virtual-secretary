@@ -141,10 +141,6 @@ public class VoiceProcessingOrchestrator {
             );
         }
 
-        synchronized boolean shouldEscalate(int threshold) {
-            return getMaxConsecutiveErrors() > threshold;
-        }
-
         /**
          * Updates degradation level based on current error counts.
          * Stage 10.1 - Phase 4: Graceful Degradation
@@ -414,19 +410,6 @@ public class VoiceProcessingOrchestrator {
 
             // Get or create error tracker
             ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
-
-            // Check if already escalated - skip further processing
-            // Note: We check degradation levels AFTER errors are recorded, not at the start
-            // This allows errors to accumulate properly before triggering escalation
-            if (errorTracker.isEscalated()) {
-                logger.debug("Skipping legacy auto-escalation check - already escalated");
-                // Continue processing despite escalation
-            } else if (properties.isEnableAutoEscalationOnCriticalErrors() &&
-                    errorTracker.shouldEscalate(properties.getMaxConsecutiveErrors())) {
-                logger.warn("Auto-escalating stream {} due to {} consecutive errors",
-                        streamSid, errorTracker.getMaxConsecutiveErrors());
-                return handleAutoEscalation(streamSid, session, call, tenantId, conversationId, errorTracker);
-            }
 
             // Check STT confidence threshold
             if (confidence < properties.getMinConfidenceThreshold()) {
