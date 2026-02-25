@@ -198,7 +198,6 @@ public class MediaStreamService {
      * @param sequenceNumber Sequence number from Twilio
      * @param base64Audio    Base64-encoded audio data
      */
-    @Transactional
     public void handleMedia(String streamSid, long sequenceNumber, String base64Audio) {
         MDC.put("streamSid", streamSid);
 
@@ -211,7 +210,10 @@ public class MediaStreamService {
 
             if (buffered) {
                 session.recordReceivedChunk();
-                sessionRepository.save(session);
+                // Batch persist: save every 100 chunks to avoid excessive DB writes (mirrors recordSentChunk)
+                if (session.getTotalAudioChunksReceived() % 100 == 0) {
+                    sessionRepository.save(session);
+                }
 
                 if (sequenceNumber % 100 == 0) {
                     logger.debug("Buffered incoming audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
