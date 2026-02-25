@@ -38,7 +38,7 @@ public class CacheConfiguration {
         // ensuring proper deserialization of domain objects (e.g. Call) instead of LinkedHashMap
         GenericJacksonJsonRedisSerializer serializer = GenericJacksonJsonRedisSerializer.builder()
                 .enableDefaultTyping(BasicPolymorphicTypeValidator.builder()
-                        .allowIfBaseType(Object.class)
+                        .allowIfSubType("com.worksphere.secretary.")
                         .build())
                 .build();
 
