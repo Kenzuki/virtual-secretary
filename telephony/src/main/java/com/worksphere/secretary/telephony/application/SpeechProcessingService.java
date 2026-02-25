@@ -13,7 +13,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Application service orchestrating speech processing for media streams.
@@ -27,6 +31,7 @@ public class SpeechProcessingService {
     private final SpeechToTextService speechToTextService;
     private final MediaStreamSessionRepository sessionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Map<String, List<Double>> sessionConfidences = new ConcurrentHashMap<>();
 
     public SpeechProcessingService(
             SpeechToTextService speechToTextService,
@@ -101,6 +106,7 @@ public class SpeechProcessingService {
 
         // Update session with final segments only
         if (segment.isFinal()) {
+            sessionConfidences.computeIfAbsent(streamSid, _ -> new ArrayList<>()).add(segment.confidence());
             session.appendTranscriptSegment(segment);
             sessionRepository.save(session);
             logger.debug("Appended final segment to transcript for stream={}: '{}'",
@@ -135,9 +141,10 @@ public class SpeechProcessingService {
         var session = sessionOpt.get();
         String finalTranscript = transcriptResult.getValue().orElse("");
 
-        // Calculate average confidence (simplified - in real impl would track per segment)
-        // For now, we'll use a placeholder value or extract from STT service
-        double averageConfidence = 0.85; // TODO: Calculate from accumulated segments
+        List<Double> confidences = sessionConfidences.remove(streamSid);
+        double averageConfidence = (confidences != null && !confidences.isEmpty())
+                ? confidences.stream().mapToDouble(Double::doubleValue).average().orElse(0.0)
+                : 0.0;
 
         session.finalizeTranscript(averageConfidence);
         sessionRepository.save(session);
