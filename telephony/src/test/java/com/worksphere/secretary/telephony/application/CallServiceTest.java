@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +27,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class CallServiceTest {
@@ -47,6 +50,12 @@ class CallServiceTest {
     @Mock
     private TwilioCallManager twilioCallManager;
 
+    @Mock
+    private CacheManager cacheManager;
+
+    @Mock
+    private Cache callsCache;
+
     private CallService callService;
 
     private UUID tenantId;
@@ -58,7 +67,8 @@ class CallServiceTest {
         tenantId = UUID.randomUUID();
         twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
-        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher, twilioCallManager);
+        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher, twilioCallManager, cacheManager);
+        lenient().when(cacheManager.getCache("calls")).thenReturn(callsCache);
     }
 
     @Test
@@ -427,5 +437,72 @@ class CallServiceTest {
         assertThat(stats.averageDuration()).isEqualTo(180.5);
         assertThat(stats.totalDuration()).isEqualTo(14440);
         assertThat(stats.topCallersRaw()).hasSize(2);
+    }
+
+    // --- Cache invalidation tests ---
+
+    @Test
+    void updateCallStatus_shouldEvictIdBasedCacheKey() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+
+        // Then — programmatic eviction of the id-based key (fixes the stale-read bug;
+        // @CacheEvict on the method handles the twilioCallSid key via Spring AOP)
+        verify(callsCache).evict(call.getId().toString() + "-" + tenantId.toString());
+    }
+
+    @Test
+    void attachRecording_shouldEvictIdBasedCacheKey() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.attachRecording(twilioSid, "https://api.twilio.com/recordings/RE123", 120, "RE123");
+
+        // Then
+        verify(callsCache).evict(call.getId().toString() + "-" + tenantId.toString());
+    }
+
+    @Test
+    void linkConversation_shouldEvictIdBasedCacheKey() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        UUID conversationId = UUID.randomUUID();
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+
+        // When
+        callService.linkConversation(twilioSid, conversationId);
+
+        // Then
+        verify(callsCache).evict(call.getId().toString() + "-" + tenantId.toString());
+    }
+
+    @Test
+    void deleteRecording_shouldEvictSidBasedCacheKey() {
+        // Given
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(120));
+        String recordingSid = "RE12345678901234567890123456789012";
+        call.attachRecording("https://api.twilio.com/recordings/" + recordingSid, 120, recordingSid);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+        when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
+        when(twilioCallManager.deleteRecording(recordingSid)).thenReturn(Result.success(null));
+
+        // When
+        callService.deleteRecording(callId, tenantId);
+
+        // Then — programmatic eviction of the twilioCallSid key (fixes the stale-read bug;
+        // @CacheEvict on the method handles the id-based key via Spring AOP)
+        verify(callsCache).evict(twilioSid.value());
     }
 }

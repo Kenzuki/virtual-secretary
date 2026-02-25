@@ -14,6 +14,8 @@ import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -42,6 +44,7 @@ public class CallService {
     private final DomainEventStore eventStore;
     private final OutboxPublisher outboxPublisher;
     private final TwilioCallManager twilioCallManager;
+    private final CacheManager cacheManager;
 
     public CallService(
             CallRepository callRepository,
@@ -49,7 +52,8 @@ public class CallService {
             MediaStreamSessionRepository sessionRepository,
             DomainEventStore eventStore,
             OutboxPublisher outboxPublisher,
-            TwilioCallManager twilioCallManager
+            TwilioCallManager twilioCallManager,
+            CacheManager cacheManager
     ) {
         this.callRepository = callRepository;
         this.conversationRepository = conversationRepository;
@@ -57,6 +61,7 @@ public class CallService {
         this.eventStore = eventStore;
         this.outboxPublisher = outboxPublisher;
         this.twilioCallManager = twilioCallManager;
+        this.cacheManager = cacheManager;
     }
 
     /**
@@ -152,6 +157,7 @@ public class CallService {
         }
 
         callRepository.save(call);
+        evictCallByIdKey(call.getId(), call.getTenantId());
 
         // Store and publish domain events
         List<DomainEvent> events = call.getDomainEvents();
@@ -194,6 +200,7 @@ public class CallService {
 
         call.attachRecording(recordingUrl, durationSeconds, recordingSid);
         callRepository.save(call);
+        evictCallByIdKey(call.getId(), call.getTenantId());
 
         logger.info("Attached recording to call {}", twilioCallSid);
     }
@@ -220,6 +227,7 @@ public class CallService {
 
         call.linkConversation(conversationId);
         callRepository.save(call);
+        evictCallByIdKey(call.getId(), call.getTenantId());
 
         logger.info("Linked call {} to conversation {}", twilioCallSid, conversationId);
     }
@@ -471,9 +479,24 @@ public class CallService {
 
         call.clearRecording();
         callRepository.save(call);
+        evictCallBySidKey(call.getTwilioCallSid().value());
 
         logger.info("Deleted recording for call {}", callId);
         return Result.success(null);
+    }
+
+    private void evictCallByIdKey(UUID callId, UUID tenantId) {
+        Cache callsCache = cacheManager.getCache("calls");
+        if (callsCache != null) {
+            callsCache.evict(callId.toString() + "-" + tenantId.toString());
+        }
+    }
+
+    private void evictCallBySidKey(String twilioCallSid) {
+        Cache callsCache = cacheManager.getCache("calls");
+        if (callsCache != null) {
+            callsCache.evict(twilioCallSid);
+        }
     }
 
     private String extractRecordingSidFromUrl(String recordingUrl) {
