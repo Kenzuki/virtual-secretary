@@ -138,7 +138,7 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
                 return results;
             }
         } catch (Exception e) {
-            logger.warn("Full-text search failed, falling back to ILIKE: {}", e.getMessage());
+            logger.warn("Full-text search failed, falling back to ILIKE search", e);
         }
 
         // Fallback to simple ILIKE search
