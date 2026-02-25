@@ -672,7 +672,7 @@ public class VoiceProcessingOrchestrator {
         // Mark that escalation has been initiated
         errorTracker.hasEscalated = true;
 
-        String escalationMessage = "Przepraszam, mam problemy techniczne. Łączę Cię z naszym konsultantem.";
+        String escalationMessage = properties.getCriticalDegradationMessage();
 
         // Speak escalation message
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, escalationMessage);
