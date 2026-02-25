@@ -5,10 +5,14 @@ import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.domain.model.*;
+import com.worksphere.secretary.telephony.infrastructure.security.RecordingTokenException;
+import com.worksphere.secretary.telephony.infrastructure.security.RecordingTokenService;
 import com.worksphere.secretary.telephony.infrastructure.twilio.TwilioCallManager;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,6 +60,12 @@ class CallServiceTest {
     @Mock
     private Cache callsCache;
 
+    @Mock
+    private RecordingTokenService recordingTokenService;
+
+    @Mock
+    private TwilioProperties twilioProperties;
+
     private CallService callService;
 
     private UUID tenantId;
@@ -67,7 +77,9 @@ class CallServiceTest {
         tenantId = UUID.randomUUID();
         twilioSid = TwilioCallSid.of("CA12345678901234567890123456789012");
         callerId = CallerId.of("+48123456789");
-        callService = new CallService(callRepository, conversationRepository, sessionRepository, eventStore, outboxPublisher, twilioCallManager, cacheManager);
+        callService = new CallService(callRepository, conversationRepository, sessionRepository,
+                eventStore, outboxPublisher, twilioCallManager, cacheManager,
+                recordingTokenService, twilioProperties);
         lenient().when(cacheManager.getCache("calls")).thenReturn(callsCache);
     }
 
@@ -388,13 +400,34 @@ class CallServiceTest {
     }
 
     @Test
-    void shouldGetRecordingUrl() {
+    void shouldGetRecordingUrl_returnsSignedProxyUrl() {
         // Given
         Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
         call.answer();
         call.end(CallDuration.ofSeconds(120));
-        String recordingUrl = "https://api.twilio.com/recordings/RE123";
-        call.attachRecording(recordingUrl, 120, null);
+        String recordingSid = "RE12345678901234567890123456789099";
+        call.attachRecording("https://api.twilio.com/recordings/" + recordingSid, 120, recordingSid);
+        UUID callId = call.getId();
+        when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
+        when(recordingTokenService.generateToken(callId, tenantId, recordingSid)).thenReturn("jwt.token.here");
+        when(twilioProperties.webhookBaseUrl()).thenReturn("https://webhook.example.com");
+
+        // When
+        Result<String> result = callService.getRecordingUrl(callId, tenantId);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        String url = result.getValue().orElseThrow();
+        assertThat(url).startsWith("https://webhook.example.com/api/telephony/calls/");
+        assertThat(url).contains("/recording/download?token=jwt.token.here");
+        verify(recordingTokenService).generateToken(callId, tenantId, recordingSid);
+    }
+
+    @Test
+    void shouldGetRecordingUrl_failsWhenRecordingSidIsNull() {
+        // Given — recording attached without a SID (legacy record)
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.attachRecording("https://api.twilio.com/recordings/RE123", 120, null);
         UUID callId = call.getId();
         when(callRepository.findByIdAndTenantId(callId, tenantId)).thenReturn(Optional.of(call));
 
@@ -402,9 +435,71 @@ class CallServiceTest {
         Result<String> result = callService.getRecordingUrl(callId, tenantId);
 
         // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent().get().asString().contains("Recording SID unavailable");
+    }
+
+    @Test
+    void streamRecording_validToken_returnsAudioBytes() {
+        // Given
+        UUID callId = UUID.randomUUID();
+        String token = "valid.jwt.token";
+        String recordingSid = "RE12345678901234567890123456789099";
+        byte[] audioBytes = new byte[]{1, 2, 3};
+
+        Claims claims = mock(Claims.class);
+        when(claims.get("cid", String.class)).thenReturn(callId.toString());
+        when(claims.get("rid", String.class)).thenReturn(recordingSid);
+        when(recordingTokenService.validateAndExtract(token)).thenReturn(claims);
+        when(twilioCallManager.downloadRecording(recordingSid)).thenReturn(Result.success(audioBytes));
+
+        // When
+        Result<byte[]> result = callService.streamRecording(callId, token);
+
+        // Then
         assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getValue()).isPresent()
-                .get().asString().isEqualTo(recordingUrl);
+        assertThat(result.getValue()).isPresent().get().isEqualTo(audioBytes);
+        verify(twilioCallManager).downloadRecording(recordingSid);
+    }
+
+    @Test
+    void streamRecording_invalidToken_returnsFailure() {
+        // Given
+        UUID callId = UUID.randomUUID();
+        String token = "invalid.token";
+        when(recordingTokenService.validateAndExtract(token))
+                .thenThrow(new RecordingTokenException("Invalid or expired recording token"));
+
+        // When
+        Result<byte[]> result = callService.streamRecording(callId, token);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent()
+                .get().asString().contains("Invalid or expired recording token");
+        verify(twilioCallManager, never()).downloadRecording(anyString());
+    }
+
+    @Test
+    void streamRecording_tokenCallIdMismatch_returnsFailure() {
+        // Given
+        UUID callId = UUID.randomUUID();
+        UUID differentCallId = UUID.randomUUID();
+        String token = "mismatched.jwt.token";
+
+        Claims claims = mock(Claims.class);
+        when(claims.get("cid", String.class)).thenReturn(differentCallId.toString());
+
+        when(recordingTokenService.validateAndExtract(token)).thenReturn(claims);
+
+        // When
+        Result<byte[]> result = callService.streamRecording(callId, token);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent()
+                .get().asString().contains("Invalid or expired recording token");
+        verify(twilioCallManager, never()).downloadRecording(anyString());
     }
 
     @Test

@@ -312,6 +312,65 @@ class CallControllerTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void shouldStreamRecordingWithValidToken() throws Exception {
+        // No Bearer token needed — JWT in query param is the auth mechanism
+        UUID callId = UUID.randomUUID();
+        String token = "valid.jwt.token";
+        byte[] audioBytes = new byte[]{1, 2, 3, 4, 5};
+
+        when(callService.streamRecording(callId, token)).thenReturn(Result.success(audioBytes));
+
+        mockMvc.perform(get("/api/telephony/calls/" + callId + "/recording/download")
+                        .param("token", token))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "audio/mpeg"))
+                .andExpect(header().string("Cache-Control", "no-store, no-cache, must-revalidate"));
+
+        verify(callService).streamRecording(callId, token);
+    }
+
+    @Test
+    void shouldReturn403ForInvalidToken() throws Exception {
+        UUID callId = UUID.randomUUID();
+        String token = "expired.jwt.token";
+
+        when(callService.streamRecording(callId, token))
+                .thenReturn(Result.failure("Invalid or expired recording token"));
+
+        mockMvc.perform(get("/api/telephony/calls/" + callId + "/recording/download")
+                        .param("token", token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldReturn404WhenRecordingNotFoundDuringDownload() throws Exception {
+        UUID callId = UUID.randomUUID();
+        String token = "valid.jwt.token";
+
+        when(callService.streamRecording(callId, token))
+                .thenReturn(Result.failure("Recording not found"));
+
+        mockMvc.perform(get("/api/telephony/calls/" + callId + "/recording/download")
+                        .param("token", token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldAllowDownloadWithoutBearerToken() throws Exception {
+        // Recording download endpoint is permitAll — no Authentication header needed
+        UUID callId = UUID.randomUUID();
+        String token = "valid.jwt.token";
+        byte[] audioBytes = new byte[]{10, 20, 30};
+
+        when(callService.streamRecording(callId, token)).thenReturn(Result.success(audioBytes));
+
+        // Deliberately no .principal() or @WithMockUser
+        mockMvc.perform(get("/api/telephony/calls/" + callId + "/recording/download")
+                        .param("token", token))
+                .andExpect(status().isOk());
+    }
+
     private Call createTestCall() {
         return Call.initiate(
                 tenantId,

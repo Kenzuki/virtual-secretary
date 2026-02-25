@@ -81,6 +81,9 @@ public class SecurityConfiguration {
                     // Twilio webhooks and escalation callbacks (protected by Twilio signature validation)
                     auth.requestMatchers("/api/telephony/webhooks/**", "/api/telephony/escalation/**").permitAll();
 
+                    // Recording download — authentication is the signed JWT token parameter
+                    auth.requestMatchers("/api/telephony/calls/*/recording/download").permitAll();
+
                     // All other endpoints require authentication if enabled
                     if (apiProperties.security().requireApiKey()) {
                         auth.anyRequest().authenticated();

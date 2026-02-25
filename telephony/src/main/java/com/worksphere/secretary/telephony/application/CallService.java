@@ -7,11 +7,15 @@ import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.conversation.repository.ConversationRepository;
 import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.domain.model.*;
 import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
+import com.worksphere.secretary.telephony.infrastructure.security.RecordingTokenException;
+import com.worksphere.secretary.telephony.infrastructure.security.RecordingTokenService;
 import com.worksphere.secretary.telephony.infrastructure.twilio.TwilioCallManager;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
@@ -45,6 +49,8 @@ public class CallService {
     private final OutboxPublisher outboxPublisher;
     private final TwilioCallManager twilioCallManager;
     private final CacheManager cacheManager;
+    private final RecordingTokenService recordingTokenService;
+    private final TwilioProperties twilioProperties;
 
     public CallService(
             CallRepository callRepository,
@@ -53,7 +59,9 @@ public class CallService {
             DomainEventStore eventStore,
             OutboxPublisher outboxPublisher,
             TwilioCallManager twilioCallManager,
-            CacheManager cacheManager
+            CacheManager cacheManager,
+            RecordingTokenService recordingTokenService,
+            TwilioProperties twilioProperties
     ) {
         this.callRepository = callRepository;
         this.conversationRepository = conversationRepository;
@@ -62,6 +70,8 @@ public class CallService {
         this.outboxPublisher = outboxPublisher;
         this.twilioCallManager = twilioCallManager;
         this.cacheManager = cacheManager;
+        this.recordingTokenService = recordingTokenService;
+        this.twilioProperties = twilioProperties;
     }
 
     /**
@@ -514,11 +524,14 @@ public class CallService {
     }
 
     /**
-     * Gets recording download URL (with security token if needed).
+     * Returns a time-limited, signed proxy URL for downloading a call recording.
+     * <p>
+     * The URL is valid for 1 hour and cryptographically bound to the call and tenant.
+     * The actual audio is served via {@link #streamRecording(UUID, String)}.
      *
-     * @param callId the call ID
+     * @param callId   the call ID
      * @param tenantId the tenant ID
-     * @return Result with the recording URL or error
+     * @return Result with the proxy URL or error
      */
     @Transactional(readOnly = true)
     public Result<String> getRecordingUrl(UUID callId, UUID tenantId) {
@@ -534,7 +547,46 @@ public class CallService {
             return Result.failure("Call has no recording");
         }
 
-        // TODO: Generate signed URL with expiration for security
-        return Result.success(call.getRecordingUrl());
+        String recordingSid = call.getRecordingSid();
+        if (recordingSid == null) {
+            return Result.failure("Recording SID unavailable");
+        }
+
+        String token = recordingTokenService.generateToken(callId, tenantId, recordingSid);
+        String proxyUrl = twilioProperties.webhookBaseUrl()
+                + "/api/telephony/calls/" + callId
+                + "/recording/download?token=" + token;
+
+        logger.debug("Generated signed recording URL for call {}", callId);
+        return Result.success(proxyUrl);
+    }
+
+    /**
+     * Validates the recording token and streams the audio bytes from Twilio.
+     * <p>
+     * Called by the unauthenticated download endpoint; the signed JWT is the sole
+     * authorization mechanism.
+     *
+     * @param callId the call ID from the URL path (must match the token's {@code cid} claim)
+     * @param token  the signed JWT issued by {@link #getRecordingUrl(UUID, UUID)}
+     * @return Result with MP3 bytes on success, or error on invalid token / Twilio failure
+     */
+    public Result<byte[]> streamRecording(UUID callId, String token) {
+        try {
+            Claims claims = recordingTokenService.validateAndExtract(token);
+
+            String tokenCallId = claims.get("cid", String.class);
+            if (!callId.toString().equals(tokenCallId)) {
+                logger.warn("Recording token call ID mismatch: path={}, token={}", callId, tokenCallId);
+                return Result.failure("Invalid or expired recording token");
+            }
+
+            String recordingSid = claims.get("rid", String.class);
+            return twilioCallManager.downloadRecording(recordingSid);
+
+        } catch (RecordingTokenException e) {
+            logger.warn("Invalid recording token for call {}: {}", callId, e.getMessage());
+            return Result.failure("Invalid or expired recording token");
+        }
     }
 }

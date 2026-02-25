@@ -5,13 +5,19 @@ import com.twilio.rest.api.v2010.account.Call;
 import com.twilio.rest.api.v2010.account.CallUpdater;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import java.io.IOException;
 import java.net.URI;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class TwilioCallManagerTest {
@@ -21,10 +27,13 @@ class TwilioCallManagerTest {
     private static final String TEST_TWIML_URL = "https://example.com/twiml";
     private static final String TEST_PHONE_NUMBER = "+1234567890";
     private static final String TEST_WEBHOOK_URL = "https://webhook.example.com";
+    private static final String TEST_RECORDING_SID = "RE12345678901234567890123456789012";
+
+    private TwilioProperties twilioProperties;
 
     @BeforeEach
     void setUp() {
-        TwilioProperties twilioProperties = new TwilioProperties(
+        twilioProperties = new TwilioProperties(
                 "test-account-sid",
                 "test-auth-token",
                 TEST_PHONE_NUMBER,
@@ -273,5 +282,83 @@ class TwilioCallManagerTest {
             assertTrue(result.getError().isPresent());
             assertTrue(result.getError().get().contains("Unexpected error hanging up call"));
         }
+    }
+
+    @Test
+    void downloadRecording_returnsBytes_onHttp200() throws Exception {
+        // Given
+        byte[] expectedBytes = new byte[]{1, 2, 3, 4, 5};
+        CloseableHttpClient mockHttpClient = mock(CloseableHttpClient.class);
+        ClassicHttpResponse mockResponse = mock(ClassicHttpResponse.class);
+        HttpEntity mockEntity = mock(HttpEntity.class);
+
+        when(mockResponse.getCode()).thenReturn(200);
+        when(mockResponse.getEntity()).thenReturn(mockEntity);
+        when(mockEntity.getContent()).thenReturn(new java.io.ByteArrayInputStream(expectedBytes));
+        when(mockEntity.getContentLength()).thenReturn((long) expectedBytes.length);
+
+        when(mockHttpClient.execute(any(), any(HttpClientResponseHandler.class)))
+                .thenAnswer(invocation -> {
+                    HttpClientResponseHandler<Result<byte[]>> handler = invocation.getArgument(1);
+                    return handler.handleResponse(mockResponse);
+                });
+
+        TwilioCallManager manager = new TwilioCallManager(twilioProperties, mockHttpClient);
+
+        // When
+        Result<byte[]> result = manager.downloadRecording(TEST_RECORDING_SID);
+
+        // Then
+        assertTrue(result.isSuccess());
+        assertArrayEquals(expectedBytes, result.getValue().orElseThrow());
+    }
+
+    @Test
+    void downloadRecording_returnsFailure_onHttp403() throws Exception {
+        // Given
+        CloseableHttpClient mockHttpClient = mock(CloseableHttpClient.class);
+        ClassicHttpResponse mockResponse = mock(ClassicHttpResponse.class);
+
+        when(mockResponse.getCode()).thenReturn(403);
+        when(mockHttpClient.execute(any(), any(HttpClientResponseHandler.class)))
+                .thenAnswer(invocation -> {
+                    HttpClientResponseHandler<Result<byte[]>> handler = invocation.getArgument(1);
+                    return handler.handleResponse(mockResponse);
+                });
+
+        TwilioCallManager manager = new TwilioCallManager(twilioProperties, mockHttpClient);
+
+        // When
+        Result<byte[]> result = manager.downloadRecording(TEST_RECORDING_SID);
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("HTTP 403"));
+    }
+
+    @Test
+    void downloadRecording_returnsFailure_onIOException() throws Exception {
+        // Given
+        CloseableHttpClient mockHttpClient = mock(CloseableHttpClient.class);
+        when(mockHttpClient.execute(any(), any(HttpClientResponseHandler.class)))
+                .thenThrow(new IOException("Connection refused"));
+
+        TwilioCallManager manager = new TwilioCallManager(twilioProperties, mockHttpClient);
+
+        // When
+        Result<byte[]> result = manager.downloadRecording(TEST_RECORDING_SID);
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("Connection refused"));
+    }
+
+    @Test
+    void downloadRecording_throwsNullPointerException_whenSidIsNull() {
+        assertThrows(NullPointerException.class, () ->
+                twilioCallManager.downloadRecording(null)
+        );
     }
 }

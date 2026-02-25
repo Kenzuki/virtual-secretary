@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -177,6 +178,49 @@ public class CallController {
 
         String url = result.getValue().orElseThrow();
         return ResponseEntity.ok(new RecordingUrlResponse(url));
+    }
+
+    /**
+     * Download the MP3 audio for a call recording.
+     * <p>
+     * Authentication is provided by the signed JWT {@code token} query parameter —
+     * no Bearer header is required, enabling direct {@code <audio src="...">} embedding.
+     * The token is obtained from {@code GET /{id}/recording} and is valid for 1 hour.
+     * <p>
+     * GET /api/telephony/calls/{id}/recording/download?token={jwt}
+     */
+    @GetMapping("/{id}/recording/download")
+    public ResponseEntity<byte[]> downloadRecording(
+            @PathVariable String id,
+            @RequestParam String token
+    ) {
+        UUID callId;
+        try {
+            callId = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid call ID format in download request: {}", id);
+            return ResponseEntity.badRequest().build();
+        }
+
+        log.debug("Recording download requested for call {}", callId);
+
+        Result<byte[]> result = callService.streamRecording(callId, token);
+
+        if (result.isFailure()) {
+            String error = result.getError().orElse("");
+            if (error.toLowerCase().contains("token")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+            return ResponseEntity.notFound().build();
+        }
+
+        byte[] audio = result.getValue().orElseThrow();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, "audio/mpeg")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"recording.mp3\"")
+                .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(audio.length))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
+                .body(audio);
     }
 
     /**
