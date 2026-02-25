@@ -21,6 +21,9 @@ dependencies {
     // pgvector support
     implementation("org.hibernate.orm:hibernate-vector")
 
+    // HTTP connection pooling
+    implementation("org.apache.httpcomponents.client5:httpclient5:5.2.1")
+
     // Rate limiting
     implementation("com.bucket4j:bucket4j_jdk17-core:8.16.1")
 
