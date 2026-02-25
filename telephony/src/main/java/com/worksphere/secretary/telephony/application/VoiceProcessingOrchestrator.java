@@ -83,62 +83,62 @@ public class VoiceProcessingOrchestrator {
      * Stage 10.1 - Phase 4: Added degradation level tracking.
      */
     private static class ErrorTracker {
-        int consecutiveSTTErrors = 0;
-        int consecutiveLLMErrors = 0;
-        int consecutiveActionErrors = 0;
-        int consecutiveTTSErrors = 0;
-        int totalErrors = 0;
-        int ttsFallbackCount = 0;
-        DegradationLevel currentLevel = DegradationLevel.NORMAL;
-        boolean hasOfferedEscalation = false;
-        boolean hasEscalated = false;
+        private int consecutiveSTTErrors = 0;
+        private int consecutiveLLMErrors = 0;
+        private int consecutiveActionErrors = 0;
+        private int consecutiveTTSErrors = 0;
+        private int totalErrors = 0;
+        private int ttsFallbackCount = 0;
+        private DegradationLevel currentLevel = DegradationLevel.NORMAL;
+        private boolean hasOfferedEscalation = false;
+        private boolean hasEscalated = false;
 
-        void recordSTTError() {
+        synchronized void recordSTTError() {
             consecutiveSTTErrors++;
             totalErrors++;
             updateDegradationLevel();
         }
 
-        void recordLLMError() {
+        synchronized void recordLLMError() {
             consecutiveLLMErrors++;
             totalErrors++;
             updateDegradationLevel();
         }
 
-        void recordActionError() {
+        synchronized void recordActionError() {
             consecutiveActionErrors++;
             totalErrors++;
             updateDegradationLevel();
         }
 
-        void recordTTSError() {
+        synchronized void recordTTSError() {
             consecutiveTTSErrors++;
             totalErrors++;
             updateDegradationLevel();
         }
 
-        void recordTTSFallback() {
+        synchronized void recordTTSFallback() {
             ttsFallbackCount++;
             if (currentLevel == DegradationLevel.NORMAL) {
                 currentLevel = DegradationLevel.MINOR;
             }
         }
 
-        void resetConsecutiveErrors() {
+        synchronized void resetConsecutiveErrors() {
             consecutiveSTTErrors = 0;
             consecutiveLLMErrors = 0;
             consecutiveActionErrors = 0;
             consecutiveTTSErrors = 0;
         }
 
-        int getMaxConsecutiveErrors() {
+        synchronized int getMaxConsecutiveErrors() {
             return Math.max(
                 Math.max(consecutiveSTTErrors, consecutiveLLMErrors),
                 Math.max(consecutiveActionErrors, consecutiveTTSErrors)
             );
         }
 
-        boolean shouldEscalate(int threshold) {
+        synchronized boolean shouldEscalate(int threshold) {
             return getMaxConsecutiveErrors() > threshold;
         }
 
@@ -152,7 +152,7 @@ public class VoiceProcessingOrchestrator {
          * - MODERATE: 2 consecutive errors (proactive escalation offer)
          * - MINOR: 1 error or TTS fallback active
          */
-        private void updateDegradationLevel() {
+        private synchronized void updateDegradationLevel() {
             int maxErrors = getMaxConsecutiveErrors();
 
             // Critical: 3+ consecutive errors of any type
@@ -173,16 +173,40 @@ public class VoiceProcessingOrchestrator {
             }
         }
 
-        DegradationLevel getDegradationLevel() {
+        synchronized DegradationLevel getDegradationLevel() {
             return currentLevel;
         }
 
-        boolean shouldOfferEscalation() {
+        synchronized boolean shouldOfferEscalation() {
             return currentLevel.isAtLeast(DegradationLevel.MODERATE);
         }
 
-        boolean shouldForceEscalation() {
+        synchronized boolean shouldForceEscalation() {
             return currentLevel == DegradationLevel.CRITICAL;
+        }
+
+        synchronized int getTotalErrors() {
+            return totalErrors;
+        }
+
+        synchronized int getTtsFallbackCount() {
+            return ttsFallbackCount;
+        }
+
+        synchronized void markEscalated() {
+            this.hasEscalated = true;
+        }
+
+        synchronized void markOfferedEscalation() {
+            this.hasOfferedEscalation = true;
+        }
+
+        synchronized boolean isEscalated() {
+            return hasEscalated;
+        }
+
+        synchronized boolean isOfferedEscalation() {
+            return hasOfferedEscalation;
         }
     }
 
@@ -389,7 +413,7 @@ public class VoiceProcessingOrchestrator {
             // Check if already escalated - skip further processing
             // Note: We check degradation levels AFTER errors are recorded, not at the start
             // This allows errors to accumulate properly before triggering escalation
-            if (errorTracker.hasEscalated) {
+            if (errorTracker.isEscalated()) {
                 logger.debug("Skipping legacy auto-escalation check - already escalated");
                 // Continue processing despite escalation
             } else if (properties.isEnableAutoEscalationOnCriticalErrors() &&
@@ -408,7 +432,7 @@ public class VoiceProcessingOrchestrator {
                 // Check if we've reached critical degradation after STT error (only if not already escalated)
                 if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
                         properties.isEnableAutoEscalationOnCriticalErrors() &&
-                        !errorTracker.hasEscalated) {
+                        !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after STT error for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
                 }
@@ -437,7 +461,7 @@ public class VoiceProcessingOrchestrator {
                 // Check if we've reached critical degradation after this error (only if not already escalated)
                 if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
                         properties.isEnableAutoEscalationOnCriticalErrors() &&
-                        !errorTracker.hasEscalated) {
+                        !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after LLM error for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
                 }
@@ -493,13 +517,13 @@ public class VoiceProcessingOrchestrator {
 
                 if (currentLevel == DegradationLevel.CRITICAL &&
                         properties.isEnableAutoEscalationOnCriticalErrors() &&
-                        !errorTracker.hasEscalated) {
+                        !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after TTS errors for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
                 } else if (currentLevel == DegradationLevel.MODERATE &&
                         properties.isEnableProactiveEscalationOffer() &&
-                        !errorTracker.hasOfferedEscalation &&
-                        !errorTracker.hasEscalated) {
+                        !errorTracker.isOfferedEscalation() &&
+                        !errorTracker.isEscalated()) {
                     logger.warn("Moderate degradation after TTS errors for stream {}, offering escalation", streamSid);
                     return handleModerateDegradation(streamSid, tenantId, conversationId, errorTracker);
                 }
@@ -670,7 +694,7 @@ public class VoiceProcessingOrchestrator {
         logger.warn("Auto-escalating stream {} due to repeated errors", streamSid);
 
         // Mark that escalation has been initiated
-        errorTracker.hasEscalated = true;
+        errorTracker.markEscalated();
 
         String escalationMessage = properties.getCriticalDegradationMessage();
 
@@ -688,7 +712,7 @@ public class VoiceProcessingOrchestrator {
         // Execute escalation
         Map<String, Object> context = new HashMap<>();
         context.put("reason", "auto_escalation");
-        context.put("error_count", errorTrackers.get(streamSid).totalErrors);
+        context.put("error_count", errorTrackers.get(streamSid).getTotalErrors());
 
         Result<Void> escalationResult = callEscalationService.executeEscalation(
                 call.getId(),
@@ -742,7 +766,7 @@ public class VoiceProcessingOrchestrator {
         String offerMessage = properties.getDegradationEscalationOfferMessage();
 
         // Mark that we've offered escalation to avoid repeated offers
-        errorTracker.hasOfferedEscalation = true;
+        errorTracker.markOfferedEscalation();
 
         // Send offer via TTS (try fallback if primary fails)
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, offerMessage);
@@ -790,7 +814,7 @@ public class VoiceProcessingOrchestrator {
         logger.error("Forcing escalation due to critical degradation for stream {}", streamSid);
 
         // Mark that escalation has been initiated
-        errorTracker.hasEscalated = true;
+        errorTracker.markEscalated();
 
         String criticalMessage = properties.getCriticalDegradationMessage();
 
@@ -816,8 +840,8 @@ public class VoiceProcessingOrchestrator {
         Map<String, Object> context = new HashMap<>();
         context.put("reason", "critical_degradation");
         context.put("degradation_level", errorTracker.getDegradationLevel().name());
-        context.put("error_count", errorTracker.totalErrors);
-        context.put("tts_fallback_count", errorTracker.ttsFallbackCount);
+        context.put("error_count", errorTracker.getTotalErrors());
+        context.put("tts_fallback_count", errorTracker.getTtsFallbackCount());
 
         Result<Void> escalationResult = callEscalationService.executeEscalation(
                 call.getId(),
@@ -1033,10 +1057,10 @@ public class VoiceProcessingOrchestrator {
             }
 
             ErrorTracker errorTracker = errorTrackers.remove(streamSid);
-            if (errorTracker != null && errorTracker.totalErrors > 0) {
+            if (errorTracker != null && errorTracker.getTotalErrors() > 0) {
                 logger.info("Error summary for stream {}: totalErrors={}, degradationLevel={}, ttsFallbacks={}",
-                        streamSid, errorTracker.totalErrors, errorTracker.getDegradationLevel(),
-                        errorTracker.ttsFallbackCount);
+                        streamSid, errorTracker.getTotalErrors(), errorTracker.getDegradationLevel(),
+                        errorTracker.getTtsFallbackCount());
             }
 
             // Clean up timeout tracking (Stage 10.1 - Phase 5)
