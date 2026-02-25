@@ -9,9 +9,11 @@ import com.worksphere.secretary.telephony.api.mapper.CallMapper;
 import com.worksphere.secretary.telephony.application.CallService;
 import com.worksphere.secretary.telephony.api.dto.CallResponse;
 import com.worksphere.secretary.telephony.domain.model.*;
+import com.worksphere.secretary.infrastructure.security.TestSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -29,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(CallController.class)
 @ActiveProfiles("test")
+@Import(TestSecurityConfiguration.class)
 class CallControllerTest {
 
     @Autowired
@@ -121,7 +124,7 @@ class CallControllerTest {
         when(authentication.getPrincipal()).thenReturn(principal);
 
         UUID callId = UUID.randomUUID();
-        when(callService.getCall(callId, tenantId)).thenReturn(Optional.empty());
+        when(callService.getCallWithTranscript(callId, tenantId)).thenReturn(Optional.empty());
 
         // When/Then
         mockMvc.perform(get("/api/telephony/calls/" + callId)

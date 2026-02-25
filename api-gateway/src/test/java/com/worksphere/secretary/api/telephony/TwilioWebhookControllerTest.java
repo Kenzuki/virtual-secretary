@@ -1,12 +1,14 @@
 package com.worksphere.secretary.api.telephony;
 
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.infrastructure.security.TestSecurityConfiguration;
 import com.worksphere.secretary.telephony.application.TwilioWebhookService;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.infrastructure.security.TwilioSignatureValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(TwilioWebhookController.class)
 @ActiveProfiles("test")
+@Import(TestSecurityConfiguration.class)
 class TwilioWebhookControllerTest {
 
     @Autowired
