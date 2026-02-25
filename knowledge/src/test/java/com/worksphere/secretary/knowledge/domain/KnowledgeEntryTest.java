@@ -30,8 +30,6 @@ class KnowledgeEntryTest {
         assertEquals(TENANT_ID, entry.getTenantId());
         assertTrue(entry.isActive());
         assertNotNull(entry.getId());
-        assertNotNull(entry.getCreatedAt());
-        assertNotNull(entry.getUpdatedAt());
     }
 
     @Test

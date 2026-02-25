@@ -91,8 +91,6 @@ public class KnowledgeEntry extends JpaAggregateRoot<UUID> {
         this.answer = answer.trim();
         this.category = category.value();
         this.isActive = true;
-        this.createdAt = Instant.now();
-        this.updatedAt = Instant.now();
     }
 
     // Business logic
