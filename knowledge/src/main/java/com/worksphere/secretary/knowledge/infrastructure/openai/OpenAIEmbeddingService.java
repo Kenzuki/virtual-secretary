@@ -56,24 +56,27 @@ public class OpenAIEmbeddingService implements EmbeddingService {
         logger.info("Initialized OpenAIEmbeddingService with model: {}", properties.getEmbeddingModel());
     }
 
+    /**
+     * Generates a vector embedding for the given text.
+     *
+     * <p><strong>Note:</strong> OpenAI embeddings are symmetric — the same vector space is used
+     * for both queries and documents. The {@code type} parameter is accepted for interface
+     * compatibility but is ignored; it has no effect on the returned embedding.
+     */
     @Override
     public Result<Embedding> generateEmbedding(String text, EmbeddingType type) {
-        // OpenAI embeddings don't use query/document prefixes
-        // The type parameter is ignored but logged for debugging
-        if (type == EmbeddingType.QUERY) {
-            logger.debug("OpenAI embeddings ignore QUERY/DOCUMENT distinction");
-        }
-
         return generateEmbeddingInternal(text);
     }
 
+    /**
+     * Generates vector embeddings for the given texts.
+     *
+     * <p><strong>Note:</strong> OpenAI embeddings are symmetric — the same vector space is used
+     * for both queries and documents. The {@code type} parameter is accepted for interface
+     * compatibility but is ignored; it has no effect on the returned embeddings.
+     */
     @Override
     public Result<Embedding[]> generateEmbeddings(String[] texts, EmbeddingType type) {
-        // OpenAI embeddings don't use query/document prefixes
-        if (type == EmbeddingType.QUERY) {
-            logger.debug("OpenAI embeddings ignore QUERY/DOCUMENT distinction");
-        }
-
         return generateEmbeddingsInternal(texts);
     }
 
