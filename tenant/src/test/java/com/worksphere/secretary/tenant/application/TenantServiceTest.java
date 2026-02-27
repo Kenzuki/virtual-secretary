@@ -12,6 +12,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -251,10 +256,10 @@ class TenantServiceTest {
     @Test
     @DisplayName("findAll should return all tenants")
     void findAllShouldReturnAllTenants() {
-        when(tenantRepository.findAll()).thenReturn(List.of(tenant));
+        when(tenantRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(tenant)));
 
-        List<TenantConfiguration> result = tenantService.findAll();
+        Page<TenantConfiguration> result = tenantService.findAll(PageRequest.of(0, 20));
 
-        assertThat(result).hasSize(1);
+        assertThat(result.getContent()).hasSize(1);
     }
 }

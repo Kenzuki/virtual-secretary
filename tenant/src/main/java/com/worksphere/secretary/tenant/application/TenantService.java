@@ -4,12 +4,13 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.tenant.domain.*;
 import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,8 +39,8 @@ public class TenantService {
     }
 
     @Transactional(readOnly = true)
-    public List<TenantConfiguration> findAll() {
-        return tenantRepository.findAll();
+    public Page<TenantConfiguration> findAll(Pageable pageable) {
+        return tenantRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
