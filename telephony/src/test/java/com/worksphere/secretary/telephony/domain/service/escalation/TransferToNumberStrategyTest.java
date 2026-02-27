@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -105,26 +106,17 @@ class TransferToNumberStrategyTest {
 
         // Then
         assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
         assertTrue(result.getError().get().contains("not configured"));
     }
 
     @Test
     void shouldFailWhenTransferNumberIsInvalid() {
-        // Given
-        Call call = createTestCall();
-        String invalidNumber = "invalid-number";
-        EscalationPolicy policy = EscalationPolicy.transferToNumber(invalidNumber);
-        EscalationStrategy.EscalationContext context = new EscalationStrategy.EscalationContext(policy, Map.of());
-
-        when(callManager.isValidPhoneNumber(invalidNumber)).thenReturn(false);
-
-        // When
-        Result<Void> result = strategy.execute(call, context);
-
-        // Then
-        assertTrue(result.isFailure());
-        assertTrue(result.getError().get().contains("Invalid transfer number"));
-        verify(callManager, never()).redirectCall(anyString(), anyString());
+        // EscalationPolicy now validates E.164 format at construction time,
+        // so an invalid number is rejected before it reaches the strategy.
+        assertThatThrownBy(() -> EscalationPolicy.transferToNumber("invalid-number"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("E.164");
     }
 
     @Test

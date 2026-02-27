@@ -55,6 +55,7 @@ public class TelephonyAutoConfiguration implements AsyncConfigurer {
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(30);
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setTaskDecorator(new TenantContextTaskDecorator());
         executor.initialize();
         log.info("Configured async executor: corePoolSize={}, maxPoolSize={}, queueCapacity={}",
                 corePoolSize, maxPoolSize, queueCapacity);
