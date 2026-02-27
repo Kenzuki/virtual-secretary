@@ -1,6 +1,7 @@
 package com.worksphere.secretary.tenant.domain;
 
 import com.worksphere.secretary.domain.common.TenantId;
+import com.worksphere.secretary.tenant.infrastructure.security.EncryptedCalendarIntegrationConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -34,8 +35,8 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
     @Column(name = "faq_entries", columnDefinition = "jsonb")
     private Map<String, String> faqEntries = new HashMap<>();
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "calendar_config", columnDefinition = "jsonb")
+    @Convert(converter = EncryptedCalendarIntegrationConverter.class)
+    @Column(name = "calendar_config", columnDefinition = "TEXT")
     private CalendarIntegration calendarConfig;
 
     @JdbcTypeCode(SqlTypes.JSON)
