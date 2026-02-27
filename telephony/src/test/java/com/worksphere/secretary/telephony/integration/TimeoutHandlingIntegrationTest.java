@@ -46,7 +46,6 @@ class TimeoutHandlingIntegrationTest {
     private UUID tenantId;
     private String streamSid;
     private Call testCall;
-    private MediaStreamSession testSession;
     private Conversation conversation;
 
     @BeforeEach
@@ -79,15 +78,30 @@ class TimeoutHandlingIntegrationTest {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties with SHORT timeouts for testing
-        VoicePipelineProperties properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setConversationTimeoutSeconds(5); // 5 seconds for testing
-        properties.setUserSilenceTimeoutSeconds(2); // 2 seconds for testing
-        properties.setSilencePromptTimeoutSeconds(2); // 2 seconds for testing
-        properties.setSilencePromptMessage("Czy jesteś tam?");
-        properties.setConversationTimeoutMessage("Maksymalny czas rozmowy. Czy połączyć z konsultantem?");
-        properties.setExtendedSilenceGoodbyeMessage("Brak odpowiedzi. Kończę połączenie.");
-        properties.setEnableFallbackToTwilioTTS(true);
+        VoicePipelineProperties properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                3000L,
+                3,
+                true,
+                true,
+                5L,
+                2L,
+                2L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam?",
+                "Maksymalny czas rozmowy. Czy połączyć z konsultantem?",
+                "Brak odpowiedzi. Kończę połączenie."
+        );
 
         // Setup repository mocks
         when(callRepository.findById(testCall.getId())).thenReturn(Optional.of(testCall));

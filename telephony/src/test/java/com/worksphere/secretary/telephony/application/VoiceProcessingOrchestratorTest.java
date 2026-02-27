@@ -58,11 +58,30 @@ class VoiceProcessingOrchestratorTest {
     void setUp() {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
-        VoicePipelineProperties properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxLatencyWarningMs(2000);
-        properties.setLowConfidenceClarificationMessage("Przepraszam, nie dosłyszałem.");
-        properties.setProcessingErrorMessage("Przepraszam, wystąpił problem.");
+        VoicePipelineProperties properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem.",
+                "Przepraszam, wystąpił problem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                3000L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,

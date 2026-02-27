@@ -1,11 +1,11 @@
 package com.worksphere.secretary.telephony.application;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * Configuration properties for the voice processing pipeline.
@@ -14,323 +14,171 @@ import jakarta.validation.constraints.NotBlank;
  */
 @ConfigurationProperties(prefix = "voice-pipeline")
 @Validated
-public class VoicePipelineProperties {
+public record VoicePipelineProperties(
+
+        // Minimum STT confidence threshold (0.0 - 1.0). Transcripts below this trigger clarification.
+        @Min(0) @Max(1)
+        @DefaultValue("0.6")
+        double minConfidenceThreshold,
+
+        // Maximum acceptable pipeline latency in milliseconds. Latencies above this trigger warnings.
+        @Min(100)
+        @DefaultValue("2000")
+        long maxLatencyWarningMs,
+
+        // Message to send when STT confidence is too low.
+        @NotBlank
+        @DefaultValue("Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?")
+        String lowConfidenceClarificationMessage,
+
+        // Message to send when processing encounters an error.
+        @NotBlank
+        @DefaultValue("Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.")
+        String processingErrorMessage,
+
+        // Enable detailed pipeline metrics logging.
+        @DefaultValue("true")
+        boolean enableMetricsLogging,
+
+        // Enable graceful degradation on errors. When true, errors trigger escalation instead of call termination.
+        @DefaultValue("true")
+        boolean enableGracefulDegradation,
+
+        // Default greeting message to use when AI generation fails.
+        @NotBlank
+        @DefaultValue("Witam w wirtualnym sekretariacie. W czym mogę pomóc?")
+        String defaultGreetingMessage,
+
+        // Whether to use AI-generated contextual greetings. If false, always uses defaultGreetingMessage.
+        @DefaultValue("false")
+        boolean useAIGeneratedGreeting,
+
+        // Default goodbye message to use.
+        @NotBlank
+        @DefaultValue("Dziękuję za rozmowę. Do widzenia!")
+        String defaultGoodbyeMessage,
+
+        // Wait time in milliseconds for TTS to complete before call termination.
+        @Min(0)
+        @DefaultValue("3000")
+        long goodbyeTTSCompletionWaitMs,
+
+        // Maximum consecutive errors before auto-escalation.
+        @Min(1)
+        @DefaultValue("3")
+        int maxConsecutiveErrors,
+
+        // Enable fallback to Twilio TTS when ElevenLabs fails.
+        @DefaultValue("true")
+        boolean enableFallbackToTwilioTTS,
+
+        // Enable auto-escalation on critical errors.
+        @DefaultValue("true")
+        boolean enableAutoEscalationOnCriticalErrors,
+
+        // Maximum conversation duration in seconds before timeout.
+        @Min(1)
+        @DefaultValue("300")
+        long conversationTimeoutSeconds,
+
+        // User silence timeout in seconds before prompting.
+        @Min(1)
+        @DefaultValue("30")
+        long userSilenceTimeoutSeconds,
+
+        // Timeout in seconds to wait for response after silence prompt.
+        @Min(1)
+        @DefaultValue("15")
+        long silencePromptTimeoutSeconds,
+
+        // Message to offer escalation when at moderate degradation level.
+        @NotBlank
+        @DefaultValue("Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?")
+        String degradationEscalationOfferMessage,
+
+        // Message to use when forcing escalation at critical degradation level.
+        @NotBlank
+        @DefaultValue("Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.")
+        String criticalDegradationMessage,
+
+        // Enable proactive escalation offer at moderate degradation level.
+        @DefaultValue("true")
+        boolean enableProactiveEscalationOffer,
+
+        // Message to send when user is silent for too long.
+        @NotBlank
+        @DefaultValue("Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?")
+        String silencePromptMessage,
+
+        // Message to send when conversation reaches maximum duration.
+        @NotBlank
+        @DefaultValue("Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?")
+        String conversationTimeoutMessage,
+
+        // Message to send when ending call due to extended silence.
+        @NotBlank
+        @DefaultValue("Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.")
+        String extendedSilenceGoodbyeMessage
+
+) {
+    public VoicePipelineProperties {
+        if (lowConfidenceClarificationMessage == null || lowConfidenceClarificationMessage.isBlank()) {
+            throw new IllegalArgumentException("lowConfidenceClarificationMessage must not be blank");
+        }
+        if (processingErrorMessage == null || processingErrorMessage.isBlank()) {
+            throw new IllegalArgumentException("processingErrorMessage must not be blank");
+        }
+        if (defaultGreetingMessage == null || defaultGreetingMessage.isBlank()) {
+            throw new IllegalArgumentException("defaultGreetingMessage must not be blank");
+        }
+        if (defaultGoodbyeMessage == null || defaultGoodbyeMessage.isBlank()) {
+            throw new IllegalArgumentException("defaultGoodbyeMessage must not be blank");
+        }
+        if (degradationEscalationOfferMessage == null || degradationEscalationOfferMessage.isBlank()) {
+            throw new IllegalArgumentException("degradationEscalationOfferMessage must not be blank");
+        }
+        if (criticalDegradationMessage == null || criticalDegradationMessage.isBlank()) {
+            throw new IllegalArgumentException("criticalDegradationMessage must not be blank");
+        }
+        if (silencePromptMessage == null || silencePromptMessage.isBlank()) {
+            throw new IllegalArgumentException("silencePromptMessage must not be blank");
+        }
+        if (conversationTimeoutMessage == null || conversationTimeoutMessage.isBlank()) {
+            throw new IllegalArgumentException("conversationTimeoutMessage must not be blank");
+        }
+        if (extendedSilenceGoodbyeMessage == null || extendedSilenceGoodbyeMessage.isBlank()) {
+            throw new IllegalArgumentException("extendedSilenceGoodbyeMessage must not be blank");
+        }
+    }
 
     /**
-     * Minimum STT confidence threshold (0.0 - 1.0).
-     * Transcripts below this threshold trigger clarification.
+     * Creates a {@code VoicePipelineProperties} instance with all default values hardcoded.
+     * Intended for use in tests as a zero-argument starting point.
      */
-    @Min(0)
-    @Max(1)
-    private double minConfidenceThreshold = 0.6;
-
-    /**
-     * Maximum acceptable pipeline latency in milliseconds.
-     * Latencies above this threshold trigger warnings.
-     */
-    @Min(100)
-    private long maxLatencyWarningMs = 2000;
-
-    /**
-     * Message to send when STT confidence is too low.
-     */
-    @NotBlank
-    private String lowConfidenceClarificationMessage =
-            "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?";
-
-    /**
-     * Message to send when processing encounters an error.
-     */
-    @NotBlank
-    private String processingErrorMessage =
-            "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.";
-
-    /**
-     * Enable detailed pipeline metrics logging.
-     */
-    private boolean enableMetricsLogging = true;
-
-    /**
-     * Enable graceful degradation on errors.
-     * When true, errors trigger escalation instead of call termination.
-     */
-    private boolean enableGracefulDegradation = true;
-
-    /**
-     * Default greeting message to use when AI generation fails.
-     */
-    @NotBlank
-    private String defaultGreetingMessage = "Witam w wirtualnym sekretariacie. W czym mogę pomóc?";
-
-    /**
-     * Whether to use AI-generated contextual greetings.
-     * If false, always uses defaultGreetingMessage.
-     */
-    private boolean useAIGeneratedGreeting = false;
-
-    /**
-     * Default goodbye message to use.
-     */
-    @NotBlank
-    private String defaultGoodbyeMessage = "Dziękuję za rozmowę. Do widzenia!";
-
-    /**
-     * Wait time in milliseconds for TTS to complete before call termination.
-     */
-    @Min(0)
-    private long goodbyeTTSCompletionWaitMs = 3000;
-
-    /**
-     * Maximum consecutive errors before auto-escalation.
-     */
-    @Min(1)
-    private int maxConsecutiveErrors = 3;
-
-    /**
-     * Enable fallback to Twilio TTS when ElevenLabs fails.
-     */
-    private boolean enableFallbackToTwilioTTS = true;
-
-    /**
-     * Enable auto-escalation on critical errors.
-     */
-    private boolean enableAutoEscalationOnCriticalErrors = true;
-
-    /**
-     * Maximum conversation duration in seconds before timeout.
-     */
-    @Min(60)
-    private long conversationTimeoutSeconds = 300;
-
-    /**
-     * User silence timeout in seconds before prompting.
-     */
-    @Min(5)
-    private long userSilenceTimeoutSeconds = 30;
-
-    /**
-     * Timeout in seconds to wait for response after silence prompt.
-     */
-    @Min(5)
-    private long silencePromptTimeoutSeconds = 15;
-
-    /**
-     * Message to offer escalation when at moderate degradation level.
-     */
-    @NotBlank
-    private String degradationEscalationOfferMessage =
-            "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?";
-
-    /**
-     * Message to use when forcing escalation at critical degradation level.
-     */
-    @NotBlank
-    private String criticalDegradationMessage =
-            "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.";
-
-    /**
-     * Enable proactive escalation offer at moderate degradation level.
-     */
-    private boolean enableProactiveEscalationOffer = true;
-
-    /**
-     * Message to send when user is silent for too long.
-     * Stage 10.1 - Phase 5: Timeout Handling
-     */
-    @NotBlank
-    private String silencePromptMessage = "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?";
-
-    /**
-     * Message to send when conversation reaches maximum duration.
-     * Stage 10.1 - Phase 5: Timeout Handling
-     */
-    @NotBlank
-    private String conversationTimeoutMessage =
-            "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?";
-
-    /**
-     * Message to send when ending call due to extended silence.
-     * Stage 10.1 - Phase 5: Timeout Handling
-     */
-    @NotBlank
-    private String extendedSilenceGoodbyeMessage =
-            "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.";
-
-    // Getters and setters
-
-    public double getMinConfidenceThreshold() {
-        return minConfidenceThreshold;
-    }
-
-    public void setMinConfidenceThreshold(double minConfidenceThreshold) {
-        this.minConfidenceThreshold = minConfidenceThreshold;
-    }
-
-    public long getMaxLatencyWarningMs() {
-        return maxLatencyWarningMs;
-    }
-
-    public void setMaxLatencyWarningMs(long maxLatencyWarningMs) {
-        this.maxLatencyWarningMs = maxLatencyWarningMs;
-    }
-
-    public String getLowConfidenceClarificationMessage() {
-        return lowConfidenceClarificationMessage;
-    }
-
-    public void setLowConfidenceClarificationMessage(String lowConfidenceClarificationMessage) {
-        this.lowConfidenceClarificationMessage = lowConfidenceClarificationMessage;
-    }
-
-    public String getProcessingErrorMessage() {
-        return processingErrorMessage;
-    }
-
-    public void setProcessingErrorMessage(String processingErrorMessage) {
-        this.processingErrorMessage = processingErrorMessage;
-    }
-
-    public boolean isEnableMetricsLogging() {
-        return enableMetricsLogging;
-    }
-
-    public void setEnableMetricsLogging(boolean enableMetricsLogging) {
-        this.enableMetricsLogging = enableMetricsLogging;
-    }
-
-    public boolean isEnableGracefulDegradation() {
-        return enableGracefulDegradation;
-    }
-
-    public void setEnableGracefulDegradation(boolean enableGracefulDegradation) {
-        this.enableGracefulDegradation = enableGracefulDegradation;
-    }
-
-    public String getDefaultGreetingMessage() {
-        return defaultGreetingMessage;
-    }
-
-    public void setDefaultGreetingMessage(String defaultGreetingMessage) {
-        this.defaultGreetingMessage = defaultGreetingMessage;
-    }
-
-    public boolean isUseAIGeneratedGreeting() {
-        return useAIGeneratedGreeting;
-    }
-
-    public void setUseAIGeneratedGreeting(boolean useAIGeneratedGreeting) {
-        this.useAIGeneratedGreeting = useAIGeneratedGreeting;
-    }
-
-    public String getDefaultGoodbyeMessage() {
-        return defaultGoodbyeMessage;
-    }
-
-    public void setDefaultGoodbyeMessage(String defaultGoodbyeMessage) {
-        this.defaultGoodbyeMessage = defaultGoodbyeMessage;
-    }
-
-    public long getGoodbyeTTSCompletionWaitMs() {
-        return goodbyeTTSCompletionWaitMs;
-    }
-
-    public void setGoodbyeTTSCompletionWaitMs(long goodbyeTTSCompletionWaitMs) {
-        this.goodbyeTTSCompletionWaitMs = goodbyeTTSCompletionWaitMs;
-    }
-
-    public int getMaxConsecutiveErrors() {
-        return maxConsecutiveErrors;
-    }
-
-    public void setMaxConsecutiveErrors(int maxConsecutiveErrors) {
-        this.maxConsecutiveErrors = maxConsecutiveErrors;
-    }
-
-    public boolean isEnableFallbackToTwilioTTS() {
-        return enableFallbackToTwilioTTS;
-    }
-
-    public void setEnableFallbackToTwilioTTS(boolean enableFallbackToTwilioTTS) {
-        this.enableFallbackToTwilioTTS = enableFallbackToTwilioTTS;
-    }
-
-    public boolean isEnableAutoEscalationOnCriticalErrors() {
-        return enableAutoEscalationOnCriticalErrors;
-    }
-
-    public void setEnableAutoEscalationOnCriticalErrors(boolean enableAutoEscalationOnCriticalErrors) {
-        this.enableAutoEscalationOnCriticalErrors = enableAutoEscalationOnCriticalErrors;
-    }
-
-    public long getConversationTimeoutSeconds() {
-        return conversationTimeoutSeconds;
-    }
-
-    public void setConversationTimeoutSeconds(long conversationTimeoutSeconds) {
-        this.conversationTimeoutSeconds = conversationTimeoutSeconds;
-    }
-
-    public long getUserSilenceTimeoutSeconds() {
-        return userSilenceTimeoutSeconds;
-    }
-
-    public void setUserSilenceTimeoutSeconds(long userSilenceTimeoutSeconds) {
-        this.userSilenceTimeoutSeconds = userSilenceTimeoutSeconds;
-    }
-
-    public long getSilencePromptTimeoutSeconds() {
-        return silencePromptTimeoutSeconds;
-    }
-
-    public void setSilencePromptTimeoutSeconds(long silencePromptTimeoutSeconds) {
-        this.silencePromptTimeoutSeconds = silencePromptTimeoutSeconds;
-    }
-
-    public String getDegradationEscalationOfferMessage() {
-        return degradationEscalationOfferMessage;
-    }
-
-    public void setDegradationEscalationOfferMessage(String degradationEscalationOfferMessage) {
-        this.degradationEscalationOfferMessage = degradationEscalationOfferMessage;
-    }
-
-    public String getCriticalDegradationMessage() {
-        return criticalDegradationMessage;
-    }
-
-    public void setCriticalDegradationMessage(String criticalDegradationMessage) {
-        this.criticalDegradationMessage = criticalDegradationMessage;
-    }
-
-    public boolean isEnableProactiveEscalationOffer() {
-        return enableProactiveEscalationOffer;
-    }
-
-    public void setEnableProactiveEscalationOffer(boolean enableProactiveEscalationOffer) {
-        this.enableProactiveEscalationOffer = enableProactiveEscalationOffer;
-    }
-
-    public String getSilencePromptMessage() {
-        return silencePromptMessage;
-    }
-
-    public void setSilencePromptMessage(String silencePromptMessage) {
-        this.silencePromptMessage = silencePromptMessage;
-    }
-
-    public String getConversationTimeoutMessage() {
-        return conversationTimeoutMessage;
-    }
-
-    public void setConversationTimeoutMessage(String conversationTimeoutMessage) {
-        this.conversationTimeoutMessage = conversationTimeoutMessage;
-    }
-
-    public String getExtendedSilenceGoodbyeMessage() {
-        return extendedSilenceGoodbyeMessage;
-    }
-
-    public void setExtendedSilenceGoodbyeMessage(String extendedSilenceGoodbyeMessage) {
-        this.extendedSilenceGoodbyeMessage = extendedSilenceGoodbyeMessage;
+    public static VoicePipelineProperties withDefaults() {
+        return new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                3000L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
     }
 }

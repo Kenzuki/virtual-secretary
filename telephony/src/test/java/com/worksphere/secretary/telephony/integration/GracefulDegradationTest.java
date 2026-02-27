@@ -80,14 +80,30 @@ class GracefulDegradationTest {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
-        properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxConsecutiveErrors(3);
-        properties.setEnableAutoEscalationOnCriticalErrors(true);
-        properties.setEnableProactiveEscalationOffer(true);
-        properties.setEnableFallbackToTwilioTTS(true);
-        properties.setDegradationEscalationOfferMessage("Mamy problemy. Czy połączyć z konsultantem?");
-        properties.setCriticalDegradationMessage("Poważne problemy. Łączę z konsultantem.");
+        properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                3000L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Mamy problemy. Czy połączyć z konsultantem?",
+                "Poważne problemy. Łączę z konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         // Setup repository mocks
         when(callRepository.findById(testCall.getId())).thenReturn(Optional.of(testCall));
@@ -319,7 +335,7 @@ class GracefulDegradationTest {
 
         ConversationResponse.of(
                 conversation.getId(),
-                properties.getLowConfidenceClarificationMessage(),
+                properties.lowConfidenceClarificationMessage(),
                 ConversationAction.REQUEST_CLARIFICATION,
                 ConversationState.INFO_QUERY,
                 true,

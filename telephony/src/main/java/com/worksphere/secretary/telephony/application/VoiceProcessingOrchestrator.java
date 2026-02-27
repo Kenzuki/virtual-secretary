@@ -250,7 +250,7 @@ public class VoiceProcessingOrchestrator {
         try {
             logger.info("Sending initial greeting for stream {}, conversation {}", streamSid, conversationId);
 
-            String greetingMessage = properties.getDefaultGreetingMessage();
+            String greetingMessage = properties.defaultGreetingMessage();
             logger.debug("Using default greeting message");
 
             // Record greeting in conversation history as assistant turn
@@ -399,7 +399,7 @@ public class VoiceProcessingOrchestrator {
             VoiceProcessingMetrics metrics = metricsMap.get(streamSid);
             if (metrics != null) {
                 Duration conversationDuration = Duration.between(metrics.getCreatedAt(), Instant.now());
-                long maxDurationSeconds = properties.getConversationTimeoutSeconds();
+                long maxDurationSeconds = properties.conversationTimeoutSeconds();
 
                 if (conversationDuration.getSeconds() >= maxDurationSeconds) {
                     logger.warn("Conversation timeout reached for stream {} ({}s >= {}s)",
@@ -412,14 +412,14 @@ public class VoiceProcessingOrchestrator {
             ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
 
             // Check STT confidence threshold
-            if (confidence < properties.getMinConfidenceThreshold()) {
+            if (confidence < properties.minConfidenceThreshold()) {
                 logger.warn("Low STT confidence ({}) for stream {}, requesting clarification",
                         confidence, streamSid);
                 errorTracker.recordSTTError();
 
                 // Check if we've reached critical degradation after STT error (only if not already escalated)
                 if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
-                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        properties.enableAutoEscalationOnCriticalErrors() &&
                         !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after STT error for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
@@ -448,7 +448,7 @@ public class VoiceProcessingOrchestrator {
 
                 // Check if we've reached critical degradation after this error (only if not already escalated)
                 if (errorTracker.getDegradationLevel() == DegradationLevel.CRITICAL &&
-                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        properties.enableAutoEscalationOnCriticalErrors() &&
                         !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after LLM error for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
@@ -486,7 +486,7 @@ public class VoiceProcessingOrchestrator {
                 errorTracker.recordTTSError();
 
                 // Try fallback to Twilio TTS if enabled (Stage 10.1 - Phase 4)
-                if (properties.isEnableFallbackToTwilioTTS() && twilioTTSFallbackService.isAvailable(streamSid)) {
+                if (properties.enableFallbackToTwilioTTS() && twilioTTSFallbackService.isAvailable(streamSid)) {
                     logger.info("Attempting fallback to Twilio TTS for stream {}", streamSid);
                     Result<Void> fallbackResult = twilioTTSFallbackService.speak(streamSid, response.responseText());
 
@@ -504,12 +504,12 @@ public class VoiceProcessingOrchestrator {
                 DegradationLevel currentLevel = errorTracker.getDegradationLevel();
 
                 if (currentLevel == DegradationLevel.CRITICAL &&
-                        properties.isEnableAutoEscalationOnCriticalErrors() &&
+                        properties.enableAutoEscalationOnCriticalErrors() &&
                         !errorTracker.isEscalated()) {
                     logger.error("Critical degradation after TTS errors for stream {}", streamSid);
                     return handleCriticalDegradation(streamSid, session, call, tenantId, conversationId, errorTracker);
                 } else if (currentLevel == DegradationLevel.MODERATE &&
-                        properties.isEnableProactiveEscalationOffer() &&
+                        properties.enableProactiveEscalationOffer() &&
                         !errorTracker.isOfferedEscalation() &&
                         !errorTracker.isEscalated()) {
                     logger.warn("Moderate degradation after TTS errors for stream {}, offering escalation", streamSid);
@@ -540,9 +540,9 @@ public class VoiceProcessingOrchestrator {
                     streamSid, totalLatency.toMillis(), response.action(), response.currentState());
 
             // Log warning if latency exceeds threshold
-            if (totalLatency.toMillis() > properties.getMaxLatencyWarningMs()) {
+            if (totalLatency.toMillis() > properties.maxLatencyWarningMs()) {
                 logger.warn("Pipeline latency exceeded threshold: {}ms > {}ms",
-                        totalLatency.toMillis(), properties.getMaxLatencyWarningMs());
+                        totalLatency.toMillis(), properties.maxLatencyWarningMs());
             }
 
             return Result.success(response);
@@ -593,7 +593,7 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.debug("Handling low confidence transcript for stream {}", streamSid);
 
-        String clarificationMessage = properties.getLowConfidenceClarificationMessage();
+        String clarificationMessage = properties.lowConfidenceClarificationMessage();
 
         // Send clarification to TTS
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, clarificationMessage);
@@ -634,7 +634,7 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.debug("Handling processing error for stream {}", streamSid);
 
-        String errorMessage = properties.getProcessingErrorMessage();
+        String errorMessage = properties.processingErrorMessage();
 
         // Attempt to send error message to TTS
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, errorMessage);
@@ -685,7 +685,7 @@ public class VoiceProcessingOrchestrator {
         // Mark that escalation has been initiated
         errorTracker.markEscalated();
 
-        String escalationMessage = properties.getCriticalDegradationMessage();
+        String escalationMessage = properties.criticalDegradationMessage();
 
         // Speak escalation message
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, escalationMessage);
@@ -752,7 +752,7 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.info("Offering escalation due to moderate degradation for stream {}", streamSid);
 
-        String offerMessage = properties.getDegradationEscalationOfferMessage();
+        String offerMessage = properties.degradationEscalationOfferMessage();
 
         // Mark that we've offered escalation to avoid repeated offers
         errorTracker.markOfferedEscalation();
@@ -760,7 +760,7 @@ public class VoiceProcessingOrchestrator {
         // Send offer via TTS (try fallback if primary fails)
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, offerMessage);
 
-        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+        if (ttsResult.isFailure() && properties.enableFallbackToTwilioTTS()) {
             logger.warn("Primary TTS failed for escalation offer, trying fallback");
             twilioTTSFallbackService.speak(streamSid, offerMessage);
         }
@@ -805,7 +805,7 @@ public class VoiceProcessingOrchestrator {
         // Mark that escalation has been initiated
         errorTracker.markEscalated();
 
-        String criticalMessage = properties.getCriticalDegradationMessage();
+        String criticalMessage = properties.criticalDegradationMessage();
 
         // Try to speak message via any available TTS
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, criticalMessage);
@@ -813,7 +813,7 @@ public class VoiceProcessingOrchestrator {
         if (ttsResult.isFailure()) {
             logger.error("Primary TTS failed for critical message, trying fallback");
 
-            if (properties.isEnableFallbackToTwilioTTS()) {
+            if (properties.enableFallbackToTwilioTTS()) {
                 Result<Void> fallbackResult = twilioTTSFallbackService.speak(streamSid, criticalMessage);
 
                 if (fallbackResult.isFailure()) {
@@ -883,12 +883,12 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.warn("Handling conversation timeout for stream {}", streamSid);
 
-        String timeoutMessage = properties.getConversationTimeoutMessage();
+        String timeoutMessage = properties.conversationTimeoutMessage();
 
         // Speak timeout message
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, timeoutMessage);
 
-        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+        if (ttsResult.isFailure() && properties.enableFallbackToTwilioTTS()) {
             logger.warn("Primary TTS failed for timeout message, trying fallback");
             twilioTTSFallbackService.speak(streamSid, timeoutMessage);
         }
@@ -946,7 +946,7 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.info("Handling silence timeout for stream {}", streamSid);
 
-        String silenceMessage = properties.getSilencePromptMessage();
+        String silenceMessage = properties.silencePromptMessage();
 
         // Mark that we've sent the silence prompt
         silencePromptSent.put(streamSid, true);
@@ -958,7 +958,7 @@ public class VoiceProcessingOrchestrator {
             logger.error("Failed to speak silence prompt: {}",
                     ttsResult.getError().orElse("Unknown error"));
 
-            if (properties.isEnableFallbackToTwilioTTS()) {
+            if (properties.enableFallbackToTwilioTTS()) {
                 twilioTTSFallbackService.speak(streamSid, silenceMessage);
             }
         }
@@ -992,18 +992,18 @@ public class VoiceProcessingOrchestrator {
     ) {
         logger.warn("Handling extended silence for stream {} - ending call", streamSid);
 
-        String goodbyeMessage = properties.getExtendedSilenceGoodbyeMessage();
+        String goodbyeMessage = properties.extendedSilenceGoodbyeMessage();
 
         // Speak goodbye message
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, goodbyeMessage);
 
-        if (ttsResult.isFailure() && properties.isEnableFallbackToTwilioTTS()) {
+        if (ttsResult.isFailure() && properties.enableFallbackToTwilioTTS()) {
             logger.warn("Primary TTS failed for extended silence goodbye, trying fallback");
             twilioTTSFallbackService.speak(streamSid, goodbyeMessage);
         }
 
         // Wait for TTS completion via mark event (fallback timeout matches configured wait time)
-        awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
+        awaitTTSCompletion(streamSid, properties.goodbyeTTSCompletionWaitMs());
 
         // Signal call termination
         eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));
@@ -1082,7 +1082,7 @@ public class VoiceProcessingOrchestrator {
                 Boolean promptSent = silencePromptSent.getOrDefault(streamSid, false);
 
                 // Check for extended silence (after prompt was sent)
-                if (promptSent && silenceSeconds >= properties.getSilencePromptTimeoutSeconds()) {
+                if (promptSent && silenceSeconds >= properties.silencePromptTimeoutSeconds()) {
                     logger.warn("Extended silence detected for stream {} ({}s), ending call",
                             streamSid, silenceSeconds);
 
@@ -1096,7 +1096,7 @@ public class VoiceProcessingOrchestrator {
                     silencePromptSent.remove(streamSid);
                 }
                 // Check for initial silence (before prompt sent)
-                else if (!promptSent && silenceSeconds >= properties.getUserSilenceTimeoutSeconds()) {
+                else if (!promptSent && silenceSeconds >= properties.userSilenceTimeoutSeconds()) {
                     logger.info("Silence timeout detected for stream {} ({}s), sending prompt",
                             streamSid, silenceSeconds);
 
@@ -1227,7 +1227,7 @@ public class VoiceProcessingOrchestrator {
             // 1. Speak goodbye message (from LLM response or default)
             String goodbyeMessage = response.responseText();
             if (goodbyeMessage == null || goodbyeMessage.isBlank()) {
-                goodbyeMessage = properties.getDefaultGoodbyeMessage();
+                goodbyeMessage = properties.defaultGoodbyeMessage();
             }
 
             Result<Void> ttsResult = speechSynthesisService.speak(streamSid, goodbyeMessage);
@@ -1239,7 +1239,7 @@ public class VoiceProcessingOrchestrator {
             }
 
             // 2. Wait for TTS completion via mark event (fallback timeout matches configured wait time)
-            awaitTTSCompletion(streamSid, properties.getGoodbyeTTSCompletionWaitMs());
+            awaitTTSCompletion(streamSid, properties.goodbyeTTSCompletionWaitMs());
 
             // 3. Signal call termination - handler will close WebSocket after buffer drains
             eventPublisher.publishEvent(new StreamTerminationRequestedEvent(streamSid));

@@ -49,13 +49,17 @@ class CallFlowE2ETest {
     private VoiceProcessingOrchestrator orchestrator;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
+    private TwilioTTSFallbackService twilioTTSFallbackService;
+    private CallRepository callRepository;
+    private MediaStreamSessionRepository sessionRepository;
     private VoicePipelineProperties properties;
     private CallEscalationService callEscalationService;
+    private ApplicationEventPublisher eventPublisher;
+    private TwilioMarkTracker twilioMarkTracker;
 
     private UUID tenantId;
     private String streamSid;
     private Call testCall;
-    private MediaStreamSession testSession;
     private Conversation conversation;
 
     @BeforeEach
@@ -81,29 +85,40 @@ class CallFlowE2ETest {
         MediaStreamSession testSession = MediaStreamSession.start(testCall.getId(), streamSid, "CA12345678901234567890123456789012");
 
         // Mock dependencies
-        CallRepository callRepository = mock(CallRepository.class);
-        MediaStreamSessionRepository sessionRepository = mock(MediaStreamSessionRepository.class);
+        callRepository = mock(CallRepository.class);
+        sessionRepository = mock(MediaStreamSessionRepository.class);
         conversationService = mock(ConversationApplicationService.class);
         speechSynthesisService = mock(SpeechSynthesisService.class);
-        TwilioTTSFallbackService twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
+        twilioTTSFallbackService = mock(TwilioTTSFallbackService.class);
         callEscalationService = mock(CallEscalationService.class);
-        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
-        TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
-        properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxLatencyWarningMs(2000);
-        properties.setDefaultGreetingMessage("Witam w wirtualnym sekretariacie. W czym mogę pomóc?");
-        properties.setUseAIGeneratedGreeting(false);
-        properties.setDefaultGoodbyeMessage("Dziękuję za rozmowę. Do widzenia!");
-        properties.setGoodbyeTTSCompletionWaitMs(100);
-        properties.setMaxConsecutiveErrors(3);
-        properties.setEnableAutoEscalationOnCriticalErrors(true);
-        properties.setEnableGracefulDegradation(true);
-        properties.setConversationTimeoutSeconds(300);
-        properties.setUserSilenceTimeoutSeconds(30);
-        properties.setSilencePromptTimeoutSeconds(15);
+        properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                100L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         // Setup repository mocks
         when(callRepository.findById(testCall.getId())).thenReturn(Optional.of(testCall));
@@ -153,7 +168,7 @@ class CallFlowE2ETest {
         assertThat(greetingResult.isSuccess()).isTrue();
         verify(speechSynthesisService).speak(
                 eq(streamSid),
-                eq(properties.getDefaultGreetingMessage())
+                eq(properties.defaultGreetingMessage())
         );
 
         // Stage 3: User initiates appointment booking
@@ -541,9 +556,41 @@ class CallFlowE2ETest {
     @DisplayName("E2E: Conversation with silence timeout triggers prompt then recovery")
     void testConversationWithSilenceRecovery() throws InterruptedException {
         // Configure shorter timeouts for testing
-        properties.setUserSilenceTimeoutSeconds(2);
-        properties.setSilencePromptTimeoutSeconds(3);
-        properties.setSilencePromptMessage("Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?");
+        VoicePipelineProperties shortTimeouts = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                100L,
+                3,
+                true,
+                true,
+                300L,
+                2L,
+                3L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
+        orchestrator = new VoiceProcessingOrchestrator(
+                conversationService,
+                speechSynthesisService,
+                twilioTTSFallbackService,
+                callRepository,
+                sessionRepository,
+                shortTimeouts,
+                callEscalationService,
+                eventPublisher,
+                twilioMarkTracker
+        );
 
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());

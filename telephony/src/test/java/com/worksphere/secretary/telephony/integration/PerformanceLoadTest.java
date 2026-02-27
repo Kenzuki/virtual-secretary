@@ -64,16 +64,30 @@ class PerformanceLoadTest {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
-        VoicePipelineProperties properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxLatencyWarningMs(2000);
-        properties.setDefaultGreetingMessage("Test greeting");
-        properties.setUseAIGeneratedGreeting(false);
-        properties.setDefaultGoodbyeMessage("Test goodbye");
-        properties.setGoodbyeTTSCompletionWaitMs(10); // Short wait for performance
-        properties.setMaxConsecutiveErrors(3);
-        properties.setEnableAutoEscalationOnCriticalErrors(true);
-        properties.setEnableGracefulDegradation(true);
+        VoicePipelineProperties properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Test greeting",
+                false,
+                "Test goodbye",
+                10L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         // Setup fast TTS responses
         when(speechSynthesisService.speak(anyString(), anyString()))

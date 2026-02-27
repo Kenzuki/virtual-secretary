@@ -76,14 +76,30 @@ class HappyPathIntegrationTest {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties
-        properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxLatencyWarningMs(2000);
-        properties.setDefaultGreetingMessage("Witam w wirtualnym sekretariacie. W czym mogę pomóc?");
-        properties.setUseAIGeneratedGreeting(false); // Use default for test predictability
-        properties.setDefaultGoodbyeMessage("Dziękuję za rozmowę. Do widzenia!");
-        properties.setGoodbyeTTSCompletionWaitMs(100); // Short wait for tests
-        properties.setEnableGracefulDegradation(true);
+        properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Witam w wirtualnym sekretariacie. W czym mogę pomóc?",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                100L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                true,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         // Setup repository mocks
         when(callRepository.findById(callId)).thenReturn(Optional.of(testCall));
@@ -141,7 +157,7 @@ class HappyPathIntegrationTest {
         assertThat(greetingResult.isSuccess()).isTrue();
         verify(speechSynthesisService).speak(
                 eq(streamSid),
-                eq(properties.getDefaultGreetingMessage())
+                eq(properties.defaultGreetingMessage())
         );
 
         // Given: User asks "What are your hours?"

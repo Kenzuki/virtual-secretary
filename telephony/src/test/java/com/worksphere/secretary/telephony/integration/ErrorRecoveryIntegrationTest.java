@@ -47,7 +47,6 @@ class ErrorRecoveryIntegrationTest {
     private UUID tenantId;
     private String streamSid;
     private Call testCall;
-    private MediaStreamSession testSession;
     private Conversation conversation;
 
     @BeforeEach
@@ -80,14 +79,30 @@ class ErrorRecoveryIntegrationTest {
         TwilioMarkTracker twilioMarkTracker = new TwilioMarkTracker();
 
         // Configure properties for fast error escalation
-        properties = new VoicePipelineProperties();
-        properties.setMinConfidenceThreshold(0.6);
-        properties.setMaxConsecutiveErrors(3);
-        properties.setEnableAutoEscalationOnCriticalErrors(true);
-        properties.setEnableProactiveEscalationOffer(false);
-        properties.setEnableFallbackToTwilioTTS(true);
-        properties.setGoodbyeTTSCompletionWaitMs(100);
-        properties.setDefaultGreetingMessage("Hello");
+        properties = new VoicePipelineProperties(
+                0.6,
+                2000L,
+                "Przepraszam, nie dosłyszałem. Czy możesz powtórzyć?",
+                "Przepraszam, wystąpił problem z przetwarzaniem. Proszę poczekać, łączę z konsultantem.",
+                true,
+                true,
+                "Hello",
+                false,
+                "Dziękuję za rozmowę. Do widzenia!",
+                100L,
+                3,
+                true,
+                true,
+                300L,
+                30L,
+                15L,
+                "Przepraszam za problemy techniczne. Czy chciałbyś porozmawiać z naszym konsultantem?",
+                "Przepraszam, mamy poważne problemy techniczne. Łączę Cię z naszym konsultantem.",
+                false,
+                "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
+                "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+        );
 
         // Setup repository mocks - use testCall.getId()
         when(callRepository.findById(testCall.getId())).thenReturn(Optional.of(testCall));
@@ -274,7 +289,7 @@ class ErrorRecoveryIntegrationTest {
                 .thenReturn(Result.success(response));
 
         // When: Multiple transcripts are processed
-        for (int i = 0; i <= properties.getMaxConsecutiveErrors(); i++) {
+        for (int i = 0; i <= properties.maxConsecutiveErrors(); i++) {
             orchestrator.processTranscript(
                     streamSid,
                     "Utterance " + i,
