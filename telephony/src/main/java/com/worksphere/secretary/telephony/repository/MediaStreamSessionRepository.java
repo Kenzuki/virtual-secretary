@@ -19,27 +19,21 @@ public interface MediaStreamSessionRepository extends JpaRepository<MediaStreamS
     /**
      * Finds a stream session by Twilio stream SID.
      * Cached with 1-minute TTL for fast lookup during active streaming.
-     * <p>
-     * NOTE: Temporarily caching ALL results (including empty Optionals) due to Jackson/SpEL
-     * incompatibility with Optional.isPresent() in cache interceptor.
      *
      * @param streamSid The Twilio stream SID
      * @return Optional containing the session if found
      */
-    @Cacheable(value = "sessions", key = "#streamSid")
+    @Cacheable(value = "sessions", key = "#streamSid", unless = "#result == null || !#result.isPresent()")
     Optional<MediaStreamSession> findByStreamSid(String streamSid);
 
     /**
      * Finds a stream session by call ID.
      * Cached with 1-minute TTL for fast lookup during active streaming.
-     * <p>
-     * NOTE: Temporarily caching ALL results (including empty Optionals) due to Jackson/SpEL
-     * incompatibility with Optional.isPresent() in cache interceptor.
      *
      * @param callId The call ID
      * @return Optional containing the session if found
      */
-    @Cacheable(value = "sessions", key = "'call-' + #callId")
+    @Cacheable(value = "sessions", key = "'call-' + #callId", unless = "#result == null || !#result.isPresent()")
     Optional<MediaStreamSession> findByCallId(UUID callId);
 
     /**

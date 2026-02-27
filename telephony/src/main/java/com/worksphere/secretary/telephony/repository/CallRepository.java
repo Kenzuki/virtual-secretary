@@ -24,29 +24,22 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
     /**
      * Finds a call by Twilio Call SID.
      * Cached with 10-minute TTL to reduce DB load during active calls.
-     * <p>
-     * NOTE: Temporarily caching ALL results (including empty Optionals) due to Jackson/SpEL
-     * incompatibility with Optional.isPresent() in cache interceptor. This is safe as
-     * Redis handles Optional serialization correctly, just slightly less optimal.
      *
      * @param twilioCallSid the Twilio Call SID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#twilioCallSid")
+    @Cacheable(value = "calls", key = "#twilioCallSid", unless = "#result == null || !#result.isPresent()")
     Optional<Call> findByTwilioCallSid(String twilioCallSid);
 
     /**
      * Finds a call by ID and tenant ID.
      * Cached with 10-minute TTL to reduce DB load during active calls.
-     * <p>
-     * NOTE: Temporarily caching ALL results (including empty Optionals) due to Jackson/SpEL
-     * incompatibility with Optional.isPresent() in cache interceptor.
      *
      * @param id the call ID
      * @param tenantId the tenant ID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#id + '-' + #tenantId")
+    @Cacheable(value = "calls", key = "#id + '-' + #tenantId", unless = "#result == null || !#result.isPresent()")
     Optional<Call> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
