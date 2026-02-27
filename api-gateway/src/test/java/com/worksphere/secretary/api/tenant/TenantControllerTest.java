@@ -50,6 +50,9 @@ class TenantControllerTest {
     @WithMockUser
     void shouldGetTenantById() throws Exception {
         // Given
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
+
         TenantConfiguration tenant = mock(TenantConfiguration.class);
         TenantConfigurationResponse response = mock(TenantConfigurationResponse.class);
 
@@ -57,18 +60,21 @@ class TenantControllerTest {
         when(tenantMapper.toResponse(tenant)).thenReturn(response);
 
         // When/Then
-        mockMvc.perform(get("/api/tenants/" + tenantId))
+        mockMvc.perform(get("/api/tenants/" + tenantId).principal(authentication))
                 .andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser
     void shouldReturnNotFoundWhenTenantDoesNotExist() throws Exception {
-        // Given
+        // Given — ownership must pass (principal matches path), but service returns empty
+        UUID otherId = UUID.randomUUID();
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", otherId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
         when(tenantService.findById(any(TenantId.class))).thenReturn(Optional.empty());
 
         // When/Then
-        mockMvc.perform(get("/api/tenants/" + UUID.randomUUID()))
+        mockMvc.perform(get("/api/tenants/" + otherId).principal(authentication))
                 .andExpect(status().isNotFound());
     }
 
@@ -159,21 +165,68 @@ class TenantControllerTest {
     @WithMockUser
     void shouldDeleteTenant() throws Exception {
         // Given
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
         when(tenantService.deleteTenant(any(TenantId.class))).thenReturn(Result.success(null));
 
         // When/Then
-        mockMvc.perform(delete("/api/tenants/" + tenantId))
+        mockMvc.perform(delete("/api/tenants/" + tenantId).principal(authentication))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     @WithMockUser
     void shouldReturnNotFoundWhenDeletingNonExistentTenant() throws Exception {
-        // Given
+        // Given — ownership must pass (principal matches path), but service returns failure
+        UUID otherId = UUID.randomUUID();
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", otherId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
         when(tenantService.deleteTenant(any(TenantId.class))).thenReturn(Result.failure("Tenant not found"));
 
         // When/Then
-        mockMvc.perform(delete("/api/tenants/" + UUID.randomUUID()))
+        mockMvc.perform(delete("/api/tenants/" + otherId).principal(authentication))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnUnauthorizedWhenNoPrincipalOnGetTenant() throws Exception {
+        when(authentication.getPrincipal()).thenReturn("anonymous");
+        mockMvc.perform(get("/api/tenants/" + tenantId).principal(authentication))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnForbiddenWhenAccessingAnotherTenantById() throws Exception {
+        UUID otherTenantId = UUID.randomUUID();
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
+        // principal owns tenantId, but path has otherTenantId
+        mockMvc.perform(get("/api/tenants/" + otherTenantId).principal(authentication))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnForbiddenWhenUpdatingAnotherTenant() throws Exception {
+        UUID otherTenantId = UUID.randomUUID();
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
+        mockMvc.perform(put("/api/tenants/" + otherTenantId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyName\": \"Hacked\", \"plan\": \"STARTER\"}")
+                        .principal(authentication))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnForbiddenWhenDeletingAnotherTenant() throws Exception {
+        UUID otherTenantId = UUID.randomUUID();
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
+        mockMvc.perform(delete("/api/tenants/" + otherTenantId).principal(authentication))
+                .andExpect(status().isForbidden());
     }
 }

@@ -3,6 +3,8 @@ package com.worksphere.secretary.api.e2e;
 import com.worksphere.secretary.api.e2e.base.AbstractApiE2ETest;
 import org.junit.jupiter.api.Test;
 
+import java.util.UUID;
+
 import static org.hamcrest.Matchers.*;
 
 /**
@@ -97,6 +99,46 @@ class TenantApiE2ETest extends AbstractApiE2ETest {
         withoutAuth()
                 .when()
                 .get("/api/tenants/current")
+                .then()
+                .statusCode(401);
+    }
+
+    @Test
+    void shouldReturn403WhenAccessingAnotherTenantById() {
+        UUID otherTenantId = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO tenants (id, company_name, created_at, updated_at, pricing_plan, timezone, default_slot_interval_minutes) " +
+                "VALUES (?, 'Other Company GET', NOW(), NOW(), 'STARTER', 'Europe/Warsaw', 30)",
+                otherTenantId);
+
+        withTenantAuth()
+                .when()
+                .get("/api/tenants/" + otherTenantId)
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
+    void shouldReturn403WhenUpdatingAnotherTenant() {
+        UUID otherTenantId = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO tenants (id, company_name, created_at, updated_at, pricing_plan, timezone, default_slot_interval_minutes) " +
+                "VALUES (?, 'Other Company PUT', NOW(), NOW(), 'STARTER', 'Europe/Warsaw', 30)",
+                otherTenantId);
+
+        withTenantAuth()
+                .body("{\"companyName\": \"Hacked\", \"plan\": \"STARTER\"}")
+                .when()
+                .put("/api/tenants/" + otherTenantId)
+                .then()
+                .statusCode(403);
+    }
+
+    @Test
+    void shouldReturn401WhenGettingTenantByIdWithoutAuth() {
+        withoutAuth()
+                .when()
+                .get("/api/tenants/" + testTenantId)
                 .then()
                 .statusCode(401);
     }

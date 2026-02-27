@@ -3,6 +3,7 @@ package com.worksphere.secretary.infrastructure.security;
 import com.worksphere.secretary.infrastructure.config.ApiProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -83,6 +84,9 @@ public class SecurityConfiguration {
 
                     // Recording download — authentication is the signed JWT token parameter
                     auth.requestMatchers("/api/telephony/calls/*/recording/download").permitAll();
+
+                    // Tenant creation is the signup bootstrap — no API key exists yet for a new tenant
+                    auth.requestMatchers(HttpMethod.POST, "/api/tenants").permitAll();
 
                     // All other endpoints require authentication if enabled
                     if (apiProperties.security().requireApiKey()) {

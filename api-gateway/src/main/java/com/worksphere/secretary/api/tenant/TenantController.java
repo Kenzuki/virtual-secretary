@@ -39,6 +39,7 @@ public class TenantController {
 
     /**
      * Create a new tenant.
+     * Bootstrapping endpoint — intentionally unauthenticated (no API key exists yet for a new tenant).
      */
     @PostMapping
     public ResponseEntity<TenantConfigurationResponse> createTenant(
@@ -90,7 +91,16 @@ public class TenantController {
      */
     @GetMapping("/{id}")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public ResponseEntity<TenantConfigurationResponse> getTenant(@PathVariable String id) {
+    public ResponseEntity<TenantConfigurationResponse> getTenant(
+            Authentication authentication,
+            @PathVariable String id) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.debug("Getting tenant: {}", id);
 
         TenantId tenantId = TenantId.of(id);
@@ -121,6 +131,7 @@ public class TenantController {
 
     /**
      * List all tenants (admin only).
+     * TODO(Finding #3): restrict to admin role; currently any authenticated tenant can enumerate all tenants.
      */
     @GetMapping
     public ResponseEntity<List<TenantConfigurationResponse>> listTenants() {
@@ -139,8 +150,16 @@ public class TenantController {
      */
     @PutMapping("/{id}")
     public ResponseEntity<TenantConfigurationResponse> updateTenant(
+            Authentication authentication,
             @PathVariable String id,
             @Valid @RequestBody TenantConfigurationRequest request) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Updating tenant: {}", id);
 
         TenantId tenantId = TenantId.of(id);
@@ -192,8 +211,16 @@ public class TenantController {
      */
     @PatchMapping("/{id}/business-hours")
     public ResponseEntity<TenantConfigurationResponse> updateBusinessHours(
+            Authentication authentication,
             @PathVariable String id,
             @Valid @RequestBody BusinessHoursRequest request) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Updating business hours for tenant {}: {} - {}", id, request.dayOfWeek(),
                 request.closed() ? "CLOSED" : request.openTime() + " to " + request.closeTime());
 
@@ -221,8 +248,16 @@ public class TenantController {
      */
     @PostMapping("/{id}/services")
     public ResponseEntity<TenantConfigurationResponse> addService(
+            Authentication authentication,
             @PathVariable String id,
             @Valid @RequestBody ServiceDefinitionRequest request) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Adding service to tenant {}: {}", id, request.name());
 
         TenantId tenantId = TenantId.of(id);
@@ -244,8 +279,16 @@ public class TenantController {
      */
     @DeleteMapping("/{id}/services/{serviceId}")
     public ResponseEntity<TenantConfigurationResponse> removeService(
+            Authentication authentication,
             @PathVariable String id,
             @PathVariable String serviceId) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Removing service {} from tenant {}", serviceId, id);
 
         TenantId tenantId = TenantId.of(id);
@@ -267,8 +310,16 @@ public class TenantController {
      */
     @PostMapping("/{id}/faq")
     public ResponseEntity<TenantConfigurationResponse> addFaqEntry(
+            Authentication authentication,
             @PathVariable String id,
             @RequestBody FaqEntryRequest request) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Adding FAQ entry to tenant {}: {}", id, request.question());
 
         TenantId tenantId = TenantId.of(id);
@@ -289,8 +340,16 @@ public class TenantController {
      */
     @DeleteMapping("/{id}/faq")
     public ResponseEntity<TenantConfigurationResponse> removeFaqEntry(
+            Authentication authentication,
             @PathVariable String id,
             @RequestParam String question) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Removing FAQ entry from tenant {}: {}", id, question);
 
         TenantId tenantId = TenantId.of(id);
@@ -309,7 +368,16 @@ public class TenantController {
      * Delete tenant.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTenant(@PathVariable String id) {
+    public ResponseEntity<Void> deleteTenant(
+            Authentication authentication,
+            @PathVariable String id) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!principalTenantId.toString().equals(id)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Deleting tenant: {}", id);
 
         TenantId tenantId = TenantId.of(id);
@@ -321,5 +389,12 @@ public class TenantController {
         }
 
         return ResponseEntity.noContent().build();
+    }
+
+    private UUID extractTenantId(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof ApiKeyPrincipal principal)) {
+            return null;
+        }
+        return UUID.fromString(principal.tenantId());
     }
 }
