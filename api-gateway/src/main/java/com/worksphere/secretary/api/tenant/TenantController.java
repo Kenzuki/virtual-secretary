@@ -130,19 +130,18 @@ public class TenantController {
     }
 
     /**
-     * List all tenants (admin only).
-     * TODO(Finding #3): restrict to admin role; currently any authenticated tenant can enumerate all tenants.
+     * List tenants scoped to the authenticated caller's own tenant.
      */
     @GetMapping
-    public ResponseEntity<List<TenantConfigurationResponse>> listTenants() {
-        log.debug("Listing all tenants");
-
-        List<TenantConfigurationResponse> tenants = tenantService.findAll()
-                .stream()
+    public ResponseEntity<List<TenantConfigurationResponse>> listTenants(Authentication authentication) {
+        UUID principalTenantId = extractTenantId(authentication);
+        if (principalTenantId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return tenantService.findById(TenantId.of(principalTenantId))
                 .map(tenantMapper::toResponse)
-                .toList();
-
-        return ResponseEntity.ok(tenants);
+                .map(response -> ResponseEntity.ok(List.of(response)))
+                .orElse(ResponseEntity.notFound().build());
     }
 
     /**

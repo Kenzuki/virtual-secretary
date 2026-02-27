@@ -18,7 +18,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -113,18 +112,42 @@ class TenantControllerTest {
     @WithMockUser
     void shouldListAllTenants() throws Exception {
         // Given
-        TenantConfiguration tenant1 = mock(TenantConfiguration.class);
-        TenantConfiguration tenant2 = mock(TenantConfiguration.class);
-        TenantConfigurationResponse response1 = mock(TenantConfigurationResponse.class);
-        TenantConfigurationResponse response2 = mock(TenantConfigurationResponse.class);
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
 
-        when(tenantService.findAll()).thenReturn(List.of(tenant1, tenant2));
-        when(tenantMapper.toResponse(tenant1)).thenReturn(response1);
-        when(tenantMapper.toResponse(tenant2)).thenReturn(response2);
+        TenantConfiguration tenant = mock(TenantConfiguration.class);
+        TenantConfigurationResponse response = mock(TenantConfigurationResponse.class);
+
+        when(tenantService.findById(any(TenantId.class))).thenReturn(Optional.of(tenant));
+        when(tenantMapper.toResponse(tenant)).thenReturn(response);
 
         // When/Then
-        mockMvc.perform(get("/api/tenants"))
+        mockMvc.perform(get("/api/tenants").principal(authentication))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnUnauthorizedWhenListingTenantsWithoutPrincipal() throws Exception {
+        // Given — no valid ApiKeyPrincipal
+        when(authentication.getPrincipal()).thenReturn("anonymous");
+
+        // When/Then
+        mockMvc.perform(get("/api/tenants").principal(authentication))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturnNotFoundWhenListingTenantsAndTenantMissing() throws Exception {
+        // Given — valid principal but service returns empty
+        ApiKeyPrincipal principal = new ApiKeyPrincipal("test-key", tenantId.toString(), "test-tenant");
+        when(authentication.getPrincipal()).thenReturn(principal);
+        when(tenantService.findById(any(TenantId.class))).thenReturn(Optional.empty());
+
+        // When/Then
+        mockMvc.perform(get("/api/tenants").principal(authentication))
+                .andExpect(status().isNotFound());
     }
 
     @Test
