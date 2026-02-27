@@ -5,11 +5,15 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.worksphere.secretary.domain.core.ValueObject;
 
+import java.util.regex.Pattern;
+
 /**
  * Value Object representing escalation policy configuration.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public final class EscalationPolicy implements ValueObject {
+
+    private static final Pattern E164 = Pattern.compile("^\\+[1-9]\\d{1,14}$");
 
     public enum Strategy {
         TRANSFER_TO_NUMBER,
@@ -39,7 +43,11 @@ public final class EscalationPolicy implements ValueObject {
         if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
             throw new IllegalArgumentException("Phone number cannot be empty for transfer strategy");
         }
-        return new EscalationPolicy(Strategy.TRANSFER_TO_NUMBER, phoneNumber, null, true);
+        if (!E164.matcher(phoneNumber.trim()).matches()) {
+            throw new IllegalArgumentException(
+                    "Transfer number must be in E.164 format (e.g. +14155552671)");
+        }
+        return new EscalationPolicy(Strategy.TRANSFER_TO_NUMBER, phoneNumber.trim(), null, true);
     }
 
     public static EscalationPolicy voicemail(String greeting) {
