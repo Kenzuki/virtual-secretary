@@ -379,11 +379,15 @@ class EdgeCaseE2ETest {
                     0.90
             );
 
-            // LLM failures should be handled gracefully (success with ESCALATE action)
+            // LLM failures should be handled gracefully
             assertThat(result.isSuccess()).isTrue();
             if (result.getValue().isPresent()) {
-                // Error responses should have ESCALATE action
-                assertThat(result.getValue().get().action()).isEqualTo(ConversationAction.ESCALATE);
+                // Non-critical errors: error message delivered as PROVIDE_INFORMATION (conversation stays live)
+                // Critical-degradation threshold reached: ESCALATE (real escalation triggered)
+                assertThat(result.getValue().get().action()).isIn(
+                        ConversationAction.PROVIDE_INFORMATION,
+                        ConversationAction.ESCALATE
+                );
             }
         }
 
@@ -885,13 +889,10 @@ class EdgeCaseE2ETest {
         assertThat(result1.isSuccess()).isTrue();
         assertThat(result1.getValue()).isPresent();
 
-        // System should handle error gracefully
-        // Note: After LLM error, system might offer escalation depending on degradation level
+        // System should handle error gracefully — error message delivered as information,
+        // conversation remains live for the user to speak again
         ConversationResponse errorResponse = result1.getValue().get();
-        assertThat(errorResponse.action()).isIn(
-                ConversationAction.REQUEST_CLARIFICATION,
-                ConversationAction.ESCALATE
-        );
+        assertThat(errorResponse.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
 
         // Turn 2: User repeats, LLM succeeds this time
         reset(conversationService);

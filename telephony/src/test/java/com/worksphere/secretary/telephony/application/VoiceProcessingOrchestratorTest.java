@@ -226,8 +226,8 @@ class VoiceProcessingOrchestratorTest {
         assertThat(result.getValue()).isPresent();
 
         ConversationResponse response = result.getValue().get();
-        assertThat(response.action()).isEqualTo(ConversationAction.ESCALATE);
-        assertThat(response.currentState()).isEqualTo(ConversationState.ESCALATION);
+        assertThat(response.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
+        assertThat(response.currentState()).isEqualTo(ConversationState.INFO_QUERY);
 
         verify(speechSynthesisService).speak(eq(STREAM_SID), contains("problem"));
     }

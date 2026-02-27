@@ -645,12 +645,13 @@ public class VoiceProcessingOrchestrator {
             errorTracker.recordTTSError();
         }
 
-        // Create error response
+        // Create error response — action/state reflect actual behavior (TTS error message delivered,
+        // conversation remains live so the user can speak again)
         ConversationResponse response = ConversationResponse.of(
                 conversationId,
                 errorMessage,
-                ESCALATE,
-                ESCALATION,
+                PROVIDE_INFORMATION,
+                INFO_QUERY,
                 false,
                 emptyMap(),
                 0.0

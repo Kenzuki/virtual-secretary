@@ -161,7 +161,7 @@ class ErrorRecoveryIntegrationTest {
         assertThat(result1.isSuccess()).isTrue();
         assertThat(result1.getValue()).isPresent();
         ConversationResponse response = result1.getValue().get();
-        assertThat(response.action()).isEqualTo(ConversationAction.ESCALATE);
+        assertThat(response.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
 
         // And: No escalation yet (only 1 error)
         verify(callEscalationService, never()).executeEscalation(any(), any(), any());
