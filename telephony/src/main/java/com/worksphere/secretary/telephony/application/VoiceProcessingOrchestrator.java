@@ -78,6 +78,9 @@ public class VoiceProcessingOrchestrator {
     // Track if silence prompt was already sent per stream (Stage 10.1 - Phase 5)
     private final ConcurrentHashMap<String, Boolean> silencePromptSent = new ConcurrentHashMap<>();
 
+    // Track tenant ID per stream to avoid DB queries in scheduled tasks (L4 fix)
+    private final ConcurrentHashMap<String, UUID> streamToTenantIdMap = new ConcurrentHashMap<>();
+
     // Counter for generating unique mark names
     private final AtomicLong markCounter = new AtomicLong(0);
 
@@ -321,6 +324,7 @@ public class VoiceProcessingOrchestrator {
 
             // Associate stream with conversation
             streamToConversationMap.put(streamSid, conversation.getId());
+            streamToTenantIdMap.put(streamSid, tenantId);
 
             // Initialize metrics tracking
             VoiceProcessingMetrics metrics = new VoiceProcessingMetrics(streamSid, callId);
@@ -1056,6 +1060,7 @@ public class VoiceProcessingOrchestrator {
             // Clean up timeout tracking (Stage 10.1 - Phase 5)
             lastUserUtteranceTime.remove(streamSid);
             silencePromptSent.remove(streamSid);
+            streamToTenantIdMap.remove(streamSid);
 
         } finally {
             MDC.clear();
@@ -1128,19 +1133,11 @@ public class VoiceProcessingOrchestrator {
      * @return Tenant ID or null if not found
      */
     private UUID getTenantIdForStream(String streamSid) {
-        try {
-            Optional<MediaStreamSession> sessionOpt = sessionRepository.findByStreamSid(streamSid);
-            if (sessionOpt.isEmpty()) {
-                return null;
-            }
-
-            Optional<Call> callOpt = callRepository.findById(sessionOpt.get().getCallId());
-            return callOpt.map(Call::getTenantId).orElse(null);
-
-        } catch (Exception e) {
-            logger.error("Error getting tenant ID for stream {}", streamSid, e);
-            return null;
+        UUID tenantId = streamToTenantIdMap.get(streamSid);
+        if (tenantId == null) {
+            logger.warn("No tenant ID cached for stream {}, stream may not be initialized", streamSid);
         }
+        return tenantId;
     }
 
     /**
