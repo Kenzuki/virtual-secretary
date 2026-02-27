@@ -1072,6 +1072,8 @@ public class VoiceProcessingOrchestrator {
     public void checkSilenceTimeouts() {
         Instant now = Instant.now();
 
+        List<String> streamsToCleanUp = new ArrayList<>();
+
         for (Map.Entry<String, Instant> entry : lastUserUtteranceTime.entrySet()) {
             String streamSid = entry.getKey();
             Instant lastUtterance = entry.getValue();
@@ -1092,9 +1094,7 @@ public class VoiceProcessingOrchestrator {
                         handleExtendedSilence(streamSid, conversationId);
                     }
 
-                    // Clean up this stream
-                    lastUserUtteranceTime.remove(streamSid);
-                    silencePromptSent.remove(streamSid);
+                    streamsToCleanUp.add(streamSid); // defer removal
                 }
                 // Check for initial silence (before prompt sent)
                 else if (!promptSent && silenceSeconds >= properties.userSilenceTimeoutSeconds()) {
@@ -1112,6 +1112,12 @@ public class VoiceProcessingOrchestrator {
             } catch (Exception e) {
                 logger.error("Error checking silence timeout for stream {}", streamSid, e);
             }
+        }
+
+        // Remove after iteration — avoids modifying map while iterating
+        for (String streamSid : streamsToCleanUp) {
+            lastUserUtteranceTime.remove(streamSid);
+            silencePromptSent.remove(streamSid);
         }
     }
 
