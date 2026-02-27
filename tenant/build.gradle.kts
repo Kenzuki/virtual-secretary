@@ -13,4 +13,8 @@ dependencies {
     // MapStruct for DTO mapping
     implementation("org.mapstruct:mapstruct:1.6.3")
     annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
+
+    // Test dependencies
+    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
+    testImplementation("com.h2database:h2")
 }

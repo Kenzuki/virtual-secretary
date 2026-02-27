@@ -9,7 +9,13 @@ import java.util.UUID;
  * Entity representing a service offered by a tenant.
  */
 @jakarta.persistence.Entity
-@Table(name = "services")
+@Table(
+    name = "services",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uq_services_tenant_id_name",
+        columnNames = {"tenant_id", "name"}
+    )
+)
 public class ServiceDefinition extends JpaEntity<UUID> {
 
     @Column(name = "tenant_id", nullable = false)
