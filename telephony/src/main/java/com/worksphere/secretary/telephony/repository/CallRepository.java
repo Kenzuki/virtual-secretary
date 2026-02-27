@@ -28,7 +28,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param twilioCallSid the Twilio Call SID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#twilioCallSid", unless = "#result == null || !#result.isPresent()")
+    @Cacheable(value = "calls", key = "#twilioCallSid", unless = "#result == null")
     Optional<Call> findByTwilioCallSid(String twilioCallSid);
 
     /**
@@ -39,7 +39,7 @@ public interface CallRepository extends JpaRepository<Call, UUID> {
      * @param tenantId the tenant ID
      * @return Optional containing the call if found
      */
-    @Cacheable(value = "calls", key = "#id + '-' + #tenantId", unless = "#result == null || !#result.isPresent()")
+    @Cacheable(value = "calls", key = "#id + '-' + #tenantId", unless = "#result == null")
     Optional<Call> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**
