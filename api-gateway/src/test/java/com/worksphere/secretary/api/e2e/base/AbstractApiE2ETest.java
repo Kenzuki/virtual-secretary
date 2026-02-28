@@ -18,8 +18,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -128,24 +130,25 @@ public abstract class AbstractApiE2ETest {
      * This matches the hardcoded tenant in ApiKeyAuthenticationService.
      */
     protected UUID seedTestTenant() {
-        // Check if already exists
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tenants WHERE id = ?", Integer.class, TEST_TENANT_ID);
-
-        if (count == null || count == 0) {
-            jdbcTemplate.update("""
-                    INSERT INTO tenants (
-                        id, company_name, created_at, updated_at,
-                        greeting_message, voice_id, pricing_plan,
-                        timezone, default_slot_interval_minutes
-                    ) VALUES (?, ?, NOW(), NOW(), ?, ?, 'STARTER', 'Europe/Warsaw', 30)
-                    """,
-                    TEST_TENANT_ID,
-                    TEST_TENANT_NAME,
-                    "Hello, how can I help you?",
-                    "test_voice_id"
-            );
-        }
+        jdbcTemplate.update("""
+                INSERT INTO tenants (
+                    id, company_name, created_at, updated_at,
+                    greeting_message, voice_id, pricing_plan,
+                    timezone, default_slot_interval_minutes
+                ) VALUES (?, ?, NOW(), NOW(), ?, ?, 'STARTER', 'Europe/Warsaw', 30)
+                ON CONFLICT (id) DO UPDATE SET
+                    company_name = EXCLUDED.company_name,
+                    greeting_message = EXCLUDED.greeting_message,
+                    voice_id = EXCLUDED.voice_id,
+                    pricing_plan = EXCLUDED.pricing_plan,
+                    monthly_minutes_used = 0,
+                    updated_at = NOW()
+                """,
+                TEST_TENANT_ID,
+                TEST_TENANT_NAME,
+                "Hello, how can I help you?",
+                "test_voice_id"
+        );
 
         String keyHash = computeSha256Hex(TEST_API_KEY);
         Integer keyCount = jdbcTemplate.queryForObject(
@@ -164,6 +167,8 @@ public abstract class AbstractApiE2ETest {
      * Cleans all test data between tests (but keeps tenant for subsequent tests in same class).
      */
     protected void cleanDatabase() {
+        jdbcTemplate.execute("DELETE FROM services WHERE true");
+        jdbcTemplate.execute("DELETE FROM business_hours WHERE true");
         jdbcTemplate.execute("DELETE FROM knowledge_entries WHERE true");
         jdbcTemplate.execute("DELETE FROM appointments WHERE true");
         jdbcTemplate.execute("DELETE FROM calls WHERE true");
@@ -171,12 +176,17 @@ public abstract class AbstractApiE2ETest {
     }
 
     private static String computeSha256Hex(String input) {
+        // Must match ApiKeyHasher: HMAC-SHA256 with the application pepper
+        String secret = System.getProperty("API_KEY_HASH_SECRET",
+                System.getenv("API_KEY_HASH_SECRET") != null
+                        ? System.getenv("API_KEY_HASH_SECRET")
+                        : "dev-insecure-default-change-in-prod");
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hashBytes);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm not available", e);
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(input.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new IllegalStateException("HmacSHA256 not available", e);
         }
     }
 
