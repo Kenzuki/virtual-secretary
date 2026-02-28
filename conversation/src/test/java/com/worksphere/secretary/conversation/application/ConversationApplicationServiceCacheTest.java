@@ -25,8 +25,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests verifying that ConversationApplicationService correctly evicts terminal
- * conversations from cache and puts active ones — at every cache call site.
+ * Unit tests verifying that ConversationApplicationService always evicts from cache after
+ * every save — regardless of conversation state — to prevent stale {@code @Version} values
+ * from causing {@code ObjectOptimisticLockingFailureException} on the next write.
  */
 @ExtendWith(MockitoExtension.class)
 class ConversationApplicationServiceCacheTest {
@@ -76,11 +77,11 @@ class ConversationApplicationServiceCacheTest {
     }
 
     // -----------------------------------------------------------------------
-    // transitionState — non-terminal state → put
+    // transitionState — non-terminal state → evict (always evict to avoid stale @Version)
     // -----------------------------------------------------------------------
 
     @Test
-    void transitionToNonTerminalState_putsToCache() {
+    void transitionToNonTerminalState_evictsFromCache() {
         Conversation conversation = Conversation.start(tenantId, callerId);
         UUID conversationId = conversation.getId();
 
@@ -90,16 +91,16 @@ class ConversationApplicationServiceCacheTest {
 
         service.transitionState(tenantId, conversationId, ConversationState.INFO_QUERY);
 
-        verify(cache).put(eq(tenantId), any(Conversation.class));
-        verify(cache, never()).evict(any(), any());
+        verify(cache).evict(tenantId, conversationId);
+        verify(cache, never()).put(eq(tenantId), any());
     }
 
     // -----------------------------------------------------------------------
-    // processUserUtterance — active conversation → put (not evict)
+    // processUserUtterance — active conversation → evict (always evict to avoid stale @Version)
     // -----------------------------------------------------------------------
 
     @Test
-    void processUserUtterance_onActiveConversation_putsToCache() {
+    void processUserUtterance_onActiveConversation_evictsFromCache() {
         Conversation conversation = Conversation.start(tenantId, callerId);
         UUID conversationId = conversation.getId();
 
@@ -116,8 +117,8 @@ class ConversationApplicationServiceCacheTest {
                 Confidence.of(0.9)
         );
 
-        verify(cache).put(eq(tenantId), any(Conversation.class));
-        verify(cache, never()).evict(any(), any());
+        verify(cache).evict(tenantId, conversationId);
+        verify(cache, never()).put(eq(tenantId), any());
     }
 
     // -----------------------------------------------------------------------

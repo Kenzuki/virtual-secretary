@@ -43,6 +43,8 @@ public class CacheConfiguration {
         GenericJacksonJsonRedisSerializer serializer = GenericJacksonJsonRedisSerializer.builder()
                 .enableDefaultTyping(BasicPolymorphicTypeValidator.builder()
                         .allowIfSubType("com.worksphere.secretary.")
+                        .allowIfSubType("java.util.")
+                        .allowIfSubType("java.lang.")
                         .build())
                 .build();
 

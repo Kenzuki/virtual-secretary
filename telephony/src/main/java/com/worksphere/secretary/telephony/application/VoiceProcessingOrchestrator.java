@@ -319,8 +319,15 @@ public class VoiceProcessingOrchestrator {
             UUID tenantId = call.getTenantId();
             CallerId callerId = call.getCallerId();
 
-            // Start a new conversation
-            Conversation conversation = conversationService.startConversation(tenantId, callerId);
+            // Reuse existing conversation linked to this call (created during webhook handling)
+            Conversation conversation;
+            UUID existingConversationId = call.getConversationId();
+            if (existingConversationId != null) {
+                Optional<Conversation> existing = conversationService.getConversation(tenantId, existingConversationId);
+                conversation = existing.orElseGet(() -> conversationService.startConversation(tenantId, callerId));
+            } else {
+                conversation = conversationService.startConversation(tenantId, callerId);
+            }
 
             // Associate stream with conversation
             streamToConversationMap.put(streamSid, conversation.getId());

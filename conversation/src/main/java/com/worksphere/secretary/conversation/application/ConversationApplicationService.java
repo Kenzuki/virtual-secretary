@@ -472,9 +472,15 @@ public class ConversationApplicationService {
                 ActionExecutionResult execResult = actionResult.getValue().orElseThrow();
 
                 if (execResult.wasExecuted() && !execResult.wasSuccessful()) {
-                    responseText = execResult.errorMessage() != null
-                        ? execResult.errorMessage()
-                        : "I couldn't complete that action. Please try again.";
+                    // Keep the LLM-generated response when the action fails but the LLM already
+                    // provided a valid suggested response (e.g. LOOKUP_FAQ found nothing, but the
+                    // LLM still answered the greeting). Only fall back to the action error message
+                    // when there is no LLM response to use.
+                    if (responseText == null || responseText.isBlank()) {
+                        responseText = execResult.errorMessage() != null
+                            ? execResult.errorMessage()
+                            : "I couldn't complete that action. Please try again.";
+                    }
                 } else if (execResult.wasExecuted()) {
                     responseText = enhanceResponseWithActionResult(result.responseText(), execResult);
                 }
@@ -542,12 +548,12 @@ public class ConversationApplicationService {
     }
 
     private void updateCacheAfterSave(UUID tenantId, Conversation conversation) {
-        if (conversation.getState().isTerminal()) {
-            cache.evict(tenantId, conversation.getId());
-            logger.debug("Evicted terminal conversation {} from cache", conversation.getId());
-        } else {
-            cache.put(tenantId, conversation);
-        }
+        // Always evict: the entity's @Version is incremented by JPA at flush time (transaction
+        // commit), so any in-transaction cache.put() stores a stale version that causes
+        // ObjectOptimisticLockingFailureException on the next write. By evicting unconditionally,
+        // the next read fetches the committed entity from DB with the correct version.
+        cache.evict(tenantId, conversation.getId());
+        logger.debug("Evicted conversation {} from cache after save", conversation.getId());
     }
 
     /**
