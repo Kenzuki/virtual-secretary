@@ -62,6 +62,9 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    private long version;
+
     @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "tenant_id")
     private List<BusinessHours> businessHours = new ArrayList<>();
