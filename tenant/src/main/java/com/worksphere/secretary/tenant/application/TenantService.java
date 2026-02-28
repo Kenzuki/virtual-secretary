@@ -54,13 +54,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> updateTenant(TenantId tenantId, TenantConfiguration updates) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
 
         if (updates.getCompanyName() != null) {
             tenant.updateCompanyName(updates.getCompanyName());
@@ -90,13 +86,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> setBusinessHours(TenantId tenantId, DayOfWeek day, LocalTime openTime, LocalTime closeTime) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
 
         BusinessHours hours = new BusinessHours(tenantId.value(), day, openTime, closeTime);
         tenant.setBusinessHours(day, hours);
@@ -106,13 +98,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> setBusinessHoursClosed(TenantId tenantId, DayOfWeek day) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
 
         BusinessHours hours = BusinessHours.closed(tenantId.value(), day);
         tenant.setBusinessHours(day, hours);
@@ -122,13 +110,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> addService(TenantId tenantId, ServiceDefinition service) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
 
         tenant.addService(service);
         tenantRepository.save(tenant);
@@ -137,13 +121,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> removeService(TenantId tenantId, UUID serviceId) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
 
         tenant.removeService(serviceId);
         tenantRepository.save(tenant);
@@ -152,13 +132,9 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> addFaqEntry(TenantId tenantId, String question, String answer) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
         tenant.addFaqEntry(question, answer);
         tenantRepository.save(tenant);
         return Result.success(tenant);
@@ -166,16 +142,18 @@ public class TenantService {
 
     @Transactional
     public Result<TenantConfiguration> removeFaqEntry(TenantId tenantId, String question) {
-        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId.value());
-
-        if (tenantOpt.isEmpty()) {
-            return Result.failure("Tenant not found: " + tenantId);
-        }
-
-        TenantConfiguration tenant = tenantOpt.get();
+        Result<TenantConfiguration> loaded = loadTenant(tenantId);
+        if (loaded.isFailure()) return loaded;
+        TenantConfiguration tenant = loaded.getValue().orElseThrow();
         tenant.removeFaqEntry(question);
         tenantRepository.save(tenant);
         return Result.success(tenant);
+    }
+
+    private Result<TenantConfiguration> loadTenant(TenantId tenantId) {
+        return tenantRepository.findById(tenantId.value())
+                .map(Result::success)
+                .orElseGet(() -> Result.failure("Tenant not found: " + tenantId));
     }
 
     @Transactional
