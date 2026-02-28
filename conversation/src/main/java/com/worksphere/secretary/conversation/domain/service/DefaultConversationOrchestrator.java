@@ -111,7 +111,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
                     : "Dzień dobry! W czym mogę dziś pomóc?",
-                ConversationAction.PROVIDE_INFORMATION,
+                ConversationAction.WAIT,
                 null // stay in current state
             ));
         }

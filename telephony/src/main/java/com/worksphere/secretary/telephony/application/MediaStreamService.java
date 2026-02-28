@@ -202,6 +202,14 @@ public class MediaStreamService {
         MDC.put("streamSid", streamSid);
 
         try {
+            // Do not buffer or process incoming audio while TTS is playing.
+            // Twilio keeps sending audio at a constant rate regardless of direction;
+            // accepting it during playback would fill the incoming buffer (1000-chunk cap)
+            // and produce hundreds of "buffer full" drop warnings.
+            if (audioBufferManager.hasSpeakingAudio(streamSid)) {
+                return;
+            }
+
             MediaStreamSession session = getActiveSession(streamSid);
 
             // Decode and buffer audio chunk

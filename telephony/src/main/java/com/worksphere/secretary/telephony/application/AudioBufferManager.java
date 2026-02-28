@@ -102,6 +102,18 @@ public class AudioBufferManager {
     }
 
     /**
+     * Returns true if there is outgoing (TTS) audio currently queued for this stream.
+     * Used to suppress incoming audio buffering while the system is speaking.
+     *
+     * @param streamSid The stream SID
+     * @return true if the outgoing buffer is non-empty
+     */
+    public boolean hasSpeakingAudio(String streamSid) {
+        BlockingQueue<AudioChunk> outgoing = outgoingBuffers.get(streamSid);
+        return outgoing != null && !outgoing.isEmpty();
+    }
+
+    /**
      * Polls for an outgoing audio chunk (non-blocking).
      *
      * @param streamSid The stream SID
