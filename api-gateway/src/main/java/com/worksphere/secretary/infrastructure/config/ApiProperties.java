@@ -24,7 +24,8 @@ public record ApiProperties(
     public record Security(
             @NotBlank String apiKeyHeader,
             Duration apiKeyTtl,
-            boolean requireApiKey
+            boolean requireApiKey,
+            @NotBlank String apiKeyHashSecret
     ) {
         public Security {
             if (apiKeyHeader == null) {

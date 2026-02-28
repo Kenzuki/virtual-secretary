@@ -19,10 +19,12 @@ public class ApiKeyAuthenticationService {
 
     private final ApiKeyRepository apiKeyRepository;
     private final TenantRepository tenantRepository;
+    private final ApiKeyHasher apiKeyHasher;
 
-    public ApiKeyAuthenticationService(ApiKeyRepository apiKeyRepository, TenantRepository tenantRepository) {
+    public ApiKeyAuthenticationService(ApiKeyRepository apiKeyRepository, TenantRepository tenantRepository, ApiKeyHasher apiKeyHasher) {
         this.apiKeyRepository = apiKeyRepository;
         this.tenantRepository = tenantRepository;
+        this.apiKeyHasher = apiKeyHasher;
     }
 
     /**
@@ -37,7 +39,7 @@ public class ApiKeyAuthenticationService {
             throw new BadCredentialsException("API key is missing");
         }
 
-        String keyHash = ApiKeyHasher.hash(apiKey);
+        String keyHash = apiKeyHasher.hash(apiKey);
         ApiKey apiKeyEntity = apiKeyRepository.findByKeyHash(keyHash)
                 .orElseThrow(() -> new BadCredentialsException("Invalid API key"));
 

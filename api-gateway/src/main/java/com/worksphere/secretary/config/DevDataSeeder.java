@@ -33,10 +33,12 @@ public class DevDataSeeder implements CommandLineRunner {
 
     private final TenantRepository tenantRepository;
     private final ApiKeyRepository apiKeyRepository;
+    private final ApiKeyHasher apiKeyHasher;
 
-    public DevDataSeeder(TenantRepository tenantRepository, ApiKeyRepository apiKeyRepository) {
+    public DevDataSeeder(TenantRepository tenantRepository, ApiKeyRepository apiKeyRepository, ApiKeyHasher apiKeyHasher) {
         this.tenantRepository = tenantRepository;
         this.apiKeyRepository = apiKeyRepository;
+        this.apiKeyHasher = apiKeyHasher;
     }
 
     @Override
@@ -205,7 +207,7 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private void seedDemoApiKey(UUID demoTenantId) {
-        String hash = ApiKeyHasher.hash(DEMO_API_KEY);
+        String hash = apiKeyHasher.hash(DEMO_API_KEY);
         if (apiKeyRepository.findByKeyHash(hash).isEmpty()) {
             apiKeyRepository.save(ApiKey.create(demoTenantId, hash, "Demo API Key", null));
             log.info("Seeded demo API key for tenant {}", demoTenantId);

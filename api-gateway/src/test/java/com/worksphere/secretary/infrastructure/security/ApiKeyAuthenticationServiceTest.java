@@ -33,21 +33,24 @@ class ApiKeyAuthenticationServiceTest {
     private TenantConfiguration tenantConfiguration;
 
     private ApiKeyAuthenticationService service;
+    private String keyHash;
 
+    private static final String TEST_HASH_SECRET = "test-hmac-secret-for-unit-tests";
     private static final String RAW_KEY = "sk_test_abc123";
-    private static final String KEY_HASH = ApiKeyHasher.hash(RAW_KEY);
     private static final UUID TENANT_ID = UUID.randomUUID();
     private static final String TENANT_NAME = "Test Tenant";
 
     @BeforeEach
     void setUp() {
-        service = new ApiKeyAuthenticationService(apiKeyRepository, tenantRepository);
+        ApiKeyHasher hasher = new ApiKeyHasher(TEST_HASH_SECRET);
+        keyHash = hasher.hash(RAW_KEY);
+        service = new ApiKeyAuthenticationService(apiKeyRepository, tenantRepository, hasher);
     }
 
     @Test
     void shouldAuthenticateValidKey() {
-        ApiKey apiKey = ApiKey.create(TENANT_ID, KEY_HASH, "Test Key", null);
-        when(apiKeyRepository.findByKeyHash(KEY_HASH)).thenReturn(Optional.of(apiKey));
+        ApiKey apiKey = ApiKey.create(TENANT_ID, keyHash, "Test Key", null);
+        when(apiKeyRepository.findByKeyHash(keyHash)).thenReturn(Optional.of(apiKey));
         when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenantConfiguration));
         when(tenantConfiguration.getCompanyName()).thenReturn(TENANT_NAME);
 
@@ -91,8 +94,8 @@ class ApiKeyAuthenticationServiceTest {
     @Test
     void shouldThrowWhenKeyIsExpired() {
         Instant oneHourAgo = Instant.now().minusSeconds(3600);
-        ApiKey expiredKey = ApiKey.create(TENANT_ID, KEY_HASH, "Expired Key", oneHourAgo);
-        when(apiKeyRepository.findByKeyHash(KEY_HASH)).thenReturn(Optional.of(expiredKey));
+        ApiKey expiredKey = ApiKey.create(TENANT_ID, keyHash, "Expired Key", oneHourAgo);
+        when(apiKeyRepository.findByKeyHash(keyHash)).thenReturn(Optional.of(expiredKey));
 
         assertThatThrownBy(() -> service.authenticate(RAW_KEY))
                 .isInstanceOf(BadCredentialsException.class)
@@ -101,8 +104,8 @@ class ApiKeyAuthenticationServiceTest {
 
     @Test
     void shouldThrowWhenTenantNotFound() {
-        ApiKey apiKey = ApiKey.create(TENANT_ID, KEY_HASH, "Test Key", null);
-        when(apiKeyRepository.findByKeyHash(KEY_HASH)).thenReturn(Optional.of(apiKey));
+        ApiKey apiKey = ApiKey.create(TENANT_ID, keyHash, "Test Key", null);
+        when(apiKeyRepository.findByKeyHash(keyHash)).thenReturn(Optional.of(apiKey));
         when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.authenticate(RAW_KEY))
@@ -113,8 +116,8 @@ class ApiKeyAuthenticationServiceTest {
     @Test
     void shouldSucceedForKeyWithFutureExpiry() {
         Instant tomorrow = Instant.now().plusSeconds(86400);
-        ApiKey apiKey = ApiKey.create(TENANT_ID, KEY_HASH, "Future Key", tomorrow);
-        when(apiKeyRepository.findByKeyHash(KEY_HASH)).thenReturn(Optional.of(apiKey));
+        ApiKey apiKey = ApiKey.create(TENANT_ID, keyHash, "Future Key", tomorrow);
+        when(apiKeyRepository.findByKeyHash(keyHash)).thenReturn(Optional.of(apiKey));
         when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenantConfiguration));
         when(tenantConfiguration.getCompanyName()).thenReturn(TENANT_NAME);
 

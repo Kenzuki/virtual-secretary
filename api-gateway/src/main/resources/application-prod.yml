@@ -56,6 +56,9 @@ telephony:
 api:
   security:
     require-api-key: true
+    # REQUIRED: Set API_KEY_HASH_SECRET env var in production (strong random secret, min 32 chars)
+    # Generate with: openssl rand -base64 32
+    api-key-hash-secret: ${API_KEY_HASH_SECRET}
   web-socket:
     allowed-origins: []
     enable-handshake-logging: true

@@ -99,6 +99,7 @@ api:
     api-key-header: X-API-Key
     api-key-ttl: 365d
     require-api-key: false  # Disabled for dev
+    api-key-hash-secret: ${API_KEY_HASH_SECRET:dev-insecure-default-change-in-prod}
   session:
     ttl: PT24H
     cookie-name: VSEC_SESSION
