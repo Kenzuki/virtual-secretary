@@ -202,6 +202,7 @@ class AppointmentControllerTest {
                 TimeSlot.of(LocalDateTime.now().plusDays(1), 60),
                 "Test Customer",
                 "+48123456789",
+                "phone-idx",
                 "test@example.com",
                 null
         );

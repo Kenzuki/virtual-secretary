@@ -50,6 +50,7 @@ class AppointmentApplicationServiceTest {
                 TimeSlot.of(LocalDateTime.now().plusDays(1), 30),
                 "John Doe",
                 "+48123456789",
+                "phone-idx",
                 "john@example.com",
                 "call-123"
         );
@@ -115,6 +116,7 @@ class AppointmentApplicationServiceTest {
                 TimeSlot.of(LocalDateTime.now().plusDays(2), 60),
                 "Jane Doe",
                 "+48987654321",
+                "phone-idx-2",
                 "jane@example.com",
                 null
         );

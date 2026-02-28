@@ -25,6 +25,7 @@
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V2__extend_tenant_schema.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V30__add_unique_service_name_per_tenant.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V31__add_tenant_version.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V32__encrypt_pii_columns.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V3__knowledge_entries.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V4__oauth_tokens.sql" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api-gateway/src/main/resources/db/migration/V5__add_timezone_and_slot_interval.sql" dialect="PostgreSQL" />

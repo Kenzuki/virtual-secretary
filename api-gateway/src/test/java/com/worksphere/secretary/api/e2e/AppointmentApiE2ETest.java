@@ -1,6 +1,7 @@
 package com.worksphere.secretary.api.e2e;
 
 import com.worksphere.secretary.api.e2e.base.AbstractApiE2ETest;
+import com.worksphere.secretary.booking.infrastructure.security.EncryptedStringConverter;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -155,15 +156,19 @@ class AppointmentApiE2ETest extends AbstractApiE2ETest {
         UUID appointmentId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
 
+        EncryptedStringConverter converter = new EncryptedStringConverter();
+        String encName = converter.convertToDatabaseColumn("Jan Kowalski");
+        String encPhone = converter.convertToDatabaseColumn("+48123456789");
+
         jdbcTemplate.update("""
                 INSERT INTO appointments (
                     id, tenant_id, customer_id, customer_name, customer_phone,
                     service_name, service_duration, status, start_time, duration,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, 'Jan Kowalski', '+48123456789', 'Konsultacja', 60, ?,
+                ) VALUES (?, ?, ?, ?, ?, 'Konsultacja', 60, ?,
                           '2025-06-15 10:00:00', 60, NOW(), NOW())
                 """,
-                appointmentId, testTenantId, customerId, status);
+                appointmentId, testTenantId, customerId, encName, encPhone, status);
 
         return appointmentId;
     }

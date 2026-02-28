@@ -3,6 +3,7 @@ package com.worksphere.secretary.booking.domain.service;
 import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.ServiceType;
 import com.worksphere.secretary.booking.domain.model.TimeSlot;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.domain.core.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +29,9 @@ class BookingServiceTest {
     @Mock
     private ReschedulingPolicy reschedulingPolicy;
 
+    @Mock
+    private BlindIndexService blindIndexService;
+
     private BookingService bookingService;
 
     private UUID tenantId;
@@ -37,7 +41,8 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
-        bookingService = new BookingService(availabilityChecker, reschedulingPolicy);
+        lenient().when(blindIndexService.compute(any())).thenAnswer(inv -> inv.getArgument(0));
+        bookingService = new BookingService(availabilityChecker, reschedulingPolicy, blindIndexService);
         tenantId = UUID.randomUUID();
         customerId = UUID.randomUUID();
         serviceType = ServiceType.of("Haircut", 30);
@@ -100,7 +105,7 @@ class BookingServiceTest {
     void shouldRescheduleAppointmentWhenPolicyAllows() {
         Appointment appointment = Appointment.create(
                 tenantId, customerId, serviceType, timeSlot,
-                "John Doe", "+48123456789", "john@example.com", null
+                "John Doe", "+48123456789", "phone-idx", "john@example.com", null
         );
         TimeSlot newSlot = TimeSlot.of(LocalDateTime.now().plusDays(3), 30);
         when(reschedulingPolicy.validateReschedule(appointment, newSlot, availabilityChecker))
@@ -109,6 +114,8 @@ class BookingServiceTest {
         Result<Appointment> result = bookingService.rescheduleAppointment(appointment, newSlot);
 
         assertThat(result.isSuccess()).isTrue();
+
+        assertThat(result.getValue()).isPresent();
         assertThat(result.getValue().get().getTimeSlot()).isEqualTo(newSlot);
     }
 
@@ -117,7 +124,7 @@ class BookingServiceTest {
     void shouldReturnFailureWhenReschedulingPolicyRejects() {
         Appointment appointment = Appointment.create(
                 tenantId, customerId, serviceType, timeSlot,
-                "John Doe", "+48123456789", "john@example.com", null
+                "John Doe", "+48123456789", "phone-idx", "john@example.com", null
         );
         TimeSlot newSlot = TimeSlot.of(LocalDateTime.now().plusDays(3), 30);
         when(reschedulingPolicy.validateReschedule(appointment, newSlot, availabilityChecker))
@@ -150,7 +157,7 @@ class BookingServiceTest {
     void shouldReturnFalseWhenPolicyBlocksReschedule() {
         Appointment appointment = Appointment.create(
                 tenantId, customerId, serviceType, timeSlot,
-                "John Doe", "+48123456789", "john@example.com", null
+                "John Doe", "+48123456789", "phone-idx", "john@example.com", null
         );
         when(reschedulingPolicy.canBeRescheduled(appointment)).thenReturn(false);
 
@@ -164,7 +171,7 @@ class BookingServiceTest {
     void shouldReturnTrueWhenPolicyAllowsReschedule() {
         Appointment appointment = Appointment.create(
                 tenantId, customerId, serviceType, timeSlot,
-                "John Doe", "+48123456789", "john@example.com", null
+                "John Doe", "+48123456789", "phone-idx", "john@example.com", null
         );
         when(reschedulingPolicy.canBeRescheduled(appointment)).thenReturn(true);
 

@@ -1,6 +1,7 @@
 package com.worksphere.secretary.conversation.infrastructure.config;
 
 import com.worksphere.secretary.booking.application.BookingApplicationService;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.ActionExecutor;
 import com.worksphere.secretary.conversation.domain.action.impl.CheckAvailabilityAction;
@@ -78,10 +79,11 @@ public class ActionConfiguration {
     public CreateBookingAction createBookingAction(
             BookingApplicationService bookingService,
             CustomerRepository customerRepository,
-            ServiceRepository serviceRepository
+            ServiceRepository serviceRepository,
+            BlindIndexService blindIndexService
     ) {
         logger.info("Initializing CreateBookingAction");
-        return new CreateBookingAction(bookingService, customerRepository, serviceRepository);
+        return new CreateBookingAction(bookingService, customerRepository, serviceRepository, blindIndexService);
     }
 
     /**

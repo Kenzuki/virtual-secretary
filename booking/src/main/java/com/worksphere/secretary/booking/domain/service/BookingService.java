@@ -1,6 +1,7 @@
 package com.worksphere.secretary.booking.domain.service;
 
 import com.worksphere.secretary.booking.domain.model.*;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.domain.core.Result;
 
 import java.time.LocalDate;
@@ -16,12 +17,15 @@ public class BookingService {
 
     private final AvailabilityChecker availabilityChecker;
     private final ReschedulingPolicy reschedulingPolicy;
+    private final BlindIndexService blindIndexService;
 
     public BookingService(
             AvailabilityChecker availabilityChecker,
-            ReschedulingPolicy reschedulingPolicy) {
+            ReschedulingPolicy reschedulingPolicy,
+            BlindIndexService blindIndexService) {
         this.availabilityChecker = Objects.requireNonNull(availabilityChecker);
         this.reschedulingPolicy = Objects.requireNonNull(reschedulingPolicy);
+        this.blindIndexService = Objects.requireNonNull(blindIndexService);
     }
 
     /**
@@ -58,6 +62,7 @@ public class BookingService {
         }
 
         // Create the appointment
+        String customerPhoneIndex = blindIndexService.compute(customerPhone);
         Appointment appointment = Appointment.create(
                 tenantId,
                 customerId,
@@ -65,6 +70,7 @@ public class BookingService {
                 timeSlot,
                 customerName,
                 customerPhone,
+                customerPhoneIndex,
                 customerEmail,
                 sourceCallId
         );

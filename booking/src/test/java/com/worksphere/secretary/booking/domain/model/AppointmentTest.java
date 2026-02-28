@@ -129,6 +129,8 @@ class AppointmentTest {
         Result<Appointment> result = appointment.reschedule(TimeSlot.of(LocalDateTime.now().plusDays(3), 30));
 
         assertThat(result.isFailure()).isTrue();
+
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("Cannot reschedule a cancelled");
     }
 
@@ -178,6 +180,8 @@ class AppointmentTest {
         Result<Appointment> result = appointment.cancel("second reason");
 
         assertThat(result.isFailure()).isTrue();
+
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("already cancelled");
     }
 
@@ -228,6 +232,8 @@ class AppointmentTest {
         Result<Appointment> result = appointment.complete();
 
         assertThat(result.isFailure()).isTrue();
+
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("already completed");
     }
 
@@ -274,6 +280,8 @@ class AppointmentTest {
         Result<Appointment> result = appointment.markNoShow();
 
         assertThat(result.isFailure()).isTrue();
+
+        assertThat(result.getError()).isPresent();
         assertThat(result.getError().get()).contains("already marked as no-show");
     }
 
@@ -315,7 +323,7 @@ class AppointmentTest {
         TimeSlot pastSlot = TimeSlot.of(LocalDateTime.now().minusDays(1), 30);
         Appointment pastAppointment = Appointment.create(
                 tenantId, customerId, serviceType, pastSlot,
-                "John", "+48123456789", "john@example.com", null
+                "John", "+48123456789", "phone-idx", "john@example.com", null
         );
 
         assertThat(pastAppointment.isPast()).isTrue();
@@ -359,6 +367,7 @@ class AppointmentTest {
                 timeSlot,
                 "John Doe",
                 "+48123456789",
+                "phone-idx",
                 "john@example.com",
                 "call-123"
         );

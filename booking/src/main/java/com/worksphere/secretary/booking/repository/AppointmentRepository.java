@@ -127,9 +127,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     );
 
     /**
-     * Find appointments by customer phone number for a tenant.
+     * Find appointments by customer phone blind index for a tenant.
      */
-    List<Appointment> findByTenantIdAndCustomerPhone(UUID tenantId, String customerPhone);
+    List<Appointment> findByTenantIdAndCustomerPhoneIndex(UUID tenantId, String customerPhoneIndex);
 
     /**
      * Find appointments by calendar event ID for a tenant.

@@ -6,6 +6,7 @@ import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.Customer;
 import com.worksphere.secretary.booking.domain.model.ServiceType;
 import com.worksphere.secretary.booking.domain.model.TimeSlot;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.Action;
 import com.worksphere.secretary.tenant.domain.ServiceDefinition;
@@ -56,11 +57,13 @@ public class CreateBookingAction implements Action<Appointment> {
     private final BookingApplicationService bookingService;
     private final CustomerRepository customerRepository;
     private final ServiceRepository serviceRepository;
+    private final BlindIndexService blindIndexService;
 
     public CreateBookingAction(
             BookingApplicationService bookingService,
             CustomerRepository customerRepository,
-            ServiceRepository serviceRepository
+            ServiceRepository serviceRepository,
+            BlindIndexService blindIndexService
     ) {
         this.bookingService = Objects.requireNonNull(
             bookingService,
@@ -73,6 +76,10 @@ public class CreateBookingAction implements Action<Appointment> {
         this.serviceRepository = Objects.requireNonNull(
             serviceRepository,
             "ServiceRepository cannot be null"
+        );
+        this.blindIndexService = Objects.requireNonNull(
+            blindIndexService,
+            "BlindIndexService cannot be null"
         );
     }
 
@@ -154,12 +161,18 @@ public class CreateBookingAction implements Action<Appointment> {
             Duration duration = Duration.ofMinutes(durationMinutes);
             TimeSlot timeSlot = TimeSlot.of(dateTime, duration);
 
+            // Compute blind indexes for searchable PII fields
+            String phoneIndex = blindIndexService.compute(customerPhone);
+            String emailIndex = blindIndexService.compute(customerEmail);
+
             // Find or create customer
             UUID customerId = findOrCreateCustomer(
                 context.tenantId().value(),
                 customerName,
                 customerPhone,
+                phoneIndex,
                 customerEmail,
+                emailIndex,
                 callerPhone
             );
 
@@ -243,25 +256,27 @@ public class CreateBookingAction implements Action<Appointment> {
             UUID tenantId,
             String name,
             String phoneNumber,
+            String phoneIndex,
             String email,
+            String emailIndex,
             String callerPhone
     ) {
         logger.debug("Finding or creating customer: phone={}, email={}", LogMasker.maskPhoneNumber(phoneNumber), LogMasker.maskEmail(email));
 
         boolean isSelfService = phoneNumber.equals(callerPhone);
 
-        // 1. Try to find by phone number (tenant-scoped)
-        var customerByPhone = customerRepository.findByTenantIdAndPhoneNumber(tenantId, phoneNumber);
+        // 1. Try to find by phone number index (tenant-scoped)
+        var customerByPhone = customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId, phoneIndex);
         if (customerByPhone.isPresent()) {
             Customer customer = customerByPhone.get();
             logger.debug("Found existing customer by phone: {}", customer.getId());
 
             if (isSelfService) {
                 // Caller owns this number → full update allowed
-                customer.updateContactInfo(name, email);
+                customer.updateContactInfo(name, email, emailIndex);
             } else {
                 // Third-party booking → enrich only (never overwrite existing data)
-                customer.enrichContactInfo(name, email);
+                customer.enrichContactInfo(name, email, emailIndex);
             }
             customer.recordContact();
             customerRepository.save(customer);
@@ -269,15 +284,15 @@ public class CreateBookingAction implements Action<Appointment> {
             return customer.getId();
         }
 
-        // 2. Try to find by email if provided (tenant-scoped)
+        // 2. Try to find by email index if provided (tenant-scoped)
         if (email != null && !email.isBlank()) {
-            var customerByEmail = customerRepository.findByTenantIdAndEmail(tenantId, email);
+            var customerByEmail = customerRepository.findByTenantIdAndEmailIndex(tenantId, emailIndex);
             if (customerByEmail.isPresent()) {
                 Customer customer = customerByEmail.get();
                 logger.debug("Found existing customer by email: {}", customer.getId());
 
                 // Phone didn't match → enrich only (identity not confirmed)
-                customer.enrichContactInfo(name, null);
+                customer.enrichContactInfo(name, null, null);
                 customer.recordContact();
                 customerRepository.save(customer);
 
@@ -286,7 +301,7 @@ public class CreateBookingAction implements Action<Appointment> {
         }
 
         // 3. Create new customer
-        Customer newCustomer = Customer.create(tenantId, name, phoneNumber, email);
+        Customer newCustomer = Customer.create(tenantId, name, phoneNumber, phoneIndex, email, emailIndex);
         Customer savedCustomer = customerRepository.save(newCustomer);
 
         logger.info("Created new customer: {} for tenant: {}", savedCustomer.getId(), tenantId);

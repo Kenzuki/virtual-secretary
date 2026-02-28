@@ -5,6 +5,7 @@ import com.worksphere.secretary.booking.application.command.CreateBookingCommand
 import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
 import com.worksphere.secretary.booking.domain.model.Customer;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
@@ -40,6 +41,9 @@ class CreateBookingActionTest {
     private ServiceRepository serviceRepository;
 
     @Mock
+    private BlindIndexService blindIndexService;
+
+    @Mock
     private Appointment mockAppointment;
 
     private CreateBookingAction action;
@@ -48,7 +52,9 @@ class CreateBookingActionTest {
 
     @BeforeEach
     void setUp() {
-        action = new CreateBookingAction(bookingService, customerRepository, serviceRepository);
+        // Blind index identity stub: compute returns the input value (or null for null input)
+        lenient().when(blindIndexService.compute(any())).thenAnswer(inv -> inv.getArgument(0));
+        action = new CreateBookingAction(bookingService, customerRepository, serviceRepository, blindIndexService);
         tenantId = new TenantId(UUID.randomUUID());
         conversation = Conversation.start(tenantId.value(), CallerId.of("+1234567890"));
 
@@ -93,7 +99,7 @@ class CreateBookingActionTest {
         Customer newCustomer = mock(Customer.class);
         when(newCustomer.getId()).thenReturn(customerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.empty());
         when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
 
@@ -115,7 +121,7 @@ class CreateBookingActionTest {
         assertThat(result.getMetadata("serviceType")).isEqualTo("Haircut");
         assertThat(result.getMetadata("status")).isEqualTo("CONFIRMED");
 
-        verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890");
+        verify(customerRepository).findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890");
         verify(customerRepository).save(any(Customer.class));
         verify(bookingService).createBooking(any(CreateBookingCommand.class));
     }
@@ -137,7 +143,7 @@ class CreateBookingActionTest {
         Customer existingCustomer = mock(Customer.class);
         when(existingCustomer.getId()).thenReturn(existingCustomerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.of(existingCustomer));
         when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
 
@@ -152,8 +158,8 @@ class CreateBookingActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890");
-        verify(existingCustomer).updateContactInfo("John Updated", "newemail@example.com");
+        verify(customerRepository).findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890");
+        verify(existingCustomer).updateContactInfo("John Updated", "newemail@example.com", "newemail@example.com");
         verify(existingCustomer).recordContact();
         verify(customerRepository).save(existingCustomer);
         verify(bookingService).createBooking(any(CreateBookingCommand.class));
@@ -181,9 +187,9 @@ class CreateBookingActionTest {
         Customer existingCustomer = mock(Customer.class);
         when(existingCustomer.getId()).thenReturn(existingCustomerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+9999999999"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+9999999999"))
             .thenReturn(Optional.empty());
-        when(customerRepository.findByTenantIdAndEmail(tenantId.value(), "john@example.com"))
+        when(customerRepository.findByTenantIdAndEmailIndex(tenantId.value(), "john@example.com"))
             .thenReturn(Optional.of(existingCustomer));
         when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
 
@@ -198,10 +204,10 @@ class CreateBookingActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId.value(), "+9999999999");
-        verify(customerRepository).findByTenantIdAndEmail(tenantId.value(), "john@example.com");
-        verify(existingCustomer).enrichContactInfo("John Doe", null);
-        verify(existingCustomer, never()).updateContactInfo(any(), any());
+        verify(customerRepository).findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+9999999999");
+        verify(customerRepository).findByTenantIdAndEmailIndex(tenantId.value(), "john@example.com");
+        verify(existingCustomer).enrichContactInfo("John Doe", null, null);
+        verify(existingCustomer, never()).updateContactInfo(any(), any(), any());
         verify(existingCustomer).recordContact();
         verify(customerRepository).save(existingCustomer);
     }
@@ -224,7 +230,7 @@ class CreateBookingActionTest {
         Customer existingCustomer = mock(Customer.class);
         when(existingCustomer.getId()).thenReturn(existingCustomerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+2222222222"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+2222222222"))
             .thenReturn(Optional.of(existingCustomer));
         when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
 
@@ -239,8 +245,8 @@ class CreateBookingActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(existingCustomer).enrichContactInfo("Eve", "eve@evil.com");
-        verify(existingCustomer, never()).updateContactInfo(any(), any());
+        verify(existingCustomer).enrichContactInfo("Eve", "eve@evil.com", "eve@evil.com");
+        verify(existingCustomer, never()).updateContactInfo(any(), any(), any());
         verify(existingCustomer).recordContact();
         verify(customerRepository).save(existingCustomer);
     }
@@ -263,9 +269,9 @@ class CreateBookingActionTest {
         Customer existingCustomer = mock(Customer.class);
         when(existingCustomer.getId()).thenReturn(existingCustomerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+9999999999"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+9999999999"))
             .thenReturn(Optional.empty());
-        when(customerRepository.findByTenantIdAndEmail(tenantId.value(), "john@example.com"))
+        when(customerRepository.findByTenantIdAndEmailIndex(tenantId.value(), "john@example.com"))
             .thenReturn(Optional.of(existingCustomer));
         when(customerRepository.save(existingCustomer)).thenReturn(existingCustomer);
 
@@ -280,8 +286,8 @@ class CreateBookingActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(existingCustomer).enrichContactInfo("John Doe", null);
-        verify(existingCustomer, never()).updateContactInfo(any(), any());
+        verify(existingCustomer).enrichContactInfo("John Doe", null, null);
+        verify(existingCustomer, never()).updateContactInfo(any(), any(), any());
         verify(existingCustomer).recordContact();
         verify(customerRepository).save(existingCustomer);
     }
@@ -301,9 +307,9 @@ class CreateBookingActionTest {
         ActionContext context = new ActionContext(tenantId, thirdPartyConversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
 
         // Real Customer instance with pre-existing data
-        Customer realCustomer = Customer.create(tenantId.value(), "Jane", "+2222222222", "jane@example.com");
+        Customer realCustomer = Customer.create(tenantId.value(), "Jane", "+2222222222", "+2222222222", "jane@example.com", "jane@example.com");
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+2222222222"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+2222222222"))
             .thenReturn(Optional.of(realCustomer));
         when(customerRepository.save(realCustomer)).thenReturn(realCustomer);
 
@@ -345,7 +351,7 @@ class CreateBookingActionTest {
         Customer newCustomer = mock(Customer.class);
         when(newCustomer.getId()).thenReturn(customerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.empty());
         when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
 
@@ -490,7 +496,7 @@ class CreateBookingActionTest {
         Customer newCustomer = mock(Customer.class);
         when(newCustomer.getId()).thenReturn(customerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.empty());
         when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
 
@@ -552,7 +558,7 @@ class CreateBookingActionTest {
         ));
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.BOOK_APPOINTMENT), slots);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenThrow(new RuntimeException("Database connection failed"));
 
         // When
@@ -595,7 +601,7 @@ class CreateBookingActionTest {
         Customer newCustomer = mock(Customer.class);
         when(newCustomer.getId()).thenReturn(customerId);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(tenantId.value(), "+1234567890"))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(tenantId.value(), "+1234567890"))
             .thenReturn(Optional.empty());
         when(customerRepository.save(any(Customer.class))).thenReturn(newCustomer);
 

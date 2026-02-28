@@ -197,16 +197,17 @@ class AppointmentRepositoryTest {
         UUID tenantId = UUID.randomUUID();
         String phone = "+48123456789";
 
+        String phoneIndex = "phone-idx-test";
         Appointment appointment = Appointment.create(
                 tenantId, UUID.randomUUID(),
                 ServiceType.of("Haircut", 30),
                 TimeSlot.of(BASE_TIME, 30),
-                "Jan Kowalski", phone, "jan@test.com", null
+                "Jan Kowalski", phone, phoneIndex, "jan@test.com", null
         );
         repository.save(appointment);
 
         // When
-        List<Appointment> found = repository.findByTenantIdAndCustomerPhone(tenantId, phone);
+        List<Appointment> found = repository.findByTenantIdAndCustomerPhoneIndex(tenantId, phoneIndex);
 
         // Then
         assertThat(found).hasSize(1);
@@ -303,6 +304,7 @@ class AppointmentRepositoryTest {
                 TimeSlot.of(startTime, 60),
                 "Test Customer",
                 "+48000000000",
+                "phone-idx",
                 "test@example.com",
                 null
         );

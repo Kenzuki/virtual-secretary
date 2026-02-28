@@ -4,6 +4,7 @@ import com.worksphere.secretary.booking.application.BookingApplicationService;
 import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
 import com.worksphere.secretary.booking.domain.model.Customer;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.booking.repository.CustomerRepository;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
@@ -88,6 +89,9 @@ class ActionIntegrationTest {
         mockBookingService = mock(BookingApplicationService.class);
         mockKnowledgeSearchService = mock(KnowledgeSearchService.class);
         mockEmbeddingService = mock(EmbeddingService.class);
+        // Blind index identity stub: compute returns the input value (or null for null)
+        BlindIndexService mockBlindIndexService = mock(BlindIndexService.class);
+        when(mockBlindIndexService.compute(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Create actions
         checkAvailabilityAction = new CheckAvailabilityAction(
@@ -98,7 +102,8 @@ class ActionIntegrationTest {
         createBookingAction = new CreateBookingAction(
                 mockBookingService,
                 customerRepository,
-                serviceRepository
+                serviceRepository,
+                mockBlindIndexService
         );
 
         lookupFAQAction = new LookupFAQAction(
@@ -111,21 +116,21 @@ class ActionIntegrationTest {
         // CustomerRepository mocks
         customerRepository = mock(CustomerRepository.class);
 
-        when(customerRepository.findByTenantIdAndPhoneNumber(any(UUID.class), any(String.class)))
+        when(customerRepository.findByTenantIdAndPhoneNumberIndex(any(UUID.class), any(String.class)))
                 .thenAnswer(inv -> {
                     UUID tid = inv.getArgument(0);
-                    String phone = inv.getArgument(1);
+                    String phoneIndex = inv.getArgument(1);
                     return customerStore.values().stream()
-                            .filter(c -> c.getTenantId().equals(tid) && c.getPhoneNumber().equals(phone))
+                            .filter(c -> c.getTenantId().equals(tid) && phoneIndex.equals(c.getPhoneNumberIndex()))
                             .findFirst();
                 });
 
-        when(customerRepository.findByTenantIdAndEmail(any(UUID.class), any(String.class)))
+        when(customerRepository.findByTenantIdAndEmailIndex(any(UUID.class), any(String.class)))
                 .thenAnswer(inv -> {
                     UUID tid = inv.getArgument(0);
-                    String email = inv.getArgument(1);
+                    String emailIndex = inv.getArgument(1);
                     return customerStore.values().stream()
-                            .filter(c -> c.getTenantId().equals(tid) && email.equals(c.getEmail()))
+                            .filter(c -> c.getTenantId().equals(tid) && emailIndex.equals(c.getEmailIndex()))
                             .findFirst();
                 });
 
@@ -281,10 +286,13 @@ class ActionIntegrationTest {
     @DisplayName("CreateBooking: finds existing customer by phone number")
     void testCreateBooking_FindsExistingCustomerByPhone() {
         // Given: Customer already exists
+        // Use identity blind index values (same as phone/email — matches the mock BlindIndexService stub)
         Customer existingCustomer = Customer.create(
                 tenantId,
                 "John Doe",
                 "+1234567890",
+                "+1234567890",
+                "john@example.com",
                 "john@example.com"
         );
         customerRepository.save(existingCustomer);
@@ -316,7 +324,7 @@ class ActionIntegrationTest {
         assertThat(result.isSuccess()).isTrue();
 
         // Verify existing customer was found and reused (no new customer created)
-        verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId, "+1234567890");
+        verify(customerRepository).findByTenantIdAndPhoneNumberIndex(tenantId, "+1234567890");
         verify(customerRepository, atLeast(1)).save(any(Customer.class)); // Initial save + update
 
         // Customer should be updated with new contact info
@@ -358,7 +366,7 @@ class ActionIntegrationTest {
         assertThat(result.isSuccess()).isTrue();
 
         // Verify new customer was created
-        verify(customerRepository).findByTenantIdAndPhoneNumber(tenantId, "+9876543210");
+        verify(customerRepository).findByTenantIdAndPhoneNumberIndex(tenantId, "+9876543210");
         verify(customerRepository).save(any(Customer.class));
 
         // Check customer was added to store

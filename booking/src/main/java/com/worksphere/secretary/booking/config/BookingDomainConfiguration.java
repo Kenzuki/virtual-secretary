@@ -3,6 +3,7 @@ package com.worksphere.secretary.booking.config;
 import com.worksphere.secretary.booking.domain.service.AvailabilityChecker;
 import com.worksphere.secretary.booking.domain.service.BookingService;
 import com.worksphere.secretary.booking.domain.service.ReschedulingPolicy;
+import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -34,8 +35,9 @@ public class BookingDomainConfiguration {
     @Bean
     public BookingService bookingService(
             AvailabilityChecker availabilityChecker,
-            ReschedulingPolicy reschedulingPolicy) {
-        return new BookingService(availabilityChecker, reschedulingPolicy);
+            ReschedulingPolicy reschedulingPolicy,
+            BlindIndexService blindIndexService) {
+        return new BookingService(availabilityChecker, reschedulingPolicy, blindIndexService);
     }
 
     // Note: AvailabilityChecker bean is provided by DefaultAvailabilityChecker

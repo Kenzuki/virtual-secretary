@@ -1,8 +1,10 @@
 package com.worksphere.secretary.booking.domain.model;
 
 import com.worksphere.secretary.booking.domain.event.*;
+import com.worksphere.secretary.booking.infrastructure.security.EncryptedStringConverter;
 import com.worksphere.secretary.domain.core.Result;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -43,12 +45,18 @@ public class Appointment extends JpaAggregateRoot<UUID> {
     @Column(name = "source_call_id")
     private String sourceCallId;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "customer_name")
     private String customerName;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "customer_phone")
     private String customerPhone;
 
+    @Column(name = "customer_phone_index", length = 64)
+    private String customerPhoneIndex;
+
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "customer_email")
     private String customerEmail;
 
@@ -76,6 +84,7 @@ public class Appointment extends JpaAggregateRoot<UUID> {
             TimeSlot timeSlot,
             String customerName,
             String customerPhone,
+            String customerPhoneIndex,
             String customerEmail,
             String sourceCallId) {
         super(id);
@@ -86,6 +95,7 @@ public class Appointment extends JpaAggregateRoot<UUID> {
         this.status = AppointmentStatus.SCHEDULED;
         this.customerName = customerName;
         this.customerPhone = customerPhone;
+        this.customerPhoneIndex = customerPhoneIndex;
         this.customerEmail = customerEmail;
         this.sourceCallId = sourceCallId;
         this.createdAt = LocalDateTime.now();
@@ -101,6 +111,7 @@ public class Appointment extends JpaAggregateRoot<UUID> {
             TimeSlot timeSlot,
             String customerName,
             String customerPhone,
+            String customerPhoneIndex,
             String customerEmail,
             String sourceCallId) {
         return new Appointment(
@@ -111,6 +122,7 @@ public class Appointment extends JpaAggregateRoot<UUID> {
                 timeSlot,
                 customerName,
                 customerPhone,
+                customerPhoneIndex,
                 customerEmail,
                 sourceCallId
         );
@@ -279,6 +291,10 @@ public class Appointment extends JpaAggregateRoot<UUID> {
 
     public String getCustomerPhone() {
         return customerPhone;
+    }
+
+    public String getCustomerPhoneIndex() {
+        return customerPhoneIndex;
     }
 
     public String getCustomerEmail() {

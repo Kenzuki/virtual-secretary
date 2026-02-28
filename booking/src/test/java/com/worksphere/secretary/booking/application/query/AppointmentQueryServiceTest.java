@@ -47,6 +47,7 @@ class AppointmentQueryServiceTest {
                 TimeSlot.of(LocalDateTime.now().plusDays(1), 30),
                 "John Doe",
                 "+48123456789",
+                "phone-idx",
                 "john@example.com",
                 null
         );

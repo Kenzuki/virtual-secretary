@@ -56,7 +56,7 @@ class BookingApplicationServiceTest {
         timeSlot = TimeSlot.of(LocalDateTime.now().plusDays(1), 30);
         appointment = Appointment.create(
                 tenantId, UUID.randomUUID(), serviceType, timeSlot,
-                "John Doe", "+48123456789", "john@example.com", null
+                "John Doe", "+48123456789", "phone-idx", "john@example.com", null
         );
     }
 

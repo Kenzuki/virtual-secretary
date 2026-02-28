@@ -1,6 +1,8 @@
 package com.worksphere.secretary.booking.domain.model;
 
+import com.worksphere.secretary.booking.infrastructure.security.EncryptedStringConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
@@ -22,14 +24,23 @@ public class Customer extends JpaAggregateRoot<UUID> {
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "name", nullable = false)
     private String name;
 
-    @Column(name = "phone_number", nullable = false, unique = true)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "phone_number", nullable = false)
     private String phoneNumber;
 
+    @Column(name = "phone_number_index", length = 64)
+    private String phoneNumberIndex;
+
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "email")
     private String email;
+
+    @Column(name = "email_index", length = 64)
+    private String emailIndex;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -46,12 +57,16 @@ public class Customer extends JpaAggregateRoot<UUID> {
             UUID tenantId,
             String name,
             String phoneNumber,
-            String email) {
+            String phoneNumberIndex,
+            String email,
+            String emailIndex) {
         super(id);
         this.tenantId = Objects.requireNonNull(tenantId, "TenantId cannot be null");
         this.name = Objects.requireNonNull(name, "Name cannot be null");
         this.phoneNumber = Objects.requireNonNull(phoneNumber, "Phone number cannot be null");
+        this.phoneNumberIndex = phoneNumberIndex;
         this.email = email;
+        this.emailIndex = emailIndex;
         this.createdAt = LocalDateTime.now();
         this.lastContactAt = LocalDateTime.now();
     }
@@ -69,13 +84,17 @@ public class Customer extends JpaAggregateRoot<UUID> {
             UUID tenantId,
             String name,
             String phoneNumber,
-            String email) {
+            String phoneNumberIndex,
+            String email,
+            String emailIndex) {
         return new Customer(
                 UUID.randomUUID(),
                 tenantId,
                 name,
                 phoneNumber,
-                email
+                phoneNumberIndex,
+                email,
+                emailIndex
         );
     }
 
@@ -86,12 +105,13 @@ public class Customer extends JpaAggregateRoot<UUID> {
      * @param newName  New name (optional, if null keeps current)
      * @param newEmail New email (optional, if null keeps current)
      */
-    public void updateContactInfo(String newName, String newEmail) {
+    public void updateContactInfo(String newName, String newEmail, String newEmailIndex) {
         if (newName != null && !newName.isBlank()) {
             this.name = newName;
         }
         if (newEmail != null && !newEmail.isBlank()) {
             this.email = newEmail;
+            this.emailIndex = newEmailIndex;
         }
     }
 
@@ -103,12 +123,13 @@ public class Customer extends JpaAggregateRoot<UUID> {
      * @param name  Name to set only if currently blank
      * @param email Email to set only if currently blank
      */
-    public void enrichContactInfo(String name, String email) {
+    public void enrichContactInfo(String name, String email, String emailIndex) {
         if ((this.name == null || this.name.isBlank()) && name != null && !name.isBlank()) {
             this.name = name;
         }
         if ((this.email == null || this.email.isBlank()) && email != null && !email.isBlank()) {
             this.email = email;
+            this.emailIndex = emailIndex;
         }
     }
 
@@ -135,6 +156,14 @@ public class Customer extends JpaAggregateRoot<UUID> {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getPhoneNumberIndex() {
+        return phoneNumberIndex;
+    }
+
+    public String getEmailIndex() {
+        return emailIndex;
     }
 
     public LocalDateTime getCreatedAt() {

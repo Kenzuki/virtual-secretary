@@ -16,22 +16,22 @@ import java.util.UUID;
 public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     /**
-     * Find customer by phone number and tenant ID for tenant isolation.
+     * Find customer by phone number blind index and tenant ID for tenant isolation.
      *
-     * @param tenantId    Tenant ID
-     * @param phoneNumber Customer phone number
+     * @param tenantId         Tenant ID
+     * @param phoneNumberIndex HMAC-SHA256 blind index of the phone number
      * @return Optional containing customer if found
      */
-    Optional<Customer> findByTenantIdAndPhoneNumber(UUID tenantId, String phoneNumber);
+    Optional<Customer> findByTenantIdAndPhoneNumberIndex(UUID tenantId, String phoneNumberIndex);
 
     /**
-     * Find customer by email and tenant ID for tenant isolation.
+     * Find customer by email blind index and tenant ID for tenant isolation.
      *
-     * @param tenantId Tenant ID
-     * @param email    Customer email
+     * @param tenantId   Tenant ID
+     * @param emailIndex HMAC-SHA256 blind index of the email
      * @return Optional containing customer if found
      */
-    Optional<Customer> findByTenantIdAndEmail(UUID tenantId, String email);
+    Optional<Customer> findByTenantIdAndEmailIndex(UUID tenantId, String emailIndex);
 
     /**
      * Find all customers for a specific tenant.
