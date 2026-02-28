@@ -9,13 +9,19 @@ import java.util.UUID;
 /**
  * MapStruct mapper for converting between domain entities and DTOs.
  */
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.WARN)
 public interface TenantMapper {
 
     // TenantConfiguration mappings
     @Mapping(target = "id", source = "id", qualifiedByName = "uuidToString")
     TenantConfigurationResponse toResponse(TenantConfiguration tenant);
 
+    @Mapping(target = "timezone", ignore = true)
+    @Mapping(target = "defaultSlotIntervalMinutes", ignore = true)
+    @Mapping(target = "businessHours", ignore = true)
+    @Mapping(target = "services", ignore = true)
+    @Mapping(target = "activeServices", ignore = true)
+    @Mapping(target = "domainEvents", ignore = true)
     TenantConfiguration toEntity(TenantConfigurationRequest request);
 
     // BusinessHours mappings
