@@ -133,13 +133,13 @@ public class TenantController {
      * List tenants scoped to the authenticated caller's own tenant.
      */
     @GetMapping
-    public ResponseEntity<List<TenantConfigurationResponse>> listTenants(Authentication authentication) {
+    public ResponseEntity<List<TenantSummaryResponse>> listTenants(Authentication authentication) {
         UUID principalTenantId = extractTenantId(authentication);
         if (principalTenantId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return tenantService.findById(TenantId.of(principalTenantId))
-                .map(tenantMapper::toResponse)
+                .map(tenantMapper::toSummaryResponse)
                 .map(response -> ResponseEntity.ok(List.of(response)))
                 .orElse(ResponseEntity.notFound().build());
     }

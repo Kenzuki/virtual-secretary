@@ -5,6 +5,7 @@ import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.infrastructure.security.ApiKeyPrincipal;
 import com.worksphere.secretary.tenant.api.dto.TenantConfigurationRequest;
 import com.worksphere.secretary.tenant.api.dto.TenantConfigurationResponse;
+import com.worksphere.secretary.tenant.api.dto.TenantSummaryResponse;
 import com.worksphere.secretary.tenant.api.mapper.TenantMapper;
 import com.worksphere.secretary.tenant.application.TenantService;
 import com.worksphere.secretary.tenant.domain.TenantConfiguration;
@@ -116,10 +117,10 @@ class TenantControllerTest {
         when(authentication.getPrincipal()).thenReturn(principal);
 
         TenantConfiguration tenant = mock(TenantConfiguration.class);
-        TenantConfigurationResponse response = mock(TenantConfigurationResponse.class);
+        TenantSummaryResponse summary = mock(TenantSummaryResponse.class);
 
         when(tenantService.findById(any(TenantId.class))).thenReturn(Optional.of(tenant));
-        when(tenantMapper.toResponse(tenant)).thenReturn(response);
+        when(tenantMapper.toSummaryResponse(tenant)).thenReturn(summary);
 
         // When/Then
         mockMvc.perform(get("/api/tenants").principal(authentication))

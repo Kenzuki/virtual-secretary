@@ -16,7 +16,7 @@ public record TenantConfigurationResponse(
         String voiceId,
         String customSystemPrompt,
         Map<String, String> faqEntries,
-        CalendarIntegrationDto calendarConfig,
+        CalendarIntegrationResponse calendarConfig,
         EscalationPolicyDto escalationPolicy,
         PricingPlan plan,
         int monthlyMinutesUsed,

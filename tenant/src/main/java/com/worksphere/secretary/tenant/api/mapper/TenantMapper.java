@@ -63,7 +63,7 @@ public interface TenantMapper {
     }
 
     // CalendarIntegration mappings
-    CalendarIntegrationDto toDto(CalendarIntegration calendarIntegration);
+    CalendarIntegrationResponse toCalendarResponse(CalendarIntegration calendarIntegration);
 
     default CalendarIntegration toEntity(CalendarIntegrationDto dto) {
         if (dto == null) {
@@ -91,6 +91,9 @@ public interface TenantMapper {
                 dto.enabled()
         );
     }
+
+    @Mapping(target = "id", source = "id", qualifiedByName = "uuidToString")
+    TenantSummaryResponse toSummaryResponse(TenantConfiguration tenant);
 
     // Helper methods
     @Named("uuidToString")
