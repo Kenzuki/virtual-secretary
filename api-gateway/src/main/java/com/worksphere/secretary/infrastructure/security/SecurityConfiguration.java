@@ -88,6 +88,17 @@ public class SecurityConfiguration {
                     // Tenant creation is the signup bootstrap — no API key exists yet for a new tenant
                     auth.requestMatchers(HttpMethod.POST, "/api/tenants").permitAll();
 
+                    // Sensitive actuator endpoints — deny all tenant-level access.
+                    // Metrics expose JVM internals and business throughput; access is
+                    // reserved for infrastructure (management port / ROLE_ADMIN, future).
+                    if (apiProperties.security().requireApiKey()) {
+                        auth.requestMatchers(
+                                "/actuator/prometheus",
+                                "/actuator/metrics",
+                                "/actuator/metrics/**"
+                        ).denyAll();
+                    }
+
                     // All other endpoints require authentication if enabled
                     if (apiProperties.security().requireApiKey()) {
                         auth.anyRequest().authenticated();
