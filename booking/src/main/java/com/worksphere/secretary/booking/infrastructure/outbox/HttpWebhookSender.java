@@ -1,5 +1,7 @@
 package com.worksphere.secretary.booking.infrastructure.outbox;
 
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
+import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -13,10 +15,12 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * HTTP-based webhook sender implementation.
  * Sends webhooks to configured endpoints via HTTP POST.
+ * Uses per-tenant webhook URLs when configured, with SSRF validation.
  */
 @Component
 public class HttpWebhookSender implements WebhookSender {
@@ -24,12 +28,18 @@ public class HttpWebhookSender implements WebhookSender {
     private static final Logger logger = LoggerFactory.getLogger(HttpWebhookSender.class);
     private final RestTemplate restTemplate;
     private final String webhookBaseUrl;
+    private final TenantRepository tenantRepository;
+    private final WebhookUrlValidator urlValidator;
 
     public HttpWebhookSender(
             @Qualifier("webhookRestTemplate") RestTemplate restTemplate,
-            @Value("${webhooks.base-url:http://localhost:5678/webhook}") String webhookBaseUrl) {
+            @Value("${webhooks.base-url:http://localhost:5678/webhook}") String webhookBaseUrl,
+            TenantRepository tenantRepository,
+            WebhookUrlValidator urlValidator) {
         this.restTemplate = restTemplate;
         this.webhookBaseUrl = webhookBaseUrl;
+        this.tenantRepository = tenantRepository;
+        this.urlValidator = urlValidator;
     }
 
     @Override
@@ -59,6 +69,8 @@ public class HttpWebhookSender implements WebhookSender {
             }
 
             logger.info("Successfully sent webhook for event {} to tenant {}", eventType, tenantId);
+        } catch (WebhookDeliveryException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("Failed to send webhook for event {} to tenant {}", eventType, tenantId, e);
             throw new WebhookDeliveryException("Failed to deliver webhook", e);
@@ -66,8 +78,13 @@ public class HttpWebhookSender implements WebhookSender {
     }
 
     private String buildWebhookUrl(String tenantId) {
-        // In a real implementation, this would fetch the webhook URL from tenant configuration
-        // For now, we use a base URL with tenant ID
-        return webhookBaseUrl + "/" + tenantId;
+        UUID uuid = UUID.fromString(tenantId);
+        return tenantRepository.findById(uuid)
+                .flatMap(TenantConfiguration::getWebhookUrl)
+                .map(url -> {
+                    urlValidator.validate(url);
+                    return url;
+                })
+                .orElse(webhookBaseUrl + "/" + tenantId);
     }
 }

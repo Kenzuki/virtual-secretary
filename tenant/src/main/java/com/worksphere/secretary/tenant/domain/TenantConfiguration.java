@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.net.URI;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -61,6 +62,9 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "webhook_url", length = 2048)
+    private String webhookUrl;
 
     @Version
     private long version;
@@ -262,6 +266,23 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
         }
         this.defaultSlotIntervalMinutes = minutes;
         this.updatedAt = Instant.now();
+    }
+
+    // Webhook URL
+    public void setWebhookUrl(String url) {
+        if (url != null) {
+            URI uri = URI.create(url); // throws IllegalArgumentException on malformed URL
+            String scheme = uri.getScheme();
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                throw new IllegalArgumentException("Webhook URL must use http or https scheme");
+            }
+        }
+        this.webhookUrl = url;
+        this.updatedAt = Instant.now();
+    }
+
+    public Optional<String> getWebhookUrl() {
+        return Optional.ofNullable(webhookUrl);
     }
 
     @PrePersist
