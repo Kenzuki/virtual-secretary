@@ -24,21 +24,21 @@ public interface TenantPhoneNumberRepository extends JpaRepository<TenantPhoneNu
      * Returns the tenant ID for an active registered phone number.
      * Cached to minimise DB round-trips on every incoming Twilio call.
      * <p>
-     * The {@code unless} guard follows the null-safe SpEL pattern established in
-     * {@link CallRepository} (Bug #5 in project MEMORY.md): always check
-     * {@code #result == null} BEFORE calling methods on the result to avoid
-     * {@code SpelEvaluationException} when Spring Data JPA proxies return null.
+     * Spring Cache unwraps {@code Optional<T>} before evaluating {@code unless}:
+     * {@code #result} is the bare entity (or {@code null} for empty Optional).
+     * Use {@code unless = "#result == null"} — never call {@code #result.isPresent()}
+     * on the already-unwrapped value, as that would throw {@code SpelEvaluationException}.
      *
      * @param phoneNumber the dialed E.164 number
      * @return tenant UUID wrapped in Optional, or empty if unknown / inactive
      */
     @Cacheable(value = "phoneNumbers", key = "#phoneNumber",
-               unless = "#result == null || !#result.isPresent()")
+               unless = "#result == null")
     @Query("SELECT p.tenantId FROM TenantPhoneNumber p WHERE p.phoneNumber = :phoneNumber AND p.active = TRUE")
     Optional<UUID> findTenantIdByActivePhoneNumber(@Param("phoneNumber") String phoneNumber);
 
     @Cacheable(value = "phoneNumbers", key = "'app:' + #applicationSid",
-               unless = "#result == null || !#result.isPresent()")
+               unless = "#result == null")
     @Query("SELECT p FROM TenantPhoneNumber p WHERE p.applicationSid = :applicationSid AND p.active = TRUE")
     Optional<TenantPhoneNumber> findActiveByApplicationSid(@Param("applicationSid") String applicationSid);
 

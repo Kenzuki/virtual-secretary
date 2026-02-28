@@ -207,11 +207,11 @@ telephony:
       enabled: ${TWILIO_RECORDING_ENABLED:true}
       max-duration-seconds: ${TWILIO_RECORDING_MAX_DURATION:3600}
     media-streaming:
-      enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:false}
+      enabled: ${TWILIO_MEDIA_STREAMING_ENABLED:true}
       buffer-size: ${TWILIO_BUFFER_SIZE:1000}
       audio-send-interval-ms: ${TWILIO_AUDIO_SEND_INTERVAL:20}
       enable-stream-token-validation: ${TWILIO_STREAM_TOKEN_VALIDATION:true}
-      stream-token-secret: ${TWILIO_STREAM_TOKEN_SECRET:changeme-replace-in-production}
+      stream-token-secret: ${TWILIO_STREAM_TOKEN_SECRET:lfA7dOUtGis2z5c1iLU9fte8wY0XhFR3KuhmhKKzMl1}
       stream-token-ttl-seconds: 300
 
 # Voice Pipeline Configuration (Stage 8.3)

@@ -83,7 +83,6 @@ public class TwilioWebhookService {
             // Fallback: Twilio Client calls have empty To, route by ApplicationSid
             if (tenantIdOpt.isEmpty()) {
                 String applicationSid = params.get("ApplicationSid");
-                logger.info("Application SID: {}", applicationSid);
                 if (applicationSid != null && !applicationSid.isBlank()) {
                     tenantIdOpt = extractTenantIdFromApplicationSid(applicationSid);
                 }
