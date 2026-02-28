@@ -46,13 +46,39 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
 
     private static SecretKey resolveKey() {
         String envKey = System.getenv("PAYLOAD_ENCRYPTION_KEY");
-        String base64Key = (envKey != null && !envKey.isBlank()) ? envKey : DEV_FALLBACK_KEY_B64;
-        byte[] keyBytes = Base64.getDecoder().decode(base64Key);
-        if (keyBytes.length != 32) {
-            throw new IllegalStateException(
-                    "PAYLOAD_ENCRYPTION_KEY must decode to exactly 32 bytes (AES-256). Got: " + keyBytes.length);
+        if (envKey != null && !envKey.isBlank()) {
+            byte[] keyBytes = Base64.getDecoder().decode(envKey);
+            if (keyBytes.length != 32) {
+                throw new IllegalStateException(
+                        "PAYLOAD_ENCRYPTION_KEY must decode to exactly 32 bytes (AES-256). Got: " + keyBytes.length);
+            }
+            return new SecretKeySpec(keyBytes, "AES");
         }
+
+        if (!isDevOrTestProfile()) {
+            throw new IllegalStateException(
+                    "PAYLOAD_ENCRYPTION_KEY environment variable is not set. " +
+                    "This is required in all non-development environments. " +
+                    "Generate a key with: openssl rand -base64 32");
+        }
+
+        java.util.logging.Logger.getLogger(EncryptedStringConverter.class.getName())
+                .warning("PAYLOAD_ENCRYPTION_KEY is not set — using built-in dev key. NEVER use in production!");
+        byte[] keyBytes = Base64.getDecoder().decode(DEV_FALLBACK_KEY_B64);
         return new SecretKeySpec(keyBytes, "AES");
+    }
+
+    private static boolean isDevOrTestProfile() {
+        String profiles = System.getProperty("spring.profiles.active");
+        if (profiles == null || profiles.isBlank()) {
+            profiles = System.getenv("SPRING_PROFILES_ACTIVE");
+        }
+        if (profiles == null || profiles.isBlank()) {
+            return false;
+        }
+        return java.util.Arrays.stream(profiles.split(","))
+                .map(String::trim)
+                .anyMatch(p -> p.equals("dev") || p.equals("test") || p.equals("e2e"));
     }
 
     @Override
