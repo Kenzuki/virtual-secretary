@@ -7,6 +7,7 @@ import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
+import com.worksphere.secretary.telephony.domain.model.TenantPhoneNumber;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
 import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -150,5 +152,69 @@ class TwilioWebhookServiceTest {
         assertThat(result.isSuccess()).isTrue();
         verify(tenantPhoneNumberRepository, never()).findTenantIdByActivePhoneNumber(any());
         verify(callService, never()).createIncomingCall(any(), any(), any());
+    }
+
+    @Test
+    void shouldRouteCallToTenantByApplicationSid() {
+        // Given — Twilio Client SDK call: To is empty, ApplicationSid is set
+        String applicationSid = "AP1b0fa30fdce72e900585a8b539f769bc";
+        TenantPhoneNumber phoneNumber = TenantPhoneNumber.register(TENANT_ID, TO, "test");
+
+        when(tenantPhoneNumberRepository.findActiveByApplicationSid(applicationSid))
+                .thenReturn(Optional.of(phoneNumber));
+
+        Call call = Call.initiate(TENANT_ID, TwilioCallSid.of(CALL_SID), CallerId.of("client:Anonymous"), null, CallDirection.INBOUND);
+        when(callService.createIncomingCall(eq(TENANT_ID), any(TwilioCallSid.class), any(CallerId.class)))
+                .thenReturn(call);
+
+        Conversation conversation = mock(Conversation.class);
+        when(conversation.getId()).thenReturn(UUID.randomUUID());
+        when(conversationService.startConversation(eq(TENANT_ID), any(CallerId.class)))
+                .thenReturn(conversation);
+
+        TwilioProperties.MediaStreaming mediaStreaming = new TwilioProperties.MediaStreaming(false, 1000, 20, true, "changeme-replace-in-production", 300);
+        when(twilioProperties.mediaStreaming()).thenReturn(mediaStreaming);
+        when(twimlGenerator.generateIncomingCallResponse(any(), any())).thenReturn("<Response/>");
+        when(twilioProperties.getStatusCallbackUrl()).thenReturn("https://example.com/status");
+
+        Map<String, String> params = new HashMap<>();
+        params.put("CallSid", CALL_SID);
+        params.put("From", "client:Anonymous");
+        params.put("ApplicationSid", applicationSid);
+        // "To" intentionally absent (Twilio Client calls send no To)
+
+        // When
+        Result<String> result = service.handleIncomingCall(params);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(tenantPhoneNumberRepository).findActiveByApplicationSid(applicationSid);
+        verify(callService).createIncomingCall(eq(TENANT_ID), any(TwilioCallSid.class), any(CallerId.class));
+        verify(conversationService).startConversation(eq(TENANT_ID), any(CallerId.class));
+    }
+
+    @Test
+    void shouldRejectCallWithNoToAndUnknownApplicationSid() {
+        // Given — To is empty and ApplicationSid is not registered
+        String applicationSid = "APunknown00000000000000000000000000";
+
+        when(tenantPhoneNumberRepository.findActiveByApplicationSid(applicationSid))
+                .thenReturn(Optional.empty());
+        when(twimlGenerator.generateErrorResponse("Przepraszamy, ten numer nie jest obsługiwany."))
+                .thenReturn("<Response><Say>Przepraszamy</Say><Hangup/></Response>");
+
+        Map<String, String> params = new HashMap<>();
+        params.put("CallSid", CALL_SID);
+        params.put("From", "client:Anonymous");
+        params.put("ApplicationSid", applicationSid);
+
+        // When
+        Result<String> result = service.handleIncomingCall(params);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue().orElse("")).contains("Hangup");
+        verify(callService, never()).createIncomingCall(any(), any(), any());
+        verify(conversationService, never()).startConversation(any(), any());
     }
 }

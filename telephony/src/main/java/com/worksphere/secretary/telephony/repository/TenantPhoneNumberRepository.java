@@ -37,6 +37,11 @@ public interface TenantPhoneNumberRepository extends JpaRepository<TenantPhoneNu
     @Query("SELECT p.tenantId FROM TenantPhoneNumber p WHERE p.phoneNumber = :phoneNumber AND p.active = TRUE")
     Optional<UUID> findTenantIdByActivePhoneNumber(@Param("phoneNumber") String phoneNumber);
 
+    @Cacheable(value = "phoneNumbers", key = "'app:' + #applicationSid",
+               unless = "#result == null || !#result.isPresent()")
+    @Query("SELECT p FROM TenantPhoneNumber p WHERE p.applicationSid = :applicationSid AND p.active = TRUE")
+    Optional<TenantPhoneNumber> findActiveByApplicationSid(@Param("applicationSid") String applicationSid);
+
     /**
      * Lists all phone numbers registered to a given tenant, newest first.
      *

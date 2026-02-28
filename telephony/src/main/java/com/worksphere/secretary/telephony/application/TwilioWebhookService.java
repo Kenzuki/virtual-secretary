@@ -6,6 +6,7 @@ import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.config.TwilioProperties;
 import com.worksphere.secretary.telephony.domain.model.CallStatus;
+import com.worksphere.secretary.telephony.domain.model.TenantPhoneNumber;
 import com.worksphere.secretary.telephony.domain.model.TwilioCallSid;
 import com.worksphere.secretary.telephony.domain.service.TwiMLGenerator;
 import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
@@ -78,6 +79,16 @@ public class TwilioWebhookService {
 
             // 1. Resolve tenant from registered phone number
             Optional<UUID> tenantIdOpt = extractTenantIdFromNumber(to);
+
+            // Fallback: Twilio Client calls have empty To, route by ApplicationSid
+            if (tenantIdOpt.isEmpty()) {
+                String applicationSid = params.get("ApplicationSid");
+                logger.info("Application SID: {}", applicationSid);
+                if (applicationSid != null && !applicationSid.isBlank()) {
+                    tenantIdOpt = extractTenantIdFromApplicationSid(applicationSid);
+                }
+            }
+
             if (tenantIdOpt.isEmpty()) {
                 logger.warn("Rejecting call to unknown number: CallSid={}, To={}", callSid,
                         LogMasker.maskPhoneNumber(to));
@@ -233,6 +244,12 @@ public class TwilioWebhookService {
             logger.error("Failed to process recording status callback", e);
             // Don't throw - this is async
         }
+    }
+
+    private Optional<UUID> extractTenantIdFromApplicationSid(String applicationSid) {
+        return tenantPhoneNumberRepository
+                .findActiveByApplicationSid(applicationSid)
+                .map(TenantPhoneNumber::getTenantId);
     }
 
     /**

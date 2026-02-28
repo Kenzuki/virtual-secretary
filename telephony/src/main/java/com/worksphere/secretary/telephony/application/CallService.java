@@ -144,11 +144,12 @@ public class CallService {
     ) {
         logger.info("Updating call {} to status {} with duration {}", twilioCallSid, status, duration);
 
-        Call call = callRepository.findByTwilioCallSid(twilioCallSid.value())
-                .orElseThrow(() -> {
-                    logger.error("Call not found for Twilio SID: {}", twilioCallSid);
-                    return new IllegalArgumentException("Call not found: " + twilioCallSid);
-                });
+        Optional<Call> callOpt = callRepository.findByTwilioCallSid(twilioCallSid.value());
+        if (callOpt.isEmpty()) {
+            logger.warn("Ignoring status callback for untracked call SID: {}", twilioCallSid);
+            return;
+        }
+        Call call = callOpt.get();
 
         Result<Call> result;
         switch (status) {
@@ -202,11 +203,12 @@ public class CallService {
     ) {
         logger.info("Attaching recording to call {}: {} ({}s)", twilioCallSid, recordingUrl, durationSeconds);
 
-        Call call = callRepository.findByTwilioCallSid(twilioCallSid.value())
-                .orElseThrow(() -> {
-                    logger.error("Call not found for Twilio SID: {}", twilioCallSid);
-                    return new IllegalArgumentException("Call not found: " + twilioCallSid);
-                });
+        Optional<Call> callOpt = callRepository.findByTwilioCallSid(twilioCallSid.value());
+        if (callOpt.isEmpty()) {
+            logger.warn("Ignoring recording callback for untracked call SID: {}", twilioCallSid);
+            return;
+        }
+        Call call = callOpt.get();
 
         call.attachRecording(recordingUrl, durationSeconds, recordingSid);
         callRepository.save(call);

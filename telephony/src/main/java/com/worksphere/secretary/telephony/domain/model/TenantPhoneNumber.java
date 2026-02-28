@@ -29,6 +29,9 @@ public class TenantPhoneNumber extends JpaEntity<UUID> {
     @Column(name = "label", length = 100)
     private String label;
 
+    @Column(name = "application_sid", length = 34)
+    private String applicationSid;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -102,5 +105,14 @@ public class TenantPhoneNumber extends JpaEntity<UUID> {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getApplicationSid() {
+        return applicationSid;
+    }
+
+    public void linkApplicationSid(String applicationSid) {
+        this.applicationSid = applicationSid;
+        this.updatedAt = LocalDateTime.now();
     }
 }

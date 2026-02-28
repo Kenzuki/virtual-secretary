@@ -161,14 +161,15 @@ class CallServiceTest {
     }
 
     @Test
-    void shouldThrowExceptionWhenUpdatingNonExistentCall() {
-        // Given
+    void shouldIgnoreStatusCallbackForUntrackedCall() {
+        // Given — call was never tracked (e.g. rejected before Call entity was created)
         when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.empty());
 
-        // When/Then
-        assertThatThrownBy(() -> callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Call not found");
+        // When — should silently no-op instead of throwing
+        callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+
+        // Then
+        verify(callRepository, never()).save(any());
     }
 
     @Test
