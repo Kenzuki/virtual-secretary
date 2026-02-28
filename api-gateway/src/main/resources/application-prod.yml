@@ -54,6 +54,8 @@ telephony:
       stream-token-secret: ${TWILIO_STREAM_TOKEN_SECRET}
 
 api:
+  security:
+    require-api-key: true
   web-socket:
     allowed-origins: "*"          # Twilio has no Origin header; wildcard is safe here
     enable-handshake-logging: true
