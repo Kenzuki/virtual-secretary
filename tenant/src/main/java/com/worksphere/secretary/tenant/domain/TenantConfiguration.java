@@ -2,6 +2,7 @@ package com.worksphere.secretary.tenant.domain;
 
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.tenant.infrastructure.security.EncryptedCalendarIntegrationConverter;
+import com.worksphere.secretary.tenant.infrastructure.security.EncryptedStringConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -65,6 +66,10 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
 
     @Column(name = "webhook_url", length = 2048)
     private String webhookUrl;
+
+    @Column(name = "webhook_secret", length = 500)
+    @Convert(converter = EncryptedStringConverter.class)
+    private String webhookSecret;
 
     @Version
     private long version;
@@ -283,6 +288,16 @@ public class TenantConfiguration extends JpaAggregateRoot<UUID> {
 
     public Optional<String> getWebhookUrl() {
         return Optional.ofNullable(webhookUrl);
+    }
+
+    // Webhook signing secret
+    public void setWebhookSecret(String secret) {
+        this.webhookSecret = secret;
+        this.updatedAt = Instant.now();
+    }
+
+    public Optional<String> getWebhookSecret() {
+        return Optional.ofNullable(webhookSecret);
     }
 
     @PrePersist

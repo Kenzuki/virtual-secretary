@@ -1,5 +1,6 @@
 package com.worksphere.secretary.booking.infrastructure.outbox;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import com.worksphere.secretary.tenant.infrastructure.persistence.TenantRepository;
 import org.slf4j.Logger;
@@ -15,12 +16,14 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * HTTP-based webhook sender implementation.
  * Sends webhooks to configured endpoints via HTTP POST.
  * Uses per-tenant webhook URLs when configured, with SSRF validation.
+ * Signs every request with HMAC-SHA256 in the {@code X-Hub-Signature-256} header.
  */
 @Component
 public class HttpWebhookSender implements WebhookSender {
@@ -30,34 +33,48 @@ public class HttpWebhookSender implements WebhookSender {
     private final String webhookBaseUrl;
     private final TenantRepository tenantRepository;
     private final WebhookUrlValidator urlValidator;
+    private final ObjectMapper objectMapper;
+    private final WebhookSignatureService signatureService;
 
     public HttpWebhookSender(
             @Qualifier("webhookRestTemplate") RestTemplate restTemplate,
             @Value("${webhooks.base-url:http://localhost:5678/webhook}") String webhookBaseUrl,
             TenantRepository tenantRepository,
-            WebhookUrlValidator urlValidator) {
+            WebhookUrlValidator urlValidator,
+            ObjectMapper objectMapper,
+            WebhookSignatureService signatureService) {
         this.restTemplate = restTemplate;
         this.webhookBaseUrl = webhookBaseUrl;
         this.tenantRepository = tenantRepository;
         this.urlValidator = urlValidator;
+        this.objectMapper = objectMapper;
+        this.signatureService = signatureService;
     }
 
     @Override
     public void send(String tenantId, String eventType, String payload) throws WebhookDeliveryException {
         try {
-            String webhookUrl = buildWebhookUrl(tenantId);
+            UUID uuid = UUID.fromString(tenantId);
+            Optional<TenantConfiguration> tenant = tenantRepository.findById(uuid);
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("X-Tenant-ID", tenantId);
-            headers.set("X-Event-Type", eventType);
+            String webhookUrl = buildWebhookUrl(tenant, tenantId);
+            Optional<String> secret = tenant.flatMap(TenantConfiguration::getWebhookSecret);
 
             Map<String, Object> body = new HashMap<>();
             body.put("event_type", eventType);
             body.put("tenant_id", tenantId);
             body.put("data", payload);
 
-            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
+            String jsonBody = objectMapper.writeValueAsString(body);
+            String signature = signatureService.sign(jsonBody, secret);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("X-Tenant-ID", tenantId);
+            headers.set("X-Event-Type", eventType);
+            headers.set("X-Hub-Signature-256", signature);
+
+            HttpEntity<String> request = new HttpEntity<>(jsonBody, headers);
 
             logger.debug("Sending webhook to {} for event {}", webhookUrl, eventType);
             ResponseEntity<String> response = restTemplate.postForEntity(webhookUrl, request, String.class);
@@ -77,9 +94,8 @@ public class HttpWebhookSender implements WebhookSender {
         }
     }
 
-    private String buildWebhookUrl(String tenantId) {
-        UUID uuid = UUID.fromString(tenantId);
-        return tenantRepository.findById(uuid)
+    private String buildWebhookUrl(Optional<TenantConfiguration> tenant, String tenantId) {
+        return tenant
                 .flatMap(TenantConfiguration::getWebhookUrl)
                 .map(url -> {
                     urlValidator.validate(url);
