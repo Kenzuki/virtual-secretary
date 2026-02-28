@@ -63,6 +63,8 @@ api:
     allowed-origins: []
     enable-handshake-logging: true
     reject-browser-origins: true
+  cors:
+    allowed-origins: "${CORS_ALLOWED_ORIGINS:}"
 
 management:
   endpoints:
