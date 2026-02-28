@@ -70,7 +70,7 @@ class ConversationOrchestratorIntegrationTest {
         assertThat(orchResult1.isSuccess()).isTrue();
         OrchestrationResult result1 = orchResult1.getValue().orElseThrow();
         assertThat(result1.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
-        assertThat(result1.responseText()).contains("Hello");
+        assertThat(result1.responseText()).contains("Dzień dobry");
 
         // Step 2: User expresses booking intent
         Result<NLUResult> nluResult2 = nlu.analyze(
@@ -169,7 +169,7 @@ class ConversationOrchestratorIntegrationTest {
         OrchestrationResult result5 = orchResult5.getValue().orElseThrow();
         assertThat(result5.action()).isEqualTo(ConversationAction.PROCEED_TO_CONFIRMATION);
         assertThat(result5.suggestedState()).isEqualTo(ConversationState.CONFIRMATION);
-        assertThat(result5.responseText()).containsAnyOf("confirm", "all the information");
+        assertThat(result5.responseText()).containsAnyOf("Świetnie", "informacje", "potwierdzę");
     }
 
     @Test
@@ -194,7 +194,7 @@ class ConversationOrchestratorIntegrationTest {
         OrchestrationResult result = orchResult.getValue().orElseThrow();
         assertThat(result.action()).isEqualTo(ConversationAction.ESCALATE);
         assertThat(result.suggestedState()).isEqualTo(ConversationState.ESCALATION);
-        assertThat(result.responseText()).containsAnyOf("connect", "team member");
+        assertThat(result.responseText()).containsAnyOf("Mam trudności", "pracowników", "zrozumiem");
     }
 
     @Test

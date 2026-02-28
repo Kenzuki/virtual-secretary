@@ -60,14 +60,14 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.escalate(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "I'll connect you with one of our team members now."
+                    : "Połączę Cię teraz z jednym z naszych pracowników."
             ));
         }
 
         // Step 2: Check confidence level
         if (confidence.asDouble() < properties.getVeryLowThreshold()) {
             return Result.success(OrchestrationResult.escalate(
-                "I'm having difficulty understanding. "
+                "Mam trudności ze zrozumieniem. "
             ));
         }
 
@@ -95,13 +95,13 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.endConversation(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Thank you for calling. Have a great day!"
+                    : "Dziękuję za telefon. Miłego dnia!"
             ));
         }
 
         if (intent.getType() == IntentType.ESCALATE) {
             return Result.success(OrchestrationResult.escalate(
-                "I'll connect you with one of our team members now."
+                "Połączę Cię teraz z jednym z naszych pracowników."
             ));
         }
 
@@ -110,7 +110,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.proceed(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Hello! How can I help you today?",
+                    : "Dzień dobry! W czym mogę dziś pomóc?",
                 ConversationAction.PROVIDE_INFORMATION,
                 null // stay in current state
             ));
@@ -120,7 +120,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.proceed(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "I'd be happy to help you with that information.",
+                    : "Chętnie udzielę informacji.",
                 ConversationAction.PROVIDE_INFORMATION,
                 ConversationState.INFO_QUERY
             ));
@@ -165,7 +165,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             String errorMessage = validationResult.getError().orElse("Validation failed");
             // Try to extract slot name and value from error message
             ClarificationPrompt prompt = ClarificationPrompt.forLowConfidence(
-                "I'm sorry, there seems to be an issue with the information provided. " + errorMessage,
+                "Przepraszam, wystąpił problem z podanymi informacjami. " + errorMessage,
                 "retry_slot"
             );
             return Result.success(OrchestrationResult.clarification(prompt));
@@ -177,7 +177,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         if (missingSlots.isEmpty()) {
             // All slots filled - proceed to confirmation
             return Result.success(OrchestrationResult.proceed(
-                "Great! I have all the information. Let me confirm the details with you.",
+                "Świetnie! Mam wszystkie potrzebne informacje. Pozwól, że potwierdzę szczegóły.",
                 ConversationAction.PROCEED_TO_CONFIRMATION,
                 ConversationState.CONFIRMATION
             ));
@@ -192,7 +192,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         if (nextSlot == null) {
             // Should not happen, but handle gracefully
             return Result.success(OrchestrationResult.proceed(
-                "I'm working on getting the information I need.",
+                "Pracuję nad zebraniem potrzebnych informacji.",
                 ConversationAction.CONTINUE_SLOT_FILLING,
                 ConversationState.SLOT_FILLING
             ));

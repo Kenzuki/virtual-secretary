@@ -467,20 +467,16 @@ public class ConversationApplicationService {
             );
 
             if (actionResult.isFailure()) {
-                responseText = "I encountered an error: " + actionResult.getError().orElse("Unknown");
+                responseText = "Wystąpił błąd: " + actionResult.getError().orElse("Nieznany błąd");
             } else {
                 ActionExecutionResult execResult = actionResult.getValue().orElseThrow();
 
                 if (execResult.wasExecuted() && !execResult.wasSuccessful()) {
-                    // Keep the LLM-generated response when the action fails but the LLM already
-                    // provided a valid suggested response (e.g. LOOKUP_FAQ found nothing, but the
-                    // LLM still answered the greeting). Only fall back to the action error message
-                    // when there is no LLM response to use.
-                    if (responseText == null || responseText.isBlank()) {
-                        responseText = execResult.errorMessage() != null
-                            ? execResult.errorMessage()
-                            : "I couldn't complete that action. Please try again.";
-                    }
+                    // Action's error message takes priority — it is more specific than the
+                    // pre-computed suggested response (which may be a generic stub placeholder).
+                    responseText = execResult.errorMessage() != null
+                        ? execResult.errorMessage()
+                        : "Nie udało mi się wykonać tej czynności. Proszę spróbować ponownie.";
                 } else if (execResult.wasExecuted()) {
                     responseText = enhanceResponseWithActionResult(result.responseText(), execResult);
                 }

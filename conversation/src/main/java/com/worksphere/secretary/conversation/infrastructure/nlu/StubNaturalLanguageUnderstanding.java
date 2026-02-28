@@ -29,43 +29,56 @@ public class StubNaturalLanguageUnderstanding implements NaturalLanguageUndersta
     // Keyword patterns for intent recognition
     private static final Map<IntentType, List<Pattern>> INTENT_PATTERNS = Map.of(
         IntentType.GREETING, List.of(
-            Pattern.compile("\\b(hello|hi|hey|good morning|good afternoon|good evening)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(hello|hi|hey|good morning|good afternoon|good evening)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(cześć|hej|siema|witam|dzień dobry|dobry wieczór|dobry ranek)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.GOODBYE, List.of(
-            Pattern.compile("\\b(bye|goodbye|see you|talk to you later|have a good day)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(bye|goodbye|see you|talk to you later|have a good day)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(do widzenia|pa|na razie|do zobaczenia|żegnaj|do następnego razu|do następnej)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.BOOK_APPOINTMENT, List.of(
             Pattern.compile("\\b(book|schedule|make|create|set up|arrange)\\b.*\\b(appointment|reservation|booking)\\b", Pattern.CASE_INSENSITIVE),
             Pattern.compile("\\b(i want to|i'd like to|can i)\\b.*\\b(book|schedule)\\b", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b(appointment|booking)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(appointment|booking)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(zarezerwować|zarezerwuj|zarezerwowania)\\b.*\\b(wizytę|wizyta|termin)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(umówić się|umów mnie|chcę się umówić|chciałbym się umówić|chciałabym się umówić)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(wizytę|wizyta|termin|rezerwacja|rezerwację)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.RESCHEDULE, List.of(
             Pattern.compile("\\b(reschedule|change|move|modify)\\b.*\\b(appointment|booking|reservation)\\b", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b(reschedule|change the time)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(reschedule|change the time)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(przełożyć|przenieść|zmienić|przestawić)\\b.*\\b(wizytę|termin|rezerwację)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(przełożyć|zmienić termin)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.CANCEL, List.of(
             Pattern.compile("\\b(cancel|delete|remove)\\b.*\\b(appointment|booking|reservation)\\b", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b(cancel|cancellation)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(cancel|cancellation)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(anulować|odwołać|zrezygnować|skasować)\\b.*\\b(wizytę|termin|rezerwację)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(anulować|odwołać|rezygnuję|anulacja|odwołanie)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.ESCALATE, List.of(
             Pattern.compile("\\b(speak to|talk to|connect me|transfer me)\\b.*\\b(human|person|agent|representative|someone)\\b", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b(human|representative|agent)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(human|representative|agent)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(porozmawiać z|połącz mnie z|przełącz do|chcę rozmawiać z)\\b.*\\b(konsultantem|pracownikiem|człowiekiem|osobą)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(konsultant|pracownik|człowiek)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         ),
         IntentType.INFO_QUERY, List.of(
             Pattern.compile("\\b(what|when|where|how|tell me|information about)\\b.*\\b(hours|services|pricing|location|available)\\b", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("\\b(hours|services|pricing|cost|price)\\b", Pattern.CASE_INSENSITIVE)
+            Pattern.compile("\\b(hours|services|pricing|cost|price)\\b", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("\\b(jakie|kiedy|gdzie|jak|powiedz mi|informacja o)\\b.*\\b(godziny|usługi|ceny|cennik|lokalizacja|dostępne)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS),
+            Pattern.compile("\\b(godziny|godziny otwarcia|usługi|ceny|cennik|ile kosztuje|koszt|adres)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS)
         )
     );
 
     // Default responses for each intent type
     private static final Map<IntentType, String> DEFAULT_RESPONSES = Map.of(
-        IntentType.GREETING, "Hello! How can I help you today?",
-        IntentType.GOODBYE, "Thank you for calling. Have a great day!",
-        IntentType.ESCALATE, "Let me connect you with one of our team members.",
-        IntentType.INFO_QUERY, "I'd be happy to help you with information.",
-        IntentType.BOOK_APPOINTMENT, "I'd be happy to help you book an appointment.",
-        IntentType.RESCHEDULE, "I can help you reschedule your appointment.",
-        IntentType.CANCEL, "I can help you cancel your appointment."
+        IntentType.GREETING,         "Dzień dobry! W czym mogę pomóc?",
+        IntentType.GOODBYE,          "Dziękuję za rozmowę. Miłego dnia!",
+        IntentType.ESCALATE,         "Połączę Cię z jednym z naszych pracowników.",
+        IntentType.INFO_QUERY,       "Chętnie udzielę informacji.",
+        IntentType.BOOK_APPOINTMENT, "Chętnie pomogę w rezerwacji wizyty.",
+        IntentType.RESCHEDULE,       "Pomogę zmienić termin wizyty.",
+        IntentType.CANCEL,           "Pomogę anulować wizytę."
     );
 
     @Override

@@ -190,7 +190,84 @@ class StubNaturalLanguageUnderstandingTest {
         assertThat(result.isSuccess()).isTrue();
         NLUResult nluResult = result.getValue().orElseThrow();
         assertThat(nluResult.suggestedResponse()).isNotNull();
-        assertThat(nluResult.suggestedResponse()).contains("Hello");
+        assertThat(nluResult.suggestedResponse()).contains("Dzień dobry");
+    }
+
+    @Test
+    @DisplayName("Should recognize GREETING from Polish 'cześć'")
+    void testAnalyze_PolishGreeting() {
+        Result<NLUResult> result = nlu.analyze("cześć", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.GREETING);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.9);
+    }
+
+    @Test
+    @DisplayName("Should recognize GOODBYE from Polish 'do widzenia'")
+    void testAnalyze_PolishGoodbye() {
+        Result<NLUResult> result = nlu.analyze("do widzenia", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.GOODBYE);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.9);
+    }
+
+    @Test
+    @DisplayName("Should recognize BOOK_APPOINTMENT from Polish 'chcę się umówić na wizytę'")
+    void testAnalyze_PolishBookAppointment() {
+        Result<NLUResult> result = nlu.analyze("chcę się umówić na wizytę", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.BOOK_APPOINTMENT);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.7);
+    }
+
+    @Test
+    @DisplayName("Should recognize CANCEL from Polish 'chcę anulować wizytę'")
+    void testAnalyze_PolishCancel() {
+        Result<NLUResult> result = nlu.analyze("chcę anulować wizytę", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.CANCEL);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.7);
+    }
+
+    @Test
+    @DisplayName("Should recognize RESCHEDULE from Polish 'chcę przełożyć termin wizyty'")
+    void testAnalyze_PolishReschedule() {
+        Result<NLUResult> result = nlu.analyze("chcę przełożyć termin wizyty", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.RESCHEDULE);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.7);
+    }
+
+    @Test
+    @DisplayName("Should recognize ESCALATE from Polish 'proszę połącz mnie z konsultantem'")
+    void testAnalyze_PolishEscalate() {
+        Result<NLUResult> result = nlu.analyze("proszę połącz mnie z konsultantem", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.ESCALATE);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.7);
+    }
+
+    @Test
+    @DisplayName("Should recognize INFO_QUERY from Polish 'jakie są godziny otwarcia'")
+    void testAnalyze_PolishInfoQuery() {
+        Result<NLUResult> result = nlu.analyze("jakie są godziny otwarcia", emptyContext, tenantId);
+
+        assertThat(result.isSuccess()).isTrue();
+        NLUResult nluResult = result.getValue().orElseThrow();
+        assertThat(nluResult.intent().getType()).isEqualTo(IntentType.INFO_QUERY);
+        assertThat(nluResult.confidence().asDouble()).isEqualTo(0.5);
     }
 
     @Test
