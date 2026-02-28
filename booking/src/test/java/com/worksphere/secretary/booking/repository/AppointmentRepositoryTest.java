@@ -274,6 +274,48 @@ class AppointmentRepositoryTest {
     }
 
     @Test
+    void shouldFindByTenantIdAndCustomerId() {
+        // Given
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        Appointment appointment = Appointment.create(
+                tenantId, customerId,
+                ServiceType.of("Haircut", 30),
+                TimeSlot.of(BASE_TIME, 30),
+                "Test Customer", "+48000000000", "phone-idx", "test@example.com", null
+        );
+        repository.save(appointment);
+
+        // When
+        Page<Appointment> result = repository.findByTenantIdAndCustomerId(tenantId, customerId, PageRequest.of(0, 10));
+
+        // Then
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent().getFirst().getTenantId()).isEqualTo(tenantId);
+    }
+
+    @Test
+    void shouldNotReturnAppointmentsForOtherTenantByCustomerId() {
+        // Given
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        Appointment appointment = Appointment.create(
+                tenantA, customerId,
+                ServiceType.of("Haircut", 30),
+                TimeSlot.of(BASE_TIME, 30),
+                "Test Customer", "+48000000000", "phone-idx", "test@example.com", null
+        );
+        repository.save(appointment);
+
+        // When
+        Page<Appointment> result = repository.findByTenantIdAndCustomerId(tenantB, customerId, PageRequest.of(0, 10));
+
+        // Then
+        assertThat(result.getTotalElements()).isZero();
+    }
+
+    @Test
     void shouldIsolateTenantData() {
         // Given
         UUID tenantA = UUID.randomUUID();

@@ -102,6 +102,21 @@ class AppointmentQueryServiceTest {
     }
 
     @Test
+    @DisplayName("findByCustomerId should scope results by tenantId")
+    void findByCustomerIdShouldRequireTenantId() {
+        UUID customerId = UUID.randomUUID();
+        Pageable pageable = Pageable.ofSize(10);
+        Page<Appointment> page = new PageImpl<>(List.of(appointment));
+        when(appointmentRepository.findByTenantIdAndCustomerId(tenantId, customerId, pageable))
+                .thenReturn(page);
+
+        Page<Appointment> result = service.findByCustomerId(tenantId, customerId, pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(appointmentRepository).findByTenantIdAndCustomerId(tenantId, customerId, pageable);
+    }
+
+    @Test
     @DisplayName("findUpcomingAppointments should delegate with correct parameters")
     void findUpcomingAppointmentsShouldDelegateWithCorrectParameters() {
         Pageable pageable = Pageable.ofSize(10);

@@ -137,14 +137,15 @@ public class BookingApplicationService {
     }
 
     /**
-     * Finds appointments for a customer.
+     * Finds appointments for a customer, scoped to a tenant.
      *
+     * @param tenantId   The tenant ID
      * @param customerId The customer ID
      * @param pageable   Pagination information
      * @return Page of appointments
      */
-    public Page<Appointment> findAppointmentsByCustomer(UUID customerId, Pageable pageable) {
-        return queryService.findByCustomerId(customerId, pageable);
+    public Page<Appointment> findAppointmentsByCustomer(UUID tenantId, UUID customerId, Pageable pageable) {
+        return queryService.findByCustomerId(tenantId, customerId, pageable);
     }
 
     /**

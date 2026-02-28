@@ -47,9 +47,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     Page<Appointment> findByTenantIdAndStatus(UUID tenantId, AppointmentStatus status, Pageable pageable);
 
     /**
-     * Find appointments by customer ID with pagination.
+     * Find appointments by tenant ID and customer ID with pagination.
+     * Always scoped by tenant to prevent cross-tenant data leakage.
      */
-    Page<Appointment> findByCustomerId(UUID customerId, Pageable pageable);
+    Page<Appointment> findByTenantIdAndCustomerId(UUID tenantId, UUID customerId, Pageable pageable);
 
     /**
      * Find appointments by tenant and multiple statuses with pagination.

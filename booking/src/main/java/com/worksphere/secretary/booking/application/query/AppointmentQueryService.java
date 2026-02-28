@@ -65,14 +65,15 @@ public class AppointmentQueryService {
     }
 
     /**
-     * Finds appointments for a customer.
+     * Finds appointments for a customer, scoped to a tenant.
      *
+     * @param tenantId   The tenant ID
      * @param customerId The customer ID
      * @param pageable   Pagination information
      * @return Page of appointments
      */
-    public Page<Appointment> findByCustomerId(UUID customerId, Pageable pageable) {
-        return appointmentRepository.findByCustomerId(customerId, pageable);
+    public Page<Appointment> findByCustomerId(UUID tenantId, UUID customerId, Pageable pageable) {
+        return appointmentRepository.findByTenantIdAndCustomerId(tenantId, customerId, pageable);
     }
 
     /**
