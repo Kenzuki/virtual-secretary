@@ -57,9 +57,9 @@ api:
   security:
     require-api-key: true
   web-socket:
-    allowed-origins: "*"          # Twilio has no Origin header; wildcard is safe here
+    allowed-origins: []
     enable-handshake-logging: true
-    reject-browser-origins: true  # Enforce CSWSH protection in production
+    reject-browser-origins: true
 
 management:
   endpoints:

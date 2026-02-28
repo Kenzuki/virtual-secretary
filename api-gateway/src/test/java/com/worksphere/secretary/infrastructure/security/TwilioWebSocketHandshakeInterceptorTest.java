@@ -103,6 +103,19 @@ class TwilioWebSocketHandshakeInterceptorTest {
     }
 
     @Test
+    void shouldRejectConnection_whenAllowedOriginsIsEmptyAndRejectEnabled() {
+        headers.set("Origin", "https://any.origin.example.com");
+        when(webSocketConfig.enableHandshakeLogging()).thenReturn(false);
+        when(webSocketConfig.rejectBrowserOrigins()).thenReturn(true);
+        when(webSocketConfig.allowedOrigins()).thenReturn(new String[0]);
+
+        boolean result = interceptor.beforeHandshake(request, response, wsHandler, attributes);
+
+        assertThat(result).isFalse();
+        verify(response).setStatusCode(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void shouldRejectConnection_whenOriginNotAllowedAndRejectEnabled() {
         headers.set("Origin", "https://evil.example.com");
         when(webSocketConfig.enableHandshakeLogging()).thenReturn(false);

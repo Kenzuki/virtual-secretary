@@ -74,8 +74,8 @@ public record ApiProperties(
             boolean rejectBrowserOrigins
     ) {
         public WebSocket {
-            if (allowedOrigins == null || allowedOrigins.length == 0) {
-                allowedOrigins = new String[]{"*"};
+            if (allowedOrigins == null) {
+                allowedOrigins = new String[0];
             }
         }
     }
