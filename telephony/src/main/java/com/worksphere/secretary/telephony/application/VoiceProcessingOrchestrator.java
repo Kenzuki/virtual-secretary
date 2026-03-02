@@ -28,7 +28,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.worksphere.secretary.conversation.domain.model.ConversationAction.*;
 import static com.worksphere.secretary.conversation.domain.model.ConversationState.*;
@@ -63,26 +65,31 @@ public class VoiceProcessingOrchestrator {
     private final ApplicationEventPublisher eventPublisher;
     private final TwilioMarkTracker twilioMarkTracker;
 
-    // Track active conversations per stream
-    private final ConcurrentHashMap<String, UUID> streamToConversationMap = new ConcurrentHashMap<>();
-
-    // Track processing metrics per stream
-    private final ConcurrentHashMap<String, VoiceProcessingMetrics> metricsMap = new ConcurrentHashMap<>();
-
-    // Track errors per stream for auto-escalation
-    private final ConcurrentHashMap<String, ErrorTracker> errorTrackers = new ConcurrentHashMap<>();
-
-    // Track last user utterance time per stream for silence detection (Stage 10.1 - Phase 5)
-    private final ConcurrentHashMap<String, Instant> lastUserUtteranceTime = new ConcurrentHashMap<>();
-
-    // Track if silence prompt was already sent per stream (Stage 10.1 - Phase 5)
-    private final ConcurrentHashMap<String, Boolean> silencePromptSent = new ConcurrentHashMap<>();
-
-    // Track tenant ID per stream to avoid DB queries in scheduled tasks (L4 fix)
-    private final ConcurrentHashMap<String, UUID> streamToTenantIdMap = new ConcurrentHashMap<>();
+    // Single map holding all per-stream state — atomic remove in finalizePipeline() eliminates
+    // the TOCTOU window that existed when 6 separate maps were cleaned up sequentially.
+    private final ConcurrentHashMap<String, StreamContext> streams = new ConcurrentHashMap<>();
 
     // Counter for generating unique mark names
     private final AtomicLong markCounter = new AtomicLong(0);
+
+    /** Bundles all mutable per-stream state into one value so a single map.remove() is atomic. */
+    private static final class StreamContext {
+        final UUID conversationId;
+        final UUID tenantId;
+        final VoiceProcessingMetrics metrics;
+        final ErrorTracker errorTracker;
+        final AtomicReference<Instant> lastUserUtteranceTime;
+        final AtomicBoolean silencePromptSent;
+
+        StreamContext(UUID conversationId, UUID tenantId, VoiceProcessingMetrics metrics) {
+            this.conversationId = conversationId;
+            this.tenantId = tenantId;
+            this.metrics = metrics;
+            this.errorTracker = new ErrorTracker();
+            this.lastUserUtteranceTime = new AtomicReference<>(Instant.now());
+            this.silencePromptSent = new AtomicBoolean(false);
+        }
+    }
 
     /**
      * Tracks errors per stream for implementing auto-escalation on repeated failures.
@@ -275,7 +282,8 @@ public class VoiceProcessingOrchestrator {
                         ttsResult.getError().orElse("Unknown error"));
 
                 // Track TTS error
-                ErrorTracker tracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
+                StreamContext ctx = streams.get(streamSid);
+                ErrorTracker tracker = (ctx != null) ? ctx.errorTracker : new ErrorTracker();
                 tracker.recordTTSError();
 
                 return Result.failure("Failed to send greeting: " + ttsResult.getError().orElse("Unknown error"));
@@ -329,13 +337,9 @@ public class VoiceProcessingOrchestrator {
                 conversation = conversationService.startConversation(tenantId, callerId);
             }
 
-            // Associate stream with conversation
-            streamToConversationMap.put(streamSid, conversation.getId());
-            streamToTenantIdMap.put(streamSid, tenantId);
-
-            // Initialize metrics tracking
+            // Associate stream with all per-stream state in one atomic operation
             VoiceProcessingMetrics metrics = new VoiceProcessingMetrics(streamSid, callId);
-            metricsMap.put(streamSid, metrics);
+            streams.put(streamSid, new StreamContext(conversation.getId(), tenantId, metrics));
 
             logger.info("Voice pipeline initialized: streamSid={}, conversationId={}",
                     streamSid, conversation.getId());
@@ -378,14 +382,18 @@ public class VoiceProcessingOrchestrator {
         try {
             logger.info("Processing transcript for stream {}: '{}'", streamSid, transcript);
 
-            // Get conversation ID for this stream
-            UUID conversationId = streamToConversationMap.get(streamSid);
-            if (conversationId == null) {
+            // Single lookup — all per-stream state lives in StreamContext
+            StreamContext ctx = streams.get(streamSid);
+            if (ctx == null) {
                 logger.error("No conversation found for stream {}", streamSid);
                 return Result.failure("No active conversation for this stream");
             }
+            UUID conversationId = ctx.conversationId;
+            UUID tenantId = ctx.tenantId;
+            VoiceProcessingMetrics metrics = ctx.metrics;
+            ErrorTracker errorTracker = ctx.errorTracker;
 
-            // Get session to extract tenant ID
+            // Get session (needed for DB call/session references passed to escalation helpers)
             Optional<MediaStreamSession> sessionOpt = sessionRepository.findByStreamSid(streamSid);
             if (sessionOpt.isEmpty()) {
                 logger.error("Session not found for stream {}", streamSid);
@@ -400,14 +408,12 @@ public class VoiceProcessingOrchestrator {
             }
 
             Call call = callOpt.get();
-            UUID tenantId = call.getTenantId();
 
             // Update last user utterance time (Stage 10.1 - Phase 5)
-            lastUserUtteranceTime.put(streamSid, Instant.now());
-            silencePromptSent.put(streamSid, false); // Reset silence prompt flag on new utterance
+            ctx.lastUserUtteranceTime.set(Instant.now());
+            ctx.silencePromptSent.set(false); // Reset silence prompt flag on new utterance
 
             // Check for conversation timeout (Stage 10.1 - Phase 5)
-            VoiceProcessingMetrics metrics = metricsMap.get(streamSid);
             if (metrics != null) {
                 Duration conversationDuration = Duration.between(metrics.getCreatedAt(), Instant.now());
                 long maxDurationSeconds = properties.conversationTimeoutSeconds();
@@ -418,9 +424,6 @@ public class VoiceProcessingOrchestrator {
                     return handleConversationTimeout(streamSid, tenantId, conversationId, call, session);
                 }
             }
-
-            // Get or create error tracker
-            ErrorTracker errorTracker = errorTrackers.computeIfAbsent(streamSid, _ -> new ErrorTracker());
 
             // Check STT confidence threshold
             if (confidence < properties.minConfidenceThreshold()) {
@@ -713,7 +716,8 @@ public class VoiceProcessingOrchestrator {
         // Execute escalation
         Map<String, Object> context = new HashMap<>();
         context.put("reason", "auto_escalation");
-        context.put("error_count", errorTrackers.get(streamSid).getTotalErrors());
+        StreamContext autoCtx = streams.get(streamSid);
+        context.put("error_count", autoCtx != null ? autoCtx.errorTracker.getTotalErrors() : errorTracker.getTotalErrors());
 
         Result<Void> escalationResult = callEscalationService.executeEscalation(
                 call.getId(),
@@ -961,7 +965,8 @@ public class VoiceProcessingOrchestrator {
         String silenceMessage = properties.silencePromptMessage();
 
         // Mark that we've sent the silence prompt
-        silencePromptSent.put(streamSid, true);
+        StreamContext silenceCtx = streams.get(streamSid);
+        if (silenceCtx != null) silenceCtx.silencePromptSent.set(true);
 
         // Speak silence prompt
         Result<Void> ttsResult = speechSynthesisService.speak(streamSid, silenceMessage);
@@ -1047,27 +1052,17 @@ public class VoiceProcessingOrchestrator {
         try {
             logger.info("Finalizing voice pipeline for stream {}", streamSid);
 
-            UUID conversationId = streamToConversationMap.remove(streamSid);
-            if (conversationId != null) {
-                logger.debug("Removed conversation mapping for stream {}", streamSid);
+            // Single atomic remove — eliminates the TOCTOU window that existed when 6 maps
+            // were cleaned up in sequence while checkSilenceTimeouts() could read between them.
+            StreamContext ctx = streams.remove(streamSid);
+            if (ctx != null) {
+                logger.info("Voice pipeline metrics for stream {}: {}", streamSid, ctx.metrics.getSummary());
+                if (ctx.errorTracker.getTotalErrors() > 0) {
+                    logger.info("Error summary for stream {}: totalErrors={}, degradationLevel={}, ttsFallbacks={}",
+                            streamSid, ctx.errorTracker.getTotalErrors(), ctx.errorTracker.getDegradationLevel(),
+                            ctx.errorTracker.getTtsFallbackCount());
+                }
             }
-
-            VoiceProcessingMetrics metrics = metricsMap.remove(streamSid);
-            if (metrics != null) {
-                logger.info("Voice pipeline metrics for stream {}: {}", streamSid, metrics.getSummary());
-            }
-
-            ErrorTracker errorTracker = errorTrackers.remove(streamSid);
-            if (errorTracker != null && errorTracker.getTotalErrors() > 0) {
-                logger.info("Error summary for stream {}: totalErrors={}, degradationLevel={}, ttsFallbacks={}",
-                        streamSid, errorTracker.getTotalErrors(), errorTracker.getDegradationLevel(),
-                        errorTracker.getTtsFallbackCount());
-            }
-
-            // Clean up timeout tracking (Stage 10.1 - Phase 5)
-            lastUserUtteranceTime.remove(streamSid);
-            silencePromptSent.remove(streamSid);
-            streamToTenantIdMap.remove(streamSid);
 
         } finally {
             MDC.clear();
@@ -1086,39 +1081,35 @@ public class VoiceProcessingOrchestrator {
 
         List<String> streamsToCleanUp = new ArrayList<>();
 
-        for (Map.Entry<String, Instant> entry : lastUserUtteranceTime.entrySet()) {
+        for (Map.Entry<String, StreamContext> entry : streams.entrySet()) {
             String streamSid = entry.getKey();
-            Instant lastUtterance = entry.getValue();
+            StreamContext ctx = entry.getValue();
+
+            // null sentinel means extended silence was already handled — skip until finalizePipeline() removes the entry
+            Instant lastUtterance = ctx.lastUserUtteranceTime.get();
+            if (lastUtterance == null) continue;
 
             try {
                 Duration silenceDuration = Duration.between(lastUtterance, now);
                 long silenceSeconds = silenceDuration.getSeconds();
 
-                Boolean promptSent = silencePromptSent.getOrDefault(streamSid, false);
+                boolean promptSent = ctx.silencePromptSent.get();
 
                 // Check for extended silence (after prompt was sent)
                 if (promptSent && silenceSeconds >= properties.silencePromptTimeoutSeconds()) {
                     logger.warn("Extended silence detected for stream {} ({}s), ending call",
                             streamSid, silenceSeconds);
 
-                    UUID conversationId = streamToConversationMap.get(streamSid);
-                    if (conversationId != null) {
-                        handleExtendedSilence(streamSid, conversationId);
-                    }
+                    handleExtendedSilence(streamSid, ctx.conversationId);
 
-                    streamsToCleanUp.add(streamSid); // defer removal
+                    streamsToCleanUp.add(streamSid); // defer marking
                 }
                 // Check for initial silence (before prompt sent)
                 else if (!promptSent && silenceSeconds >= properties.userSilenceTimeoutSeconds()) {
                     logger.info("Silence timeout detected for stream {} ({}s), sending prompt",
                             streamSid, silenceSeconds);
 
-                    UUID conversationId = streamToConversationMap.get(streamSid);
-                    UUID tenantId = getTenantIdForStream(streamSid);
-
-                    if (conversationId != null && tenantId != null) {
-                        handleSilenceTimeout(streamSid, tenantId, conversationId);
-                    }
+                    handleSilenceTimeout(streamSid, ctx.tenantId, ctx.conversationId);
                 }
 
             } catch (Exception e) {
@@ -1126,10 +1117,10 @@ public class VoiceProcessingOrchestrator {
             }
         }
 
-        // Remove after iteration — avoids modifying map while iterating
+        // Mark as handled via null sentinel — full removal happens only in finalizePipeline()
         for (String streamSid : streamsToCleanUp) {
-            lastUserUtteranceTime.remove(streamSid);
-            silencePromptSent.remove(streamSid);
+            StreamContext ctx = streams.get(streamSid);
+            if (ctx != null) ctx.lastUserUtteranceTime.set(null);
         }
     }
 
@@ -1140,11 +1131,12 @@ public class VoiceProcessingOrchestrator {
      * @return Tenant ID or null if not found
      */
     private UUID getTenantIdForStream(String streamSid) {
-        UUID tenantId = streamToTenantIdMap.get(streamSid);
-        if (tenantId == null) {
+        StreamContext ctx = streams.get(streamSid);
+        if (ctx == null) {
             logger.warn("No tenant ID cached for stream {}, stream may not be initialized", streamSid);
+            return null;
         }
-        return tenantId;
+        return ctx.tenantId;
     }
 
     /**
@@ -1270,7 +1262,8 @@ public class VoiceProcessingOrchestrator {
      * @return Optional containing conversation ID if found
      */
     public Optional<UUID> getConversationId(String streamSid) {
-        return Optional.ofNullable(streamToConversationMap.get(streamSid));
+        StreamContext ctx = streams.get(streamSid);
+        return ctx != null ? Optional.of(ctx.conversationId) : Optional.empty();
     }
 
     /**
@@ -1280,7 +1273,8 @@ public class VoiceProcessingOrchestrator {
      * @return Optional containing metrics if found
      */
     public Optional<VoiceProcessingMetrics> getMetrics(String streamSid) {
-        return Optional.ofNullable(metricsMap.get(streamSid));
+        StreamContext ctx = streams.get(streamSid);
+        return ctx != null ? Optional.of(ctx.metrics) : Optional.empty();
     }
 
     /**
@@ -1290,7 +1284,7 @@ public class VoiceProcessingOrchestrator {
      * @return Count of active calls
      */
     public int getActiveMetricsCount() {
-        return metricsMap.size();
+        return streams.size();
     }
 
     /**
@@ -1300,7 +1294,9 @@ public class VoiceProcessingOrchestrator {
      * @return Summary of metrics
      */
     public VoiceProcessingMetrics.Summary getMetricsSummary() {
-        List<VoiceProcessingMetrics> allMetrics = new ArrayList<>(metricsMap.values());
+        List<VoiceProcessingMetrics> allMetrics = streams.values().stream()
+                .map(ctx -> ctx.metrics)
+                .collect(java.util.stream.Collectors.toList());
         return VoiceProcessingMetrics.Summary.from(allMetrics);
     }
 }
