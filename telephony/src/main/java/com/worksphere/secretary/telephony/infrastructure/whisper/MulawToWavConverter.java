@@ -54,13 +54,14 @@ public class MulawToWavConverter {
     );
 
     /**
-     * Converts raw mu-law 8kHz mono bytes to a WAV byte array at 16kHz PCM.
+     * Converts raw mu-law 8kHz mono bytes to raw PCM16 at 16kHz (no WAV header).
+     * Suitable for streaming transports that send raw audio frames (e.g. WebSocket STT providers).
      *
      * @param mulawBytes raw mu-law audio data (no header)
-     * @return WAV file bytes (with header) at 16kHz PCM 16-bit mono
+     * @return raw PCM16 16kHz mono bytes (no WAV header)
      * @throws AudioConversionException if conversion fails
      */
-    public byte[] mulawToWav(byte[] mulawBytes) {
+    public byte[] mulawToPcm16(byte[] mulawBytes) {
         if (mulawBytes == null || mulawBytes.length == 0) {
             throw new AudioConversionException("Input mu-law data is empty");
         }
@@ -80,7 +81,7 @@ public class MulawToWavConverter {
             AudioInputStream pcm8kStream = AudioSystem.getAudioInputStream(PCM_8K_FORMAT, mulawStream);
 
             // Step 3: Read PCM bytes and upsample 8kHz → 16kHz via linear interpolation
-            // Always use manual upsample to ensure known frame length for WAV writing
+            // Always use manual upsample to ensure known frame length
             byte[] pcm8kBytes = readAllBytes(pcm8kStream);
             int sourceSampleCount = pcm8kBytes.length / 2;
             int targetSampleCount = sourceSampleCount * 2;
@@ -97,6 +98,27 @@ public class MulawToWavConverter {
                 writeSample16LE(pcm16kBytes, i * 2 + 1, interpolated);
             }
 
+            return pcm16kBytes;
+
+        } catch (AudioConversionException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new AudioConversionException("Failed to convert mu-law to PCM: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Converts raw mu-law 8kHz mono bytes to a WAV byte array at 16kHz PCM.
+     *
+     * @param mulawBytes raw mu-law audio data (no header)
+     * @return WAV file bytes (with header) at 16kHz PCM 16-bit mono
+     * @throws AudioConversionException if conversion fails
+     */
+    public byte[] mulawToWav(byte[] mulawBytes) {
+        byte[] pcm16kBytes = mulawToPcm16(mulawBytes);
+
+        try {
+            int targetSampleCount = pcm16kBytes.length / 2;
             AudioInputStream pcm16kStream = new AudioInputStream(
                     new ByteArrayInputStream(pcm16kBytes),
                     PCM_16K_FORMAT,
@@ -111,10 +133,8 @@ public class MulawToWavConverter {
             logger.debug("Converted {} mu-law bytes to {} WAV bytes (16kHz)", mulawBytes.length, result.length);
             return result;
 
-        } catch (AudioConversionException e) {
-            throw e;
         } catch (IOException e) {
-            throw new AudioConversionException("Failed to convert mu-law to WAV: " + e.getMessage(), e);
+            throw new AudioConversionException("Failed to write WAV: " + e.getMessage(), e);
         }
     }
 
