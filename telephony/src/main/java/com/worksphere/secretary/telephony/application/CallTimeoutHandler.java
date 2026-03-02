@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -65,6 +66,7 @@ public class CallTimeoutHandler {
      * Stage 10.1 - Phase 5: Timeout Handling
      */
     @Scheduled(fixedDelay = 10000)
+    @Transactional
     public void checkSilenceTimeouts() {
         Instant now = Instant.now();
 
