@@ -21,6 +21,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -56,6 +57,8 @@ public class MediaStreamService {
     // Streams pending termination after goodbye/escalation
     private final ConcurrentHashMap<String, Boolean> pendingTerminations = new ConcurrentHashMap<>();
 
+    private final TransactionTemplate transactionTemplate;
+
     // Callback for sending mark messages through the WebSocket handler
     private volatile MarkSender markSender;
 
@@ -75,7 +78,8 @@ public class MediaStreamService {
             CallRepository callRepository,
             ApplicationEventPublisher eventPublisher,
             TwilioMarkTracker twilioMarkTracker,
-            VoicePipelineProperties voicePipelineProperties) {
+            VoicePipelineProperties voicePipelineProperties,
+            TransactionTemplate transactionTemplate) {
         this.staleSessionTimeout = Duration.ofMinutes(voicePipelineProperties.staleSessionTimeoutMinutes());
         this.chunkPersistenceBatchSize = voicePipelineProperties.chunkPersistenceBatchSize();
         this.sessionRepository = sessionRepository;
@@ -85,6 +89,7 @@ public class MediaStreamService {
         this.callRepository = callRepository;
         this.eventPublisher = eventPublisher;
         this.twilioMarkTracker = twilioMarkTracker;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
@@ -377,15 +382,17 @@ public class MediaStreamService {
                 sessionRepository.save(session);
             }
 
-            audioBufferManager.clearBuffers(streamSid);
-
-            // Clean up mark tracking and termination state
-            twilioMarkTracker.cleanupForStream(streamSid);
-            outgoingSequenceCounters.remove(streamSid);
-            pendingTerminations.remove(streamSid);
+            cleanupSessionResources(streamSid);
         } finally {
             MDC.clear();
         }
+    }
+
+    private void cleanupSessionResources(String streamSid) {
+        audioBufferManager.clearBuffers(streamSid);
+        twilioMarkTracker.cleanupForStream(streamSid);
+        outgoingSequenceCounters.remove(streamSid);
+        pendingTerminations.remove(streamSid);
     }
 
     /**
@@ -462,25 +469,44 @@ public class MediaStreamService {
 
     /**
      * Scheduled task to clean up stale sessions.
-     * Runs every minute and removes sessions that have been active for more than 5 minutes.
+     * Runs every minute and removes sessions that have been active beyond the configured timeout.
+     * Each session is cleaned up in its own independent transaction so a single failure
+     * does not roll back the entire batch.
      */
     @Scheduled(fixedRate = 60000) // Every 1 minute
-    @Transactional
     public void cleanupStaleSessions() {
         LocalDateTime cutoff = LocalDateTime.now().minus(staleSessionTimeout);
 
-        List<MediaStreamSession> staleSessions = sessionRepository.findByStatus(StreamStatus.ACTIVE)
-                .stream()
-                .filter(session -> session.getStartedAt().isBefore(cutoff))
-                .toList();
+        List<String> staleStreamSids = transactionTemplate.execute(_ ->
+                sessionRepository.findByStatus(StreamStatus.ACTIVE)
+                        .stream()
+                        .filter(s -> s.getStartedAt().isBefore(cutoff))
+                        .map(MediaStreamSession::getStreamSid)
+                        .toList());
 
-        for (MediaStreamSession session : staleSessions) {
-            logger.warn("Cleaning up stale session: {}", session.getStreamSid());
-            handleError(session.getStreamSid(), "Session timeout");
+        if (staleStreamSids == null || staleStreamSids.isEmpty()) return;
+
+        int cleaned = 0;
+        for (String streamSid : staleStreamSids) {
+            try {
+                logger.warn("Cleaning up stale session: {}", streamSid);
+                transactionTemplate.execute(_ -> {
+                    MediaStreamSession session = activeSessions.remove(streamSid);
+                    if (session != null) {
+                        session.markAsError();
+                        sessionRepository.save(session);
+                    }
+                    return null;
+                });
+                cleanupSessionResources(streamSid);
+                cleaned++;
+            } catch (Exception e) {
+                logger.error("Failed to clean up stale session {}: {}", streamSid, e.getMessage(), e);
+            }
         }
 
-        if (!staleSessions.isEmpty()) {
-            logger.info("Cleaned up {} stale sessions", staleSessions.size());
+        if (cleaned > 0) {
+            logger.info("Cleaned up {} stale sessions", cleaned);
         }
     }
 }
