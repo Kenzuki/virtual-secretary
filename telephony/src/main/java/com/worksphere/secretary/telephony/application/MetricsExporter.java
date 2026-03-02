@@ -7,6 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Exports voice processing metrics to Prometheus via Micrometer.
@@ -27,10 +28,10 @@ public class MetricsExporter {
     private final StreamContextRegistry registry;
 
     // Atomic holders for gauge values
-    private final AtomicDouble avgSTTLatency = new AtomicDouble(0);
-    private final AtomicDouble avgLLMLatency = new AtomicDouble(0);
-    private final AtomicDouble avgTTSLatency = new AtomicDouble(0);
-    private final AtomicDouble avgPipelineLatency = new AtomicDouble(0);
+    private final AtomicLong avgSTTLatency      = new AtomicLong(Double.doubleToLongBits(0.0));
+    private final AtomicLong avgLLMLatency      = new AtomicLong(Double.doubleToLongBits(0.0));
+    private final AtomicLong avgTTSLatency      = new AtomicLong(Double.doubleToLongBits(0.0));
+    private final AtomicLong avgPipelineLatency = new AtomicLong(Double.doubleToLongBits(0.0));
     private final AtomicInteger activeCalls = new AtomicInteger(0);
 
     public MetricsExporter(MeterRegistry meterRegistry, StreamContextRegistry registry) {
@@ -44,22 +45,26 @@ public class MetricsExporter {
      * Registers Prometheus gauges for voice pipeline metrics.
      */
     private void registerMetrics() {
-        Gauge.builder("voice.stt.latency.avg", avgSTTLatency, AtomicDouble::get)
+        Gauge.builder("voice.stt.latency.avg", avgSTTLatency,
+                        al -> Double.longBitsToDouble(al.get()))
                 .description("Average STT latency in milliseconds")
                 .baseUnit("ms")
                 .register(meterRegistry);
 
-        Gauge.builder("voice.llm.latency.avg", avgLLMLatency, AtomicDouble::get)
+        Gauge.builder("voice.llm.latency.avg", avgLLMLatency,
+                        al -> Double.longBitsToDouble(al.get()))
                 .description("Average LLM latency in milliseconds")
                 .baseUnit("ms")
                 .register(meterRegistry);
 
-        Gauge.builder("voice.tts.latency.avg", avgTTSLatency, AtomicDouble::get)
+        Gauge.builder("voice.tts.latency.avg", avgTTSLatency,
+                        al -> Double.longBitsToDouble(al.get()))
                 .description("Average TTS latency in milliseconds")
                 .baseUnit("ms")
                 .register(meterRegistry);
 
-        Gauge.builder("voice.pipeline.latency.avg", avgPipelineLatency, AtomicDouble::get)
+        Gauge.builder("voice.pipeline.latency.avg", avgPipelineLatency,
+                        al -> Double.longBitsToDouble(al.get()))
                 .description("Average end-to-end pipeline latency in milliseconds")
                 .baseUnit("ms")
                 .register(meterRegistry);
@@ -81,10 +86,10 @@ public class MetricsExporter {
             VoiceProcessingMetrics.Summary summary = VoiceProcessingMetrics.Summary.from(registry.allMetrics());
             int activeCount = registry.size();
 
-            avgSTTLatency.set(summary.averageSTTLatencyMs());
-            avgLLMLatency.set(summary.averageLLMLatencyMs());
-            avgTTSLatency.set(summary.averageTTSLatencyMs());
-            avgPipelineLatency.set(summary.averagePipelineLatencyMs());
+            avgSTTLatency.set(Double.doubleToLongBits(summary.averageSTTLatencyMs()));
+            avgLLMLatency.set(Double.doubleToLongBits(summary.averageLLMLatencyMs()));
+            avgTTSLatency.set(Double.doubleToLongBits(summary.averageTTSLatencyMs()));
+            avgPipelineLatency.set(Double.doubleToLongBits(summary.averagePipelineLatencyMs()));
             activeCalls.set(activeCount);
 
             log.trace("Updated metrics: activeCalls={}, avgPipelineLatency={}ms",
@@ -94,22 +99,4 @@ public class MetricsExporter {
         }
     }
 
-    /**
-     * Wrapper for AtomicDouble to hold gauge values.
-     */
-    private static class AtomicDouble {
-        private volatile double value;
-
-        public AtomicDouble(double initialValue) {
-            this.value = initialValue;
-        }
-
-        public double get() {
-            return value;
-        }
-
-        public void set(double newValue) {
-            this.value = newValue;
-        }
-    }
 }
