@@ -130,8 +130,8 @@ public class DeepgramWebSocketClient {
      */
     public void disconnect(String streamSid) {
         logger.info("Disconnecting from Deepgram for stream={}", streamSid);
-
-        WebSocketSession session = sessions.remove(streamSid);
+        WebSocketSession session = sessions.get(streamSid);
+        cleanupSession(streamSid);
         if (session != null && session.isOpen()) {
             try {
                 // Send close frame as per Deepgram protocol
@@ -141,7 +141,10 @@ public class DeepgramWebSocketClient {
                 logger.warn("Error closing Deepgram session for stream={}", streamSid, e);
             }
         }
+    }
 
+    private void cleanupSession(String streamSid) {
+        sessions.remove(streamSid);
         callbacks.remove(streamSid);
         sequenceCounters.remove(streamSid);
     }
@@ -191,13 +194,13 @@ public class DeepgramWebSocketClient {
         @Override
         public void afterConnectionClosed(@NonNull WebSocketSession session, @NonNull CloseStatus status) {
             logger.info("Deepgram WebSocket closed for stream={}: {}", streamSid, status);
-            sessions.remove(streamSid);
+            cleanupSession(streamSid);
         }
 
         @Override
         public void handleTransportError(@NonNull WebSocketSession session, @NonNull Throwable exception) {
-            logger.error("Deepgram WebSocket error for stream={}", streamSid, exception);
-            sessions.remove(streamSid);
+            logger.error("Deepgram WebSocket transport error for stream={}", streamSid, exception);
+            cleanupSession(streamSid);
             if (!connectionFuture.isDone()) {
                 connectionFuture.completeExceptionally(exception);
             }
