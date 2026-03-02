@@ -100,6 +100,7 @@ class PerformanceLoadTest {
                 .thenReturn(Result.success(null));
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -109,7 +110,8 @@ class PerformanceLoadTest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

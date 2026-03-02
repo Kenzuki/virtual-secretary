@@ -118,6 +118,7 @@ class HappyPathIntegrationTest {
                 .thenReturn(true);
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -127,7 +128,8 @@ class HappyPathIntegrationTest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

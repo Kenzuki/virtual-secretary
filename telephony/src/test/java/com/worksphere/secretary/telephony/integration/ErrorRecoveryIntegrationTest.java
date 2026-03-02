@@ -124,6 +124,7 @@ class ErrorRecoveryIntegrationTest {
                 .thenReturn(true);
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -133,7 +134,8 @@ class ErrorRecoveryIntegrationTest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

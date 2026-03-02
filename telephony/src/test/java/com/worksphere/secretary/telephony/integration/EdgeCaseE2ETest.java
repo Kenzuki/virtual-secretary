@@ -42,6 +42,7 @@ import static org.mockito.Mockito.*;
 class EdgeCaseE2ETest {
 
     private VoiceProcessingOrchestrator orchestrator;
+    private CallTimeoutHandler callTimeoutHandler;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
     private TwilioTTSFallbackService twilioTTSFallbackService;
@@ -135,6 +136,7 @@ class EdgeCaseE2ETest {
                 .thenReturn(Result.success(null));
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -143,6 +145,15 @@ class EdgeCaseE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
+                eventPublisher,
+                twilioMarkTracker,
+                registry
+        );
+        callTimeoutHandler = new CallTimeoutHandler(
+                registry,
+                speechSynthesisService,
+                twilioTTSFallbackService,
+                properties,
                 eventPublisher,
                 twilioMarkTracker
         );
@@ -230,7 +241,8 @@ class EdgeCaseE2ETest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                new StreamContextRegistry()
         );
 
         // Initialize
@@ -518,6 +530,7 @@ class EdgeCaseE2ETest {
         );
 
         // Recreate orchestrator with new properties
+        StreamContextRegistry silenceRegistry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -526,6 +539,15 @@ class EdgeCaseE2ETest {
                 sessionRepository,
                 properties,
                 callEscalationService,
+                eventPublisher,
+                twilioMarkTracker,
+                silenceRegistry
+        );
+        callTimeoutHandler = new CallTimeoutHandler(
+                silenceRegistry,
+                speechSynthesisService,
+                twilioTTSFallbackService,
+                properties,
                 eventPublisher,
                 twilioMarkTracker
         );
@@ -556,7 +578,7 @@ class EdgeCaseE2ETest {
 
         // Simulate extended silence (>2s + >3s = >5s total)
         Thread.sleep(2500); // Wait for silence timeout
-        orchestrator.checkSilenceTimeouts(); // Manual trigger
+        callTimeoutHandler.checkSilenceTimeouts(); // Manual trigger
 
         // Verify silence prompt was sent
         verify(speechSynthesisService, atLeast(1)).speak(
@@ -566,7 +588,7 @@ class EdgeCaseE2ETest {
 
         // Wait for extended silence
         Thread.sleep(3500);
-        orchestrator.checkSilenceTimeouts(); // Manual trigger
+        callTimeoutHandler.checkSilenceTimeouts(); // Manual trigger
 
         // Verify extended silence goodbye was sent
         verify(speechSynthesisService).speak(

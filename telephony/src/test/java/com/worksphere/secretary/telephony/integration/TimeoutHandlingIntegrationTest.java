@@ -39,6 +39,7 @@ import static org.mockito.Mockito.*;
 class TimeoutHandlingIntegrationTest {
 
     private VoiceProcessingOrchestrator orchestrator;
+    private CallTimeoutHandler callTimeoutHandler;
     private ConversationApplicationService conversationService;
     private SpeechSynthesisService speechSynthesisService;
     private CallEscalationService callEscalationService;
@@ -124,6 +125,7 @@ class TimeoutHandlingIntegrationTest {
                 .thenReturn(Result.success(null));
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -132,6 +134,15 @@ class TimeoutHandlingIntegrationTest {
                 sessionRepository,
                 properties,
                 callEscalationService,
+                eventPublisher,
+                twilioMarkTracker,
+                registry
+        );
+        callTimeoutHandler = new CallTimeoutHandler(
+                registry,
+                speechSynthesisService,
+                twilioTTSFallbackService,
+                properties,
                 eventPublisher,
                 twilioMarkTracker
         );
@@ -252,7 +263,7 @@ class TimeoutHandlingIntegrationTest {
         Thread.sleep(3000);
 
         // And: Run the scheduled silence check manually
-        orchestrator.checkSilenceTimeouts();
+        callTimeoutHandler.checkSilenceTimeouts();
 
         // Then: Silence prompt is sent
         verify(speechSynthesisService, atLeastOnce()).speak(
@@ -290,7 +301,7 @@ class TimeoutHandlingIntegrationTest {
         Thread.sleep(3000);
 
         // And: Run scheduled check (triggers silence prompt)
-        orchestrator.checkSilenceTimeouts();
+        callTimeoutHandler.checkSilenceTimeouts();
 
         // Then: Silence prompt is sent
         verify(speechSynthesisService, atLeastOnce()).speak(
@@ -302,7 +313,7 @@ class TimeoutHandlingIntegrationTest {
         Thread.sleep(3000);
 
         // And: Run scheduled check again (triggers extended silence)
-        orchestrator.checkSilenceTimeouts();
+        callTimeoutHandler.checkSilenceTimeouts();
 
         // Then: Extended silence goodbye is sent
         verify(speechSynthesisService, atLeastOnce()).speak(
@@ -343,7 +354,7 @@ class TimeoutHandlingIntegrationTest {
         Thread.sleep(1500);
 
         // And: Run scheduled check
-        orchestrator.checkSilenceTimeouts();
+        callTimeoutHandler.checkSilenceTimeouts();
 
         // Then: No silence prompt sent (timer was reset)
         verify(speechSynthesisService, never()).speak(eq(streamSid), contains("Czy jesteś tam"));

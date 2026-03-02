@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MetricsExporter {
 
     private final MeterRegistry meterRegistry;
-    private final VoiceProcessingOrchestrator orchestrator;
+    private final StreamContextRegistry registry;
 
     // Atomic holders for gauge values
     private final AtomicDouble avgSTTLatency = new AtomicDouble(0);
@@ -33,10 +33,9 @@ public class MetricsExporter {
     private final AtomicDouble avgPipelineLatency = new AtomicDouble(0);
     private final AtomicInteger activeCalls = new AtomicInteger(0);
 
-    public MetricsExporter(MeterRegistry meterRegistry,
-                          VoiceProcessingOrchestrator orchestrator) {
+    public MetricsExporter(MeterRegistry meterRegistry, StreamContextRegistry registry) {
         this.meterRegistry = meterRegistry;
-        this.orchestrator = orchestrator;
+        this.registry = registry;
         registerMetrics();
         log.info("Metrics exporter initialized - metrics will be available at /actuator/prometheus");
     }
@@ -79,8 +78,8 @@ public class MetricsExporter {
     @Scheduled(fixedRate = 5000)
     public void updateMetrics() {
         try {
-            VoiceProcessingMetrics.Summary summary = orchestrator.getMetricsSummary();
-            int activeCount = orchestrator.getActiveMetricsCount();
+            VoiceProcessingMetrics.Summary summary = VoiceProcessingMetrics.Summary.from(registry.allMetrics());
+            int activeCount = registry.size();
 
             avgSTTLatency.set(summary.averageSTTLatencyMs());
             avgLLMLatency.set(summary.averageLLMLatencyMs());

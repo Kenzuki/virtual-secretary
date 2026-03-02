@@ -83,6 +83,8 @@ class VoiceProcessingOrchestratorTest {
                 "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
         );
 
+        StreamContextRegistry registry = new StreamContextRegistry();
+
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -92,7 +94,8 @@ class VoiceProcessingOrchestratorTest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

@@ -121,6 +121,7 @@ class ScenarioBasedE2ETest {
                 .thenReturn(Result.success(null));
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -130,7 +131,8 @@ class ScenarioBasedE2ETest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

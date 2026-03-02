@@ -122,6 +122,7 @@ class GracefulDegradationTest {
         when(twilioTTSFallbackService.isAvailable(anyString())).thenReturn(true);
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -131,7 +132,8 @@ class GracefulDegradationTest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 

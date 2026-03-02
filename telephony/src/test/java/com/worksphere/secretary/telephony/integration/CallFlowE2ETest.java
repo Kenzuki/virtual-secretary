@@ -138,6 +138,7 @@ class CallFlowE2ETest {
                 .thenReturn(conversation);
 
         // Create orchestrator
+        StreamContextRegistry registry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -147,7 +148,8 @@ class CallFlowE2ETest {
                 properties,
                 callEscalationService,
                 eventPublisher,
-                twilioMarkTracker
+                twilioMarkTracker,
+                registry
         );
     }
 
@@ -580,6 +582,7 @@ class CallFlowE2ETest {
                 "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
                 "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
         );
+        StreamContextRegistry shortRegistry = new StreamContextRegistry();
         orchestrator = new VoiceProcessingOrchestrator(
                 conversationService,
                 speechSynthesisService,
@@ -588,6 +591,15 @@ class CallFlowE2ETest {
                 sessionRepository,
                 shortTimeouts,
                 callEscalationService,
+                eventPublisher,
+                twilioMarkTracker,
+                shortRegistry
+        );
+        CallTimeoutHandler shortTimeoutHandler = new CallTimeoutHandler(
+                shortRegistry,
+                speechSynthesisService,
+                twilioTTSFallbackService,
+                shortTimeouts,
                 eventPublisher,
                 twilioMarkTracker
         );
@@ -620,7 +632,7 @@ class CallFlowE2ETest {
         Thread.sleep(2500); // Wait > 2s for silence detection
 
         // Trigger scheduled silence check manually
-        orchestrator.checkSilenceTimeouts();
+        shortTimeoutHandler.checkSilenceTimeouts();
 
         // Verify silence prompt was sent
         verify(speechSynthesisService).speak(
