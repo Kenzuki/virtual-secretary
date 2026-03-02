@@ -5,12 +5,15 @@ import org.springframework.context.ApplicationEventPublisher;
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.domain.event.StreamStartedEvent;
+import com.worksphere.secretary.telephony.domain.event.StreamStoppedEvent;
 import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -249,6 +252,66 @@ class VoiceProcessingOrchestratorTest {
 
         Optional<VoiceProcessingMetrics> metrics = orchestrator.getMetrics(STREAM_SID);
         assertThat(metrics).isEmpty();
+    }
+
+    @Test
+    @DisplayName("onStreamStarted initializes pipeline and sends greeting")
+    void onStreamStarted_shouldInitializePipelineAndSendGreeting() {
+        // Given
+        Call call = createTestCall();
+        Conversation conversation = createTestConversation();
+
+        when(callRepository.findById(CALL_ID)).thenReturn(Optional.of(call));
+        when(conversationService.startConversation(eq(TENANT_ID), any(CallerId.class)))
+                .thenReturn(conversation);
+        when(speechSynthesisService.speak(eq(STREAM_SID), anyString()))
+                .thenReturn(Result.success(null));
+
+        StreamStartedEvent event = new StreamStartedEvent(STREAM_SID, CALL_ID, TENANT_ID);
+
+        // When
+        orchestrator.onStreamStarted(event);
+
+        // Then: pipeline initialized
+        Optional<UUID> conversationId = orchestrator.getConversationId(STREAM_SID);
+        assertThat(conversationId).isPresent();
+        assertThat(conversationId.get()).isEqualTo(conversation.getId());
+
+        // Then: greeting sent via TTS
+        verify(speechSynthesisService).speak(eq(STREAM_SID), anyString());
+    }
+
+    @Test
+    @DisplayName("onStreamStarted logs error when call not found")
+    void onStreamStarted_shouldLogError_whenCallNotFound() {
+        // Given
+        when(callRepository.findById(CALL_ID)).thenReturn(Optional.empty());
+
+        StreamStartedEvent event = new StreamStartedEvent(STREAM_SID, CALL_ID, TENANT_ID);
+
+        // When: does not throw
+        orchestrator.onStreamStarted(event);
+
+        // Then: no pipeline context registered
+        assertThat(orchestrator.getConversationId(STREAM_SID)).isEmpty();
+        verifyNoInteractions(speechSynthesisService);
+    }
+
+    @Test
+    @DisplayName("onStreamStopped finalizes the pipeline")
+    void onStreamStopped_shouldFinalizePipeline() {
+        // Given
+        setupPipelineContext();
+        assertThat(orchestrator.getConversationId(STREAM_SID)).isPresent();
+
+        StreamStoppedEvent event = new StreamStoppedEvent(STREAM_SID);
+
+        // When
+        orchestrator.onStreamStopped(event);
+
+        // Then: context removed
+        assertThat(orchestrator.getConversationId(STREAM_SID)).isEmpty();
+        assertThat(orchestrator.getMetrics(STREAM_SID)).isEmpty();
     }
 
     // Helper methods

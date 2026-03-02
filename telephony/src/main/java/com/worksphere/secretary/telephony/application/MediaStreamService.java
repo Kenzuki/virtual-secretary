@@ -1,8 +1,9 @@
 package com.worksphere.secretary.telephony.application;
 
-import com.worksphere.secretary.conversation.domain.model.Conversation;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
+import com.worksphere.secretary.telephony.domain.event.StreamStartedEvent;
+import com.worksphere.secretary.telephony.domain.event.StreamStoppedEvent;
 import com.worksphere.secretary.telephony.domain.event.StreamTerminationRequestedEvent;
 import com.worksphere.secretary.telephony.domain.event.TwilioMarkSendRequestedEvent;
 import com.worksphere.secretary.telephony.domain.model.AudioChunk;
@@ -15,6 +16,7 @@ import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepositor
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -43,7 +45,7 @@ public class MediaStreamService {
     private final SpeechProcessingService speechProcessingService;
     private final SpeechSynthesisService speechSynthesisService;
     private final CallRepository callRepository;
-    private final VoiceProcessingOrchestrator voiceProcessingOrchestrator;
+    private final ApplicationEventPublisher eventPublisher;
     private final TwilioMarkTracker twilioMarkTracker;
     private final ConcurrentHashMap<String, MediaStreamSession> activeSessions = new ConcurrentHashMap<>();
 
@@ -70,14 +72,14 @@ public class MediaStreamService {
             SpeechProcessingService speechProcessingService,
             SpeechSynthesisService speechSynthesisService,
             CallRepository callRepository,
-            VoiceProcessingOrchestrator voiceProcessingOrchestrator,
+            ApplicationEventPublisher eventPublisher,
             TwilioMarkTracker twilioMarkTracker) {
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
         this.speechProcessingService = speechProcessingService;
         this.speechSynthesisService = speechSynthesisService;
         this.callRepository = callRepository;
-        this.voiceProcessingOrchestrator = voiceProcessingOrchestrator;
+        this.eventPublisher = eventPublisher;
         this.twilioMarkTracker = twilioMarkTracker;
     }
 
@@ -159,30 +161,8 @@ public class MediaStreamService {
                 logger.error("Failed to initialize TTS: {}", ttsResult.getError().orElse("Unknown error"));
             }
 
-            // Initialize Voice Pipeline (Stage 8.3)
-            Result<Conversation> pipelineResult =
-                    voiceProcessingOrchestrator.initializePipeline(streamSid, session.getCallId());
-            if (pipelineResult.isFailure()) {
-                logger.error("Failed to initialize voice pipeline: {}",
-                        pipelineResult.getError().orElse("Unknown error"));
-            } else {
-                logger.debug("Voice pipeline initialized successfully");
-
-                // Send initial greeting (Stage 10.1 - Phase 1)
-                Conversation conversation = pipelineResult.getValue().orElseThrow();
-                Result<Void> greetingResult = voiceProcessingOrchestrator.sendInitialGreeting(
-                        streamSid,
-                        call.getTenantId(),
-                        conversation.getId()
-                );
-
-                if (greetingResult.isFailure()) {
-                    logger.error("Failed to send initial greeting: {}",
-                            greetingResult.getError().orElse("Unknown error"));
-                } else {
-                    logger.debug("Initial greeting sent successfully");
-                }
-            }
+            // Initialize Voice Pipeline and send greeting via event (Stage 8.3, Stage 10.1 Phase 1)
+            eventPublisher.publishEvent(new StreamStartedEvent(streamSid, session.getCallId(), call.getTenantId()));
 
             logger.info("Media stream activated");
         } finally {
@@ -359,8 +339,8 @@ public class MediaStreamService {
                 logger.error("Failed to finalize TTS: {}", ttsResult.getError().orElse("Unknown error"));
             }
 
-            // Finalize Voice Pipeline (Stage 8.3)
-            voiceProcessingOrchestrator.finalizePipeline(streamSid);
+            // Finalize Voice Pipeline via event (Stage 8.3)
+            eventPublisher.publishEvent(new StreamStoppedEvent(streamSid));
 
             audioBufferManager.clearBuffers(streamSid);
 

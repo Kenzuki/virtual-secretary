@@ -9,12 +9,15 @@ import com.worksphere.secretary.telephony.domain.model.Call;
 import com.worksphere.secretary.telephony.domain.model.MediaStreamSession;
 import com.worksphere.secretary.telephony.repository.CallRepository;
 import com.worksphere.secretary.telephony.repository.MediaStreamSessionRepository;
+import com.worksphere.secretary.telephony.domain.event.StreamStartedEvent;
+import com.worksphere.secretary.telephony.domain.event.StreamStoppedEvent;
 import com.worksphere.secretary.telephony.domain.event.StreamTerminationRequestedEvent;
 import com.worksphere.secretary.telephony.domain.event.TwilioMarkSendRequestedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -936,6 +939,53 @@ public class VoiceProcessingOrchestrator {
             logger.error("Failed to handle goodbye for stream {}", streamSid, e);
             return Result.failure("Goodbye handling failed: " + e.getMessage());
         }
+    }
+
+    /**
+     * Handles stream started event published by MediaStreamService.
+     * Initializes the voice pipeline and sends the initial greeting.
+     *
+     * @param event StreamStartedEvent with streamSid, callId, tenantId
+     */
+    @EventListener
+    @Transactional
+    public void onStreamStarted(StreamStartedEvent event) {
+        String streamSid = event.getStreamSid();
+        MDC.put("streamSid", streamSid);
+        MDC.put("callId", event.getCallId().toString());
+
+        try {
+            Result<Conversation> pipelineResult = initializePipeline(streamSid, event.getCallId());
+            if (pipelineResult.isFailure()) {
+                logger.error("Failed to initialize voice pipeline via event: {}",
+                        pipelineResult.getError().orElse("Unknown error"));
+                return;
+            }
+
+            logger.debug("Voice pipeline initialized via StreamStartedEvent");
+
+            Conversation conversation = pipelineResult.getValue().orElseThrow();
+            Result<Void> greetingResult = sendInitialGreeting(streamSid, event.getTenantId(), conversation.getId());
+            if (greetingResult.isFailure()) {
+                logger.error("Failed to send initial greeting via event: {}",
+                        greetingResult.getError().orElse("Unknown error"));
+            } else {
+                logger.debug("Initial greeting sent via StreamStartedEvent");
+            }
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    /**
+     * Handles stream stopped event published by MediaStreamService.
+     * Finalizes the voice pipeline.
+     *
+     * @param event StreamStoppedEvent with streamSid
+     */
+    @EventListener
+    public void onStreamStopped(StreamStoppedEvent event) {
+        finalizePipeline(event.getStreamSid());
     }
 
     /**
