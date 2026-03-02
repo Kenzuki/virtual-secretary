@@ -117,7 +117,11 @@ public class SilenceDetectingAudioBuffer {
         reset();
 
         if (data.length > 0 && onUtteranceComplete != null) {
-            onUtteranceComplete.accept(data);
+            try {
+                onUtteranceComplete.accept(data);
+            } catch (Exception e) {
+                logger.error("Utterance callback failed; {} bytes of audio lost", data.length, e);
+            }
         }
     }
 

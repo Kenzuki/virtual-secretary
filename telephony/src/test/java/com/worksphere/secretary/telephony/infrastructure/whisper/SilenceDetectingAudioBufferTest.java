@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 @DisplayName("SilenceDetectingAudioBuffer - Utterance boundary detection")
 class SilenceDetectingAudioBufferTest {
@@ -143,6 +144,27 @@ class SilenceDetectingAudioBufferTest {
         }
 
         assertThat(flushedUtterances).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should not propagate callback exception to caller")
+    void shouldNotPropagateCallbackException() {
+        SilenceDetectingAudioBuffer buffer = createBuffer(_ -> {
+            throw new RuntimeException("STT service unavailable");
+        });
+
+        Instant now = Instant.now();
+
+        // 500ms speech then 700ms+ silence → triggers flushAndNotify with a throwing callback
+        for (int i = 0; i < 25; i++) {
+            buffer.addChunk(generateSpeechChunk(), now.plusMillis((long) i * CHUNK_DURATION_MS));
+        }
+
+        assertThatCode(() -> {
+            for (int i = 0; i < 36; i++) {
+                buffer.addChunk(generateSilenceChunk(), now.plusMillis(500 + (long) i * CHUNK_DURATION_MS));
+            }
+        }).doesNotThrowAnyException();
     }
 
     private SilenceDetectingAudioBuffer createBuffer(java.util.function.Consumer<byte[]> callback) {
