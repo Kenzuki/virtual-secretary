@@ -32,7 +32,7 @@ class RecordingTokenServiceTest {
                 "+1234567890",
                 "https://webhook.example.com",
                 false,
-                new TwilioProperties.Recording(true, 3600),
+                new TwilioProperties.Recording(true, 3600, 3600),
                 new TwilioProperties.MediaStreaming(true, 1000, 20, false, "unused-stream-secret-000", 300)
         );
         tokenService = new RecordingTokenService(props);

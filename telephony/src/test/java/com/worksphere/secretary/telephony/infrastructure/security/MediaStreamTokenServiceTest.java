@@ -114,7 +114,7 @@ class MediaStreamTokenServiceTest {
                 secret,
                 ttlSeconds
         );
-        TwilioProperties.Recording recording = new TwilioProperties.Recording(false, 3600);
+        TwilioProperties.Recording recording = new TwilioProperties.Recording(false, 3600, 3600);
 
         return new TwilioProperties(
                 "ACtest000000000000000000000000000000",

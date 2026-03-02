@@ -40,7 +40,7 @@ public record TwilioProperties(
 
         // Provide default for recording if null
         if (recording == null) {
-            recording = new Recording(true, 3600);
+            recording = new Recording(true, 3600, 3600);
         }
 
         // Provide default for media streaming if null.
@@ -55,11 +55,15 @@ public record TwilioProperties(
      */
     public record Recording(
             boolean enabled,
-            int maxDurationSeconds
+            int maxDurationSeconds,
+            int tokenTtlSeconds
     ) {
         public Recording {
             if (maxDurationSeconds <= 0) {
                 maxDurationSeconds = 3600; // 1 hour default
+            }
+            if (tokenTtlSeconds <= 0) {
+                tokenTtlSeconds = 3600; // 1 hour default
             }
         }
     }

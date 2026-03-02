@@ -15,7 +15,7 @@ class AudioBufferManagerTest {
 
     @BeforeEach
     void setUp() {
-        bufferManager = new AudioBufferManager();
+        bufferManager = new AudioBufferManager(VoicePipelineProperties.withDefaults());
         bufferManager.createBuffers(TEST_STREAM_SID);
     }
 

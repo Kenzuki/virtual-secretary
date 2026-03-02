@@ -34,9 +34,6 @@ public class RecordingTokenService {
 
     private static final Logger logger = LoggerFactory.getLogger(RecordingTokenService.class);
 
-    /** Token time-to-live: 1 hour. */
-    private static final long TTL_MS = 60L * 60 * 1000;
-
     private final TwilioProperties twilioProperties;
 
     public RecordingTokenService(TwilioProperties twilioProperties) {
@@ -54,6 +51,7 @@ public class RecordingTokenService {
     public String generateToken(UUID callId, UUID tenantId, String recordingSid) {
         SecretKey key = buildKey();
         long now = System.currentTimeMillis();
+        long ttlMs = twilioProperties.recording().tokenTtlSeconds() * 1000L;
 
         String token = Jwts.builder()
                 .subject(callId.toString())
@@ -61,7 +59,7 @@ public class RecordingTokenService {
                 .claim("tid", tenantId.toString())
                 .claim("rid", recordingSid)
                 .issuedAt(new Date(now))
-                .expiration(new Date(now + TTL_MS))
+                .expiration(new Date(now + ttlMs))
                 .signWith(key)
                 .compact();
 

@@ -101,7 +101,11 @@ class TimeoutHandlingIntegrationTest {
                 true,
                 "Czy jesteś tam?",
                 "Maksymalny czas rozmowy. Czy połączyć z konsultantem?",
-                "Brak odpowiedzi. Kończę połączenie."
+                "Brak odpowiedzi. Kończę połączenie.",
+                1000,
+                5,
+                5000L,
+                100
         );
 
         // Setup repository mocks

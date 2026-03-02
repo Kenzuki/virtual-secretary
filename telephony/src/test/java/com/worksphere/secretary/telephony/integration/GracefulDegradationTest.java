@@ -102,7 +102,11 @@ class GracefulDegradationTest {
                 true,
                 "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
                 "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
-                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.",
+                1000,
+                5,
+                5000L,
+                100
         );
 
         // Setup repository mocks

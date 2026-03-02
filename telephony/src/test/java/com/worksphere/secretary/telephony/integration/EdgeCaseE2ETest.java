@@ -113,7 +113,11 @@ class EdgeCaseE2ETest {
                 true,
                 "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
                 "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
-                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.",
+                1000,
+                5,
+                5000L,
+                100
         );
 
         // Setup repository mocks
@@ -228,7 +232,11 @@ class EdgeCaseE2ETest {
                 true,
                 "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
                 "Osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć?",
-                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.",
+                1000,
+                5,
+                5000L,
+                100
         );
 
         // Recreate orchestrator with new properties
@@ -526,7 +534,11 @@ class EdgeCaseE2ETest {
                 true,
                 "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
                 "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
-                "Nie otrzymuję odpowiedzi. Kończę połączenie."
+                "Nie otrzymuję odpowiedzi. Kończę połączenie.",
+                1000,
+                5,
+                5000L,
+                100
         );
 
         // Recreate orchestrator with new properties

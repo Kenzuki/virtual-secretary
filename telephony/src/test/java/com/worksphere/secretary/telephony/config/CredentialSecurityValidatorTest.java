@@ -36,7 +36,7 @@ class CredentialSecurityValidatorTest {
                 ? new TwilioProperties.MediaStreaming(true, 1000, 20, true, streamSecret, 300)
                 : new TwilioProperties.MediaStreaming(true, 1000, 20, false, null, 300);
         return new TwilioProperties(accountSid, authToken, VALID_PHONE, VALID_URL, true,
-                new TwilioProperties.Recording(true, 3600), ms);
+                new TwilioProperties.Recording(true, 3600, 3600), ms);
     }
 
     // -------------------------------------------------------------------------
@@ -97,7 +97,7 @@ class CredentialSecurityValidatorTest {
         TwilioProperties.MediaStreaming ms = new TwilioProperties.MediaStreaming(
                 true, 1000, 20, true, "changeme-secret", 300);
         TwilioProperties twilio = new TwilioProperties(VALID_SID, VALID_TOKEN, VALID_PHONE, VALID_URL,
-                true, new TwilioProperties.Recording(true, 3600), ms);
+                true, new TwilioProperties.Recording(true, 3600, 3600), ms);
 
         CredentialSecurityValidator validator = new CredentialSecurityValidator(twilio, null, null);
 

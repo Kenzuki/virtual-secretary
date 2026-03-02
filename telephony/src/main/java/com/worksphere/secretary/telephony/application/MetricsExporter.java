@@ -75,7 +75,7 @@ public class MetricsExporter {
      * Periodically updates metrics from orchestrator state.
      * Runs every 5 seconds to keep metrics fresh.
      */
-    @Scheduled(fixedRate = 5000)
+    @Scheduled(fixedRateString = "${voice-pipeline.metrics-export-interval-ms:5000}")
     public void updateMetrics() {
         try {
             VoiceProcessingMetrics.Summary summary = VoiceProcessingMetrics.Summary.from(registry.allMetrics());

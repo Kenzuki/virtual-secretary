@@ -38,8 +38,9 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MediaStreamService {
 
     private static final Logger logger = LoggerFactory.getLogger(MediaStreamService.class);
-    private static final Duration STALE_SESSION_TIMEOUT = Duration.ofMinutes(5);
 
+    private final Duration staleSessionTimeout;
+    private final int chunkPersistenceBatchSize;
     private final MediaStreamSessionRepository sessionRepository;
     private final AudioBufferManager audioBufferManager;
     private final SpeechProcessingService speechProcessingService;
@@ -73,7 +74,10 @@ public class MediaStreamService {
             SpeechSynthesisService speechSynthesisService,
             CallRepository callRepository,
             ApplicationEventPublisher eventPublisher,
-            TwilioMarkTracker twilioMarkTracker) {
+            TwilioMarkTracker twilioMarkTracker,
+            VoicePipelineProperties voicePipelineProperties) {
+        this.staleSessionTimeout = Duration.ofMinutes(voicePipelineProperties.staleSessionTimeoutMinutes());
+        this.chunkPersistenceBatchSize = voicePipelineProperties.chunkPersistenceBatchSize();
         this.sessionRepository = sessionRepository;
         this.audioBufferManager = audioBufferManager;
         this.speechProcessingService = speechProcessingService;
@@ -198,8 +202,8 @@ public class MediaStreamService {
 
             if (buffered) {
                 session.recordReceivedChunk();
-                // Batch persist: save every 100 chunks to avoid excessive DB writes (mirrors recordSentChunk)
-                if (session.getTotalAudioChunksReceived() % 100 == 0) {
+                // Batch persist: save every N chunks to avoid excessive DB writes (mirrors recordSentChunk)
+                if (session.getTotalAudioChunksReceived() % chunkPersistenceBatchSize == 0) {
                     sessionRepository.save(session);
                 }
 
@@ -278,8 +282,8 @@ public class MediaStreamService {
         MediaStreamSession session = activeSessions.get(streamSid);
         if (session != null) {
             session.recordSentChunk();
-            // Batch persist: save every 100 chunks to avoid excessive DB writes
-            if (session.getTotalAudioChunksSent() % 100 == 0) {
+            // Batch persist: save every N chunks to avoid excessive DB writes
+            if (session.getTotalAudioChunksSent() % chunkPersistenceBatchSize == 0) {
                 sessionRepository.save(session);
             }
         }
@@ -463,7 +467,7 @@ public class MediaStreamService {
     @Scheduled(fixedRate = 60000) // Every 1 minute
     @Transactional
     public void cleanupStaleSessions() {
-        LocalDateTime cutoff = LocalDateTime.now().minus(STALE_SESSION_TIMEOUT);
+        LocalDateTime cutoff = LocalDateTime.now().minus(staleSessionTimeout);
 
         List<MediaStreamSession> staleSessions = sessionRepository.findByStatus(StreamStatus.ACTIVE)
                 .stream()

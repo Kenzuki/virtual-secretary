@@ -20,10 +20,14 @@ import java.util.concurrent.TimeUnit;
 public class AudioBufferManager {
 
     private static final Logger logger = LoggerFactory.getLogger(AudioBufferManager.class);
-    private static final int MAX_BUFFER_SIZE = 1000;
 
+    private final int bufferCapacity;
     private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> incomingBuffers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> outgoingBuffers = new ConcurrentHashMap<>();
+
+    public AudioBufferManager(VoicePipelineProperties props) {
+        this.bufferCapacity = props.audioBufferCapacity();
+    }
 
     /**
      * Creates buffers for a new stream session.
@@ -32,8 +36,8 @@ public class AudioBufferManager {
      */
     public void createBuffers(String streamSid) {
         logger.debug("Creating buffers for stream {}", streamSid);
-        incomingBuffers.put(streamSid, new LinkedBlockingQueue<>(MAX_BUFFER_SIZE));
-        outgoingBuffers.put(streamSid, new LinkedBlockingQueue<>(MAX_BUFFER_SIZE));
+        incomingBuffers.put(streamSid, new LinkedBlockingQueue<>(bufferCapacity));
+        outgoingBuffers.put(streamSid, new LinkedBlockingQueue<>(bufferCapacity));
     }
 
     /**

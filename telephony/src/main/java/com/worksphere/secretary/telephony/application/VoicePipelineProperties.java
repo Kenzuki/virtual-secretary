@@ -118,7 +118,27 @@ public record VoicePipelineProperties(
         // Message to send when ending call due to extended silence.
         @NotBlank
         @DefaultValue("Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.")
-        String extendedSilenceGoodbyeMessage
+        String extendedSilenceGoodbyeMessage,
+
+        // Audio buffer capacity per stream (incoming and outgoing queues).
+        @Min(1)
+        @DefaultValue("1000")
+        int audioBufferCapacity,
+
+        // Duration (minutes) after which an inactive media stream session is considered stale.
+        @Min(1)
+        @DefaultValue("5")
+        int staleSessionTimeoutMinutes,
+
+        // How often (milliseconds) Prometheus metrics are refreshed from orchestrator state.
+        @Min(100)
+        @DefaultValue("5000")
+        long metricsExportIntervalMs,
+
+        // How often (number of audio chunks) session state is flushed to the database.
+        @Min(1)
+        @DefaultValue("100")
+        int chunkPersistenceBatchSize
 
 ) {
     public VoicePipelineProperties {
@@ -178,7 +198,11 @@ public record VoicePipelineProperties(
                 true,
                 "Czy jesteś tam? Czy mogę jeszcze w czymś pomóc?",
                 "Przepraszam, osiągnęliśmy maksymalny czas rozmowy. Czy mogę Cię połączyć z konsultantem?",
-                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt."
+                "Nie otrzymuję odpowiedzi. Kończę połączenie. Dziękuję za kontakt.",
+                1000,
+                5,
+                5000L,
+                100
         );
     }
 }
