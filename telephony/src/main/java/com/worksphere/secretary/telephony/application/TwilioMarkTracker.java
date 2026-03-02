@@ -32,7 +32,7 @@ public class TwilioMarkTracker {
     }
 
     public boolean awaitMark(String markName, long timeoutMs) {
-        CompletableFuture<Void> future = pendingMarks.get(markName);
+        CompletableFuture<Void> future = pendingMarks.remove(markName); // atomic remove eliminates TOCTOU
         if (future == null) {
             return false;
         }
@@ -40,13 +40,12 @@ public class TwilioMarkTracker {
             future.get(timeoutMs, TimeUnit.MILLISECONDS);
             return true;
         } catch (Exception e) {
-            pendingMarks.remove(markName);
             return false;
         }
     }
 
     /** Called by MediaStreamService.handleStop() to clean up stale futures for a stream. */
     public void cleanupForStream(String streamSid) {
-        pendingMarks.keySet().removeIf(k -> k.startsWith(streamSid));
+        pendingMarks.keySet().removeIf(k -> k.startsWith(streamSid + "-"));
     }
 }
