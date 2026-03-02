@@ -17,8 +17,23 @@ public record AgentCliSTTProperties(
         @NotBlank String baseUrl,
         String language,
         @NotNull Duration stopDrainTimeout,
-        @NotNull Duration connectTimeout
+        @NotNull Duration connectTimeout,
+        @NotNull SilenceDetection silenceDetection
 ) {
+    public record SilenceDetection(
+            int silenceThresholdMs,
+            int minUtteranceDurationMs,
+            int maxBufferDurationMs,
+            int silenceAmplitudeThreshold
+    ) {
+        public SilenceDetection {
+            if (silenceThresholdMs <= 0) silenceThresholdMs = 700;
+            if (minUtteranceDurationMs <= 0) minUtteranceDurationMs = 300;
+            if (maxBufferDurationMs <= 0) maxBufferDurationMs = 15000;
+            if (silenceAmplitudeThreshold <= 0) silenceAmplitudeThreshold = 200;
+        }
+    }
+
     /**
      * Returns the full WebSocket endpoint URL, normalising http→ws scheme.
      */

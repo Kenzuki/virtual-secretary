@@ -21,10 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,25 +29,25 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("AgentCliStreamingSpeechToTextService - WebSocket streaming STT")
+@DisplayName("AgentCliStreamingSpeechToTextService - silence detection + EOS")
 class AgentCliStreamingSpeechToTextServiceTest {
 
     @Mock
     private WebSocket mockWebSocket;
 
-    private WebSocket.Listener capturedListener;
+    private final List<WebSocket.Listener> capturedListeners = new CopyOnWriteArrayList<>();
     private AgentCliStreamingSpeechToTextService service;
 
     private static final String STREAM_SID = "MZ-test-stream-123";
     private static final UUID CALL_ID = UUID.randomUUID();
 
-    // Default props with short drain timeout for most tests
+    private static final AgentCliSTTProperties.SilenceDetection SILENCE_DETECTION =
+            new AgentCliSTTProperties.SilenceDetection(700, 300, 15000, 200);
+
     private static final AgentCliSTTProperties DEFAULT_PROPS = new AgentCliSTTProperties(
-            "ws://localhost:8765", "pl", Duration.ofSeconds(2), Duration.ofSeconds(5));
+            "ws://localhost:8765", "pl", Duration.ofSeconds(2), Duration.ofSeconds(5), SILENCE_DETECTION);
 
     @BeforeEach
     void setUp() {
@@ -63,34 +60,67 @@ class AgentCliStreamingSpeechToTextServiceTest {
     }
 
     private AgentCliStreamingSpeechToTextService buildService(AgentCliSTTProperties props) {
-        AgentCliStreamingSpeechToTextService.WebSocketFactory factory = (uri, listener) -> {
-            capturedListener = listener;
+        capturedListeners.clear();
+        AgentCliStreamingSpeechToTextService.WebSocketFactory factory = (_, listener) -> {
+            capturedListeners.add(listener);
+            // Simulate agent-cli sending a final transcript after receiving EOS
+            simulateFinalTranscript(listener);
             return CompletableFuture.completedFuture(mockWebSocket);
         };
         return new AgentCliStreamingSpeechToTextService(
                 props, new MulawToWavConverter(), new ObjectMapper(), factory);
     }
 
+    private void simulateFinalTranscript(WebSocket.Listener listener) {
+        // Will be called when WS connects; we hook into sendBinary to detect EOS
+        // For most tests, we simulate the response via the listener directly
+    }
+
+    private AgentCliStreamingSpeechToTextService buildServiceWithTranscript(String transcriptText) {
+        capturedListeners.clear();
+        AgentCliStreamingSpeechToTextService.WebSocketFactory factory = (_, listener) -> {
+            capturedListeners.add(listener);
+            // When sendBinary is called with EOS, trigger a final transcript
+            lenient().when(mockWebSocket.sendBinary(any(ByteBuffer.class), anyBoolean())).thenAnswer(inv -> {
+                ByteBuffer buf = inv.getArgument(0);
+                byte[] bytes = new byte[buf.remaining()];
+                buf.get(bytes);
+                if (isEos(bytes)) {
+                    // Send final transcript response
+                    String json = "{\"type\":\"transcript\",\"text\":\"" + transcriptText + "\",\"is_final\":true}";
+                    listener.onText(mockWebSocket, json, true);
+                }
+                return CompletableFuture.completedFuture(mockWebSocket);
+            });
+            return CompletableFuture.completedFuture(mockWebSocket);
+        };
+        return new AgentCliStreamingSpeechToTextService(
+                DEFAULT_PROPS, new MulawToWavConverter(), new ObjectMapper(), factory);
+    }
+
+    private static boolean isEos(byte[] bytes) {
+        return bytes.length == 3 && bytes[0] == 0x45 && bytes[1] == 0x4F && bytes[2] == 0x53;
+    }
+
     // ------------------------------------------------------------------ //
-    // 1. Connect success
+    // 1. Session start
     // ------------------------------------------------------------------ //
 
     @Test
-    @DisplayName("startSession should return success and store session")
+    @DisplayName("startSession should return success and create buffer")
     void startSession_success() {
         Result<Void> result = service.startSession(STREAM_SID, CALL_ID);
 
         assertThat(result.isSuccess()).isTrue();
-        assertThat(capturedListener).isNotNull();
     }
 
     // ------------------------------------------------------------------ //
-    // 2. Audio chunk binary send
+    // 2. processAudioChunk buffers audio (does NOT immediately send WS frames)
     // ------------------------------------------------------------------ //
 
     @Test
-    @DisplayName("processAudioChunk should convert mu-law and send binary frame")
-    void processAudioChunk_sendsBinaryPcm16() {
+    @DisplayName("processAudioChunk should buffer audio without sending WebSocket frames")
+    void processAudioChunk_buffersWithoutSendingWs() {
         service.startSession(STREAM_SID, CALL_ID);
 
         byte[] mulaw = mulawSilence(160);
@@ -98,8 +128,8 @@ class AgentCliStreamingSpeechToTextServiceTest {
         Result<Void> result = service.processAudioChunk(chunk);
 
         assertThat(result.isSuccess()).isTrue();
-        // PCM16 at 16kHz = 2x samples x 2 bytes = 160*2*2 = 640 bytes
-        verify(mockWebSocket).sendBinary(any(ByteBuffer.class), anyBoolean());
+        // No WebSocket connect or send should happen (audio is buffered, not sent)
+        assertThat(capturedListeners).isEmpty();
     }
 
     // ------------------------------------------------------------------ //
@@ -119,153 +149,169 @@ class AgentCliStreamingSpeechToTextServiceTest {
     }
 
     // ------------------------------------------------------------------ //
-    // 4. Final transcript callback
+    // 4. EOS signal is exactly {0x45, 0x4F, 0x53}
     // ------------------------------------------------------------------ //
 
     @Test
-    @DisplayName("onTranscriptSegment callback should be invoked on is_final=true message")
-    void finalMessage_firesCallback() {
-        service.startSession(STREAM_SID, CALL_ID);
+    @DisplayName("EOS_SIGNAL should be exactly the 3 bytes: 0x45 0x4F 0x53")
+    void eosSignal_correctBytes() {
+        assertThat(AgentCliStreamingSpeechToTextService.EOS_SIGNAL)
+                .hasSize(3)
+                .containsExactly((byte) 0x45, (byte) 0x4F, (byte) 0x53);
+    }
+
+    // ------------------------------------------------------------------ //
+    // 5. Utterance detection triggers WS connect + audio + EOS + transcript callback
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("Detected utterance should connect WS, send audio + EOS, and fire transcript callback")
+    void utteranceDetected_sendsAudioAndEos_firesCallback() {
+        AgentCliStreamingSpeechToTextService svc = buildServiceWithTranscript("Dzień dobry");
+        svc.startSession(STREAM_SID, CALL_ID);
 
         List<TranscriptSegment> received = new ArrayList<>();
-        service.onTranscriptSegment(STREAM_SID, received::add);
+        svc.onTranscriptSegment(STREAM_SID, received::add);
 
-        capturedListener.onText(mockWebSocket,
-                "{\"type\":\"transcript\",\"text\":\"Dzień dobry\",\"is_final\":true}", true);
+        Instant now = Instant.now();
 
+        // Send speech chunks (loud audio) for 400ms (> minUtteranceDurationMs=300)
+        for (int i = 0; i < 20; i++) { // 20 * 20ms = 400ms
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, i + 1,
+                    mulawSpeech(160), now.plusMillis(i * 20L)));
+        }
+
+        // Send silence chunks for 800ms (> silenceThresholdMs=700)
+        for (int i = 0; i < 40; i++) { // 40 * 20ms = 800ms
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, 21 + i,
+                    mulawSilence(160), now.plusMillis(400 + i * 20L)));
+        }
+
+        // Utterance should have been detected, WS connected, EOS sent, callback fired
+        assertThat(capturedListeners).hasSize(1);
         assertThat(received).hasSize(1);
         assertThat(received.getFirst().text()).isEqualTo("Dzień dobry");
         assertThat(received.getFirst().isFinal()).isTrue();
     }
 
     // ------------------------------------------------------------------ //
-    // 5. Interim transcript callback
+    // 6. stopSession flushes remaining audio + sends EOS
     // ------------------------------------------------------------------ //
 
     @Test
-    @DisplayName("onTranscriptSegment callback should be invoked on is_final=false message, text not accumulated")
-    void interimMessage_firesCallbackButNotAccumulated() {
+    @DisplayName("stopSession should flush remaining buffered audio and transcribe it")
+    void stopSession_flushesRemainingAudio() {
+        AgentCliStreamingSpeechToTextService svc = buildServiceWithTranscript("Do widzenia");
+        svc.startSession(STREAM_SID, CALL_ID);
+        svc.onTranscriptSegment(STREAM_SID, _ -> {});
+
+        Instant now = Instant.now();
+
+        // Send speech chunks but no silence (utterance not complete)
+        for (int i = 0; i < 20; i++) {
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, i + 1,
+                    mulawSpeech(160), now.plusMillis(i * 20L)));
+        }
+
+        // Utterance is NOT yet detected (no silence after speech)
+        assertThat(capturedListeners).isEmpty();
+
+        // stopSession should flush and transcribe
+        Result<String> result = svc.stopSession(STREAM_SID);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).hasValue("Do widzenia");
+        assertThat(capturedListeners).hasSize(1); // WS was opened for flush
+    }
+
+    // ------------------------------------------------------------------ //
+    // 7. stopSession with no audio returns empty transcript
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("stopSession with no audio should return empty transcript")
+    void stopSession_noAudio_returnsEmpty() {
+        service.startSession(STREAM_SID, CALL_ID);
+
+        Result<String> result = service.stopSession(STREAM_SID);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).hasValue("");
+    }
+
+    // ------------------------------------------------------------------ //
+    // 8. stopSession for unknown session returns empty
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("stopSession for unknown session should return success with empty transcript")
+    void stopSession_unknownSession_returnsEmpty() {
+        Result<String> result = service.stopSession("no-such-stream");
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getValue()).hasValue("");
+    }
+
+    // ------------------------------------------------------------------ //
+    // 9. Multiple utterances each open a new WebSocket
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("Multiple utterances should each open a separate WebSocket connection")
+    void multipleUtterances_eachOpenNewWebSocket() {
+        AgentCliStreamingSpeechToTextService svc = buildServiceWithTranscript("Cześć");
+        svc.startSession(STREAM_SID, CALL_ID);
+
+        List<TranscriptSegment> received = new ArrayList<>();
+        svc.onTranscriptSegment(STREAM_SID, received::add);
+
+        Instant now = Instant.now();
+
+        // First utterance: speech + silence
+        for (int i = 0; i < 20; i++) {
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, i + 1,
+                    mulawSpeech(160), now.plusMillis(i * 20L)));
+        }
+        for (int i = 0; i < 40; i++) {
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, 21 + i,
+                    mulawSilence(160), now.plusMillis(400 + i * 20L)));
+        }
+
+        // Second utterance: speech + silence
+        Instant now2 = now.plusMillis(2000);
+        for (int i = 0; i < 20; i++) {
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, 61 + i,
+                    mulawSpeech(160), now2.plusMillis(i * 20L)));
+        }
+        for (int i = 0; i < 40; i++) {
+            svc.processAudioChunk(new AudioChunk(STREAM_SID, 81 + i,
+                    mulawSilence(160), now2.plusMillis(400 + i * 20L)));
+        }
+
+        assertThat(capturedListeners).hasSize(2);
+        assertThat(received).hasSize(2);
+    }
+
+    // ------------------------------------------------------------------ //
+    // 10. Silence-only audio does not trigger transcription
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("Silence-only audio should not trigger any WebSocket connection or transcription")
+    void silenceOnly_noTranscription() {
         service.startSession(STREAM_SID, CALL_ID);
 
         List<TranscriptSegment> received = new ArrayList<>();
         service.onTranscriptSegment(STREAM_SID, received::add);
 
-        capturedListener.onText(mockWebSocket,
-                "{\"type\":\"transcript\",\"text\":\"Dzień\",\"is_final\":false}", true);
-
-        assertThat(received).hasSize(1);
-        assertThat(received.getFirst().isFinal()).isFalse();
-
-        // Interim text must NOT be in the final accumulated transcript
-        when(mockWebSocket.sendClose(anyInt(), anyString())).thenAnswer(inv -> {
-            capturedListener.onClose(mockWebSocket, WebSocket.NORMAL_CLOSURE, "done");
-            return CompletableFuture.completedFuture(mockWebSocket);
-        });
-        Result<String> stopResult = service.stopSession(STREAM_SID);
-        assertThat(stopResult.getValue()).hasValue("");
-    }
-
-    // ------------------------------------------------------------------ //
-    // 6. stopSession — sends close frame and returns accumulated transcript
-    // ------------------------------------------------------------------ //
-
-    @Test
-    @DisplayName("stopSession should send WS close frame and return accumulated final transcript")
-    void stopSession_sendsCloseAndReturnsTranscript() {
-        service.startSession(STREAM_SID, CALL_ID);
-        service.onTranscriptSegment(STREAM_SID, _ -> {});
-
-        // Inject two final segments
-        capturedListener.onText(mockWebSocket,
-                "{\"text\":\"Dobry\",\"is_final\":true}", true);
-        capturedListener.onText(mockWebSocket,
-                "{\"text\":\"wieczór\",\"is_final\":true}", true);
-
-        // sendClose triggers onClose immediately
-        when(mockWebSocket.sendClose(anyInt(), anyString())).thenAnswer(inv -> {
-            capturedListener.onClose(mockWebSocket, WebSocket.NORMAL_CLOSURE, "done");
-            return CompletableFuture.completedFuture(mockWebSocket);
-        });
-
-        Result<String> result = service.stopSession(STREAM_SID);
-
-        assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getValue()).hasValueSatisfying(t ->
-                assertThat(t).contains("Dobry").contains("wieczór"));
-        verify(mockWebSocket).sendClose(WebSocket.NORMAL_CLOSURE, "done");
-    }
-
-    // ------------------------------------------------------------------ //
-    // 7. Drain latch resolved on close
-    // ------------------------------------------------------------------ //
-
-    @Test
-    @DisplayName("onClose should unblock stopSession drain wait")
-    void drainLatch_resolvedOnClose() throws Exception {
-        service.startSession(STREAM_SID, CALL_ID);
-
-        capturedListener.onText(mockWebSocket,
-                "{\"text\":\"Cześć\",\"is_final\":true}", true);
-
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        Future<Result<String>> future = executor.submit(() -> service.stopSession(STREAM_SID));
-
-        // Simulate server closing the WebSocket after a short delay
-        Thread.sleep(50);
-        capturedListener.onClose(mockWebSocket, WebSocket.NORMAL_CLOSURE, "done");
-
-        Result<String> result = future.get(3, TimeUnit.SECONDS);
-        assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getValue()).hasValueSatisfying(t -> assertThat(t).contains("Cześć"));
-
-        executor.shutdown();
-    }
-
-    // ------------------------------------------------------------------ //
-    // 8. Drain timeout returns partial transcript
-    // ------------------------------------------------------------------ //
-
-    @Test
-    @DisplayName("stopSession should return partial transcript when drain times out")
-    void stopSession_drainTimeoutReturnsPartialTranscript() {
-        // Very short drain timeout — server never closes the socket
-        AgentCliSTTProperties shortDrain = new AgentCliSTTProperties(
-                "ws://localhost:8765", "pl", Duration.ofMillis(80), Duration.ofSeconds(5));
-        AgentCliStreamingSpeechToTextService svc = buildService(shortDrain);
-
-        svc.startSession(STREAM_SID, CALL_ID);
-        // Accumulate some transcript via final message
-        capturedListener.onText(mockWebSocket, "{\"text\":\"Partial\",\"is_final\":true}", true);
-
-        // sendClose stubs a future but does NOT call onClose — simulates unresponsive server
-        when(mockWebSocket.sendClose(anyInt(), anyString()))
-                .thenReturn(new CompletableFuture<>());
-
-        Result<String> result = svc.stopSession(STREAM_SID);   // waits ≤80ms then times out
-
-        assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getValue()).hasValue("Partial");
-    }
-
-    // ------------------------------------------------------------------ //
-    // 9. Error unblocks stopSession
-    // ------------------------------------------------------------------ //
-
-    @Test
-    @DisplayName("onError should unblock stopSession drain wait")
-    void stopSession_errorUnblocks() throws Exception {
-        service.startSession(STREAM_SID, CALL_ID);
-
-        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
-            Future<Result<String>> future = executor.submit(() -> service.stopSession(STREAM_SID));
-
-            Thread.sleep(50);
-            capturedListener.onError(mockWebSocket, new RuntimeException("simulated error"));
-
-            Result<String> result = future.get(3, TimeUnit.SECONDS);
-            // stopSession should complete (with empty transcript, not an error result)
-            assertThat(result.isSuccess()).isTrue();
+        Instant now = Instant.now();
+        for (int i = 0; i < 100; i++) {
+            service.processAudioChunk(new AudioChunk(STREAM_SID, i + 1,
+                    mulawSilence(160), now.plusMillis(i * 20L)));
         }
+
+        assertThat(capturedListeners).isEmpty();
+        assertThat(received).isEmpty();
     }
 
     // ------------------------------------------------------------------ //
@@ -276,6 +322,14 @@ class AgentCliStreamingSpeechToTextServiceTest {
     private static byte[] mulawSilence(int samples) {
         byte[] data = new byte[samples];
         java.util.Arrays.fill(data, (byte) 0xFF);
+        return data;
+    }
+
+    /** Generate mu-law "speech" bytes (values that decode to high amplitude). */
+    private static byte[] mulawSpeech(int samples) {
+        byte[] data = new byte[samples];
+        // 0x00 in mu-law decodes to a large negative value (~-32124), well above threshold
+        java.util.Arrays.fill(data, (byte) 0x00);
         return data;
     }
 }

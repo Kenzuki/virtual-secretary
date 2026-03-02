@@ -226,7 +226,7 @@ voice-pipeline:
 # Voice Processing Configuration
 voice:
   stt:
-    provider: ${STT_PROVIDER:whisper}
+    provider: ${STT_PROVIDER:agent-cli}
     whisper:
       base-url: ${WHISPER_STT_URL:http://localhost:8090}
       model: ${WHISPER_STT_MODEL:Systran/faster-whisper-tiny}
@@ -242,6 +242,11 @@ voice:
       language: ${AGENT_CLI_STT_LANGUAGE:pl}
       stop-drain-timeout: ${AGENT_CLI_DRAIN_TIMEOUT:2s}
       connect-timeout: ${AGENT_CLI_CONNECT_TIMEOUT:5s}
+      silence-detection:
+        silence-threshold-ms: 700
+        min-utterance-duration-ms: 300
+        max-buffer-duration-ms: 15000
+        silence-amplitude-threshold: 200
   tts:
     provider: ${TTS_PROVIDER:piper}
   async:
