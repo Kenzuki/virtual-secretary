@@ -115,7 +115,13 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
         Optional<List<byte[]>> cachedAudio = cache.get(text, session.voiceId(), properties.voiceSettings());
         if (cachedAudio.isPresent()) {
             logger.info("Cache HIT for TTS: streamSid={}, chunks={}", streamSid, cachedAudio.get().size());
-            bufferCachedAudio(streamSid, cachedAudio.get());
+            // Flag set before buffering to close the race window in MediaStreamService.handleMedia()
+            audioBufferManager.markSpeakingStart(streamSid);
+            try {
+                bufferCachedAudio(streamSid, cachedAudio.get());
+            } finally {
+                audioBufferManager.markSpeakingEnd(streamSid);
+            }
             return Result.success(null);
         }
 
@@ -131,7 +137,12 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
         List<String> chunks = chunkText(text);
 
         try {
-            // Send each chunk to WebSocket
+            // WebSocket path: no speaking flag is set here because audio arrives asynchronously
+            // via handleAudioChunk() after sendText() returns. There is a residual benign race
+            // window between sendText() and the first audio chunk arriving in handleAudioChunk(),
+            // during which hasSpeakingAudio() may return false. This is acceptable: the window
+            // is short (~network RTT) and the consequence is at most one incoming audio chunk
+            // captured during TTS playback.
             for (String chunk : chunks) {
                 webSocketClient.sendText(streamSid, chunk, properties.voiceSettings());
             }
@@ -241,11 +252,16 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
                 return Result.failure("REST TTS synthesis returned no audio data");
             }
 
-            // Buffer the audio
+            // Buffer the audio; flag wraps the operation to close the race window
             AtomicLong counter = sequenceCounters.computeIfAbsent(streamSid, _ -> new AtomicLong(0));
             long sequence = counter.getAndIncrement();
-            AudioChunk chunk = new AudioChunk(streamSid, sequence, audioData, Instant.now());
-            audioBufferManager.bufferOutgoing(chunk);
+            audioBufferManager.markSpeakingStart(streamSid);
+            try {
+                AudioChunk chunk = new AudioChunk(streamSid, sequence, audioData, Instant.now());
+                audioBufferManager.bufferOutgoing(chunk);
+            } finally {
+                audioBufferManager.markSpeakingEnd(streamSid);
+            }
 
             // Cache the result
             cache.put(text, session.voiceId(), properties.voiceSettings(), List.of(audioData));

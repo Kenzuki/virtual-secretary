@@ -71,7 +71,13 @@ public class PiperTextToSpeechService implements TextToSpeechService {
             byte[] mulawBytes = audioFormatConverter.wavToMulaw(wavBytes);
 
             // Split into chunks and buffer for Twilio playback
-            bufferMulawChunks(streamSid, mulawBytes, session.sequenceCounter());
+            // Flag is set before buffering to close the race window in MediaStreamService.handleMedia()
+            audioBufferManager.markSpeakingStart(streamSid);
+            try {
+                bufferMulawChunks(streamSid, mulawBytes, session.sequenceCounter());
+            } finally {
+                audioBufferManager.markSpeakingEnd(streamSid);
+            }
 
             logger.debug("Piper synthesis complete: streamSid={}, mulawBytes={}", streamSid, mulawBytes.length);
             return Result.success(null);

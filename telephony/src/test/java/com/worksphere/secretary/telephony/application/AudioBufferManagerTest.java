@@ -88,4 +88,48 @@ class AudioBufferManagerTest {
         assertEquals(1, stats.incomingSize());
         assertEquals(1, stats.outgoingSize());
     }
+
+    @Test
+    void shouldReturnTrueWhenSpeakingFlagSet() {
+        // When
+        bufferManager.markSpeakingStart(TEST_STREAM_SID);
+
+        // Then: flag alone (buffer empty) is sufficient
+        assertTrue(bufferManager.hasSpeakingAudio(TEST_STREAM_SID));
+    }
+
+    @Test
+    void shouldReturnFalseAfterSpeakingFlagCleared() {
+        // Given
+        bufferManager.markSpeakingStart(TEST_STREAM_SID);
+
+        // When
+        bufferManager.markSpeakingEnd(TEST_STREAM_SID);
+
+        // Then: flag cleared and buffer empty → false
+        assertFalse(bufferManager.hasSpeakingAudio(TEST_STREAM_SID));
+    }
+
+    @Test
+    void shouldReturnTrueWhenBufferNonEmptyRegardlessOfFlag() {
+        // Given: no markSpeakingStart called
+        byte[] audioData = new byte[]{1, 2, 3};
+        AudioChunk chunk = new AudioChunk(TEST_STREAM_SID, 1, audioData, java.time.Instant.now());
+        bufferManager.bufferOutgoing(chunk);
+
+        // Then: buffer non-empty → true even without flag
+        assertTrue(bufferManager.hasSpeakingAudio(TEST_STREAM_SID));
+    }
+
+    @Test
+    void shouldClearSpeakingFlagOnClearBuffers() {
+        // Given
+        bufferManager.markSpeakingStart(TEST_STREAM_SID);
+
+        // When
+        bufferManager.clearBuffers(TEST_STREAM_SID);
+
+        // Then: after clearBuffers the flag entry is removed → hasSpeakingAudio returns false
+        assertFalse(bufferManager.hasSpeakingAudio(TEST_STREAM_SID));
+    }
 }

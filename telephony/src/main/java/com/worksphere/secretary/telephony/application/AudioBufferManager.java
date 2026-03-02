@@ -11,6 +11,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Thread-safe manager for audio buffers.
@@ -24,6 +25,7 @@ public class AudioBufferManager {
     private final int bufferCapacity;
     private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> incomingBuffers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, BlockingQueue<AudioChunk>> outgoingBuffers = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, AtomicBoolean> speakingFlags = new ConcurrentHashMap<>();
 
     public AudioBufferManager(VoicePipelineProperties props) {
         this.bufferCapacity = props.audioBufferCapacity();
@@ -38,6 +40,7 @@ public class AudioBufferManager {
         logger.debug("Creating buffers for stream {}", streamSid);
         incomingBuffers.put(streamSid, new LinkedBlockingQueue<>(bufferCapacity));
         outgoingBuffers.put(streamSid, new LinkedBlockingQueue<>(bufferCapacity));
+        speakingFlags.put(streamSid, new AtomicBoolean(false));
     }
 
     /**
@@ -106,13 +109,44 @@ public class AudioBufferManager {
     }
 
     /**
-     * Returns true if there is outgoing (TTS) audio currently queued for this stream.
-     * Used to suppress incoming audio buffering while the system is speaking.
+     * Marks the start of TTS audio output for a stream.
+     * Must be called before buffering outgoing audio to close the race window
+     * between the check and the buffer operation in handleMedia().
      *
      * @param streamSid The stream SID
-     * @return true if the outgoing buffer is non-empty
+     */
+    public void markSpeakingStart(String streamSid) {
+        speakingFlags.computeIfAbsent(streamSid, _ -> new AtomicBoolean()).set(true);
+    }
+
+    /**
+     * Marks the end of TTS audio output for a stream.
+     * Must be called in a finally block after buffering completes.
+     *
+     * @param streamSid The stream SID
+     */
+    public void markSpeakingEnd(String streamSid) {
+        AtomicBoolean flag = speakingFlags.get(streamSid);
+        if (flag != null) {
+            flag.set(false);
+        } else {
+            logger.warn("markSpeakingEnd called for unknown stream {}", streamSid);
+        }
+    }
+
+    /**
+     * Returns true if the system is currently producing TTS audio for this stream.
+     * Checks the explicit speaking flag first (set before buffering starts), then
+     * falls back to buffer non-emptiness as a belt-and-suspenders check.
+     *
+     * @param streamSid The stream SID
+     * @return true if speaking flag is set or the outgoing buffer is non-empty
      */
     public boolean hasSpeakingAudio(String streamSid) {
+        AtomicBoolean flag = speakingFlags.get(streamSid);
+        if (flag != null && flag.get()) {
+            return true;
+        }
         BlockingQueue<AudioChunk> outgoing = outgoingBuffers.get(streamSid);
         return outgoing != null && !outgoing.isEmpty();
     }
@@ -150,6 +184,8 @@ public class AudioBufferManager {
         if (outgoing != null) {
             outgoing.clear();
         }
+
+        speakingFlags.remove(streamSid);
     }
 
     /**
