@@ -528,6 +528,7 @@ class CreateBookingActionTest {
         UUID existingId = UUID.randomUUID();
         when(mockAppointment.getId()).thenReturn(existingId);
         when(mockAppointment.getStatus()).thenReturn(AppointmentStatus.CONFIRMED);
+        when(mockAppointment.isActive()).thenReturn(true);
         when(bookingService.findAppointmentsBySourceCall(
                 eq(tenantId.value()), eq(conversation.getId().toString())))
             .thenReturn(List.of(mockAppointment));

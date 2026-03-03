@@ -19,8 +19,6 @@ import com.worksphere.secretary.domain.core.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
-
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -123,14 +121,9 @@ public class CreateBookingAction implements Action<Appointment> {
             String sourceCallId = context.conversation().getId().toString();
             List<Appointment> existing = bookingService.findAppointmentsBySourceCall(
                 context.tenantId().value(), sourceCallId);
-            if (existing.stream().anyMatch(a ->
-                    a.getStatus() == AppointmentStatus.SCHEDULED ||
-                    a.getStatus() == AppointmentStatus.CONFIRMED  ||
-                    a.getStatus() == AppointmentStatus.RESCHEDULED)) {
+            if (existing.stream().anyMatch(Appointment::isActive)) {
                 Appointment existingAppt = existing.stream()
-                    .filter(a -> a.getStatus() == AppointmentStatus.SCHEDULED ||
-                                 a.getStatus() == AppointmentStatus.CONFIRMED  ||
-                                 a.getStatus() == AppointmentStatus.RESCHEDULED)
+                    .filter(Appointment::isActive)
                     .findFirst().orElseThrow();
                 logger.info("Idempotency: booking already exists for conversation {}, returning existing: {}",
                     sourceCallId, existingAppt.getId());
