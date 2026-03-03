@@ -165,7 +165,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Very short conversation - immediate goodbye")
-    void testVeryShortConversation() {
+    void shouldHandleVeryShortConversationWithImmediateGoodbye() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -208,7 +208,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Very long conversation near timeout threshold")
-    void testVeryLongConversationNearTimeout() throws InterruptedException {
+    void shouldHandleVeryLongConversationNearTimeoutThreshold() throws InterruptedException {
         // Configure short timeout for testing (6 seconds)
         properties = new VoicePipelineProperties(
                 0.6,
@@ -319,7 +319,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Rapid consecutive user responses")
-    void testRapidConsecutiveResponses() {
+    void shouldHandleRapidConsecutiveUserResponses() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -365,7 +365,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: All services fail simultaneously")
-    void testAllServicesFailSimultaneously() {
+    void shouldHandleAllServicesFailingSimultaneously() {
         // Configure all services to fail
         reset(speechSynthesisService, twilioTTSFallbackService, conversationService);
 
@@ -427,7 +427,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Exact threshold boundary - 3rd error triggers escalation")
-    void testExactThresholdBoundary() {
+    void shouldEscalateOnThirdConsecutiveError() {
         // Configure LLM to fail exactly 3 times
         reset(conversationService);
         when(conversationService.startConversation(any(), any()))
@@ -458,7 +458,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Recovery at threshold - error then success")
-    void testRecoveryAtThreshold() {
+    void shouldRecoverAfterErrorAtThreshold() {
         // Configure LLM: fail 2 times, then succeed
         reset(conversationService);
         when(conversationService.startConversation(any(), any()))
@@ -510,7 +510,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Extended silence during active conversation")
-    void testExtendedSilenceDuringConversation() throws InterruptedException {
+    void shouldHandleExtendedSilenceDuringActiveConversation() throws InterruptedException {
         // Configure short silence timeouts for testing
         properties = new VoicePipelineProperties(
                 0.6,
@@ -613,7 +613,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Confidence at exact threshold boundary")
-    void testConfidenceAtExactThreshold() {
+    void shouldHandleConfidenceAtExactThresholdBoundary() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -671,7 +671,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Pipeline cleanup with active errors")
-    void testPipelineCleanupWithActiveErrors() {
+    void shouldCleanUpPipelineWhenActiveErrorsExist() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -697,7 +697,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Context switching - FAQ during booking flow preserves booking state")
-    void testContextSwitching_FAQDuringBooking() {
+    void shouldPreserveBookingStateWhenContextSwitchesToFAQ() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -776,7 +776,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Action failure - booking service down, graceful handling")
-    void testActionFailure_BookingServiceDown() {
+    void shouldHandleBookingServiceDownGracefully() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -828,7 +828,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Ambiguous input requires multi-turn clarification")
-    void testAmbiguousInput_MultipleInterpretations() {
+    void shouldRequestClarificationForAmbiguousInput() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -908,7 +908,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Partial LLM response handled gracefully")
-    void testPartialLLMResponse_Recovery() {
+    void shouldRecoverFromPartialLLMResponse() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());
@@ -962,7 +962,7 @@ class EdgeCaseE2ETest {
 
     @Test
     @DisplayName("Edge Case: Very low confidence on critical slot triggers escalation after retries")
-    void testVeryLowConfidence_CriticalSlot() {
+    void shouldEscalateAfterRetriesOnVeryLowConfidenceCriticalSlot() {
         // Initialize
         orchestrator.initializePipeline(streamSid, testCall.getId());
         orchestrator.sendInitialGreeting(streamSid, tenantId, conversation.getId());

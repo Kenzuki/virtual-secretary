@@ -26,7 +26,7 @@ class AudioFormatConverterTest {
 
     @Test
     @DisplayName("Converts PCM 16-bit 22050Hz mono WAV to mulaw 8kHz")
-    void testConvertPcm22050ToMulaw() throws Exception {
+    void shouldConvertPcm22050ToMulaw() throws Exception {
         byte[] wavBytes = generateWavBytes(22050.0f, 16, 1);
 
         byte[] mulawBytes = converter.wavToMulaw(wavBytes);
@@ -39,7 +39,7 @@ class AudioFormatConverterTest {
 
     @Test
     @DisplayName("Converts PCM 16-bit 16000Hz mono WAV to mulaw 8kHz")
-    void testConvertPcm16000ToMulaw() throws Exception {
+    void shouldConvertPcm16000ToMulaw() throws Exception {
         byte[] wavBytes = generateWavBytes(16000.0f, 16, 1);
 
         byte[] mulawBytes = converter.wavToMulaw(wavBytes);
@@ -49,7 +49,7 @@ class AudioFormatConverterTest {
 
     @Test
     @DisplayName("Converts PCM 16-bit 8000Hz mono WAV to mulaw (no resampling needed)")
-    void testConvertPcm8000ToMulaw() throws Exception {
+    void shouldConvertPcm8000ToMulaw() throws Exception {
         byte[] wavBytes = generateWavBytes(8000.0f, 16, 1);
 
         byte[] mulawBytes = converter.wavToMulaw(wavBytes);
@@ -61,7 +61,7 @@ class AudioFormatConverterTest {
 
     @Test
     @DisplayName("Throws AudioConversionException for invalid WAV data")
-    void testInvalidWavData() {
+    void shouldThrowAudioConversionExceptionForInvalidWavData() {
         byte[] invalidData = "not a wav file".getBytes();
 
         assertThatThrownBy(() -> converter.wavToMulaw(invalidData))
@@ -70,7 +70,7 @@ class AudioFormatConverterTest {
 
     @Test
     @DisplayName("Output is 8-bit mulaw encoded data with expected size ratio")
-    void testOutputIsValidMulaw() throws Exception {
+    void shouldProduceMulawEncodedOutputWithExpectedSizeRatio() throws Exception {
         byte[] wavBytes = generateWavBytes(16000.0f, 16, 1);
 
         byte[] mulawBytes = converter.wavToMulaw(wavBytes);

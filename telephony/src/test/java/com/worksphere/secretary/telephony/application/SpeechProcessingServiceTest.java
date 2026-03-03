@@ -44,7 +44,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void finalizeForSession_shouldComputeAverageConfidenceFromFinalSegments() {
+    void shouldComputeAverageConfidenceFromFinalSegmentsOnFinalize() {
         // Given
         MediaStreamSession session = MediaStreamSession.start(CALL_ID, STREAM_SID, "CA-twilio-sid");
         when(sessionRepository.findByStreamSid(STREAM_SID)).thenReturn(Optional.of(session));
@@ -68,7 +68,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void finalizeForSession_shouldIgnoreInterimSegmentsForConfidence() {
+    void shouldIgnoreInterimSegmentsForConfidenceOnFinalize() {
         // Given
         MediaStreamSession session = MediaStreamSession.start(CALL_ID, STREAM_SID, "CA-twilio-sid");
         when(sessionRepository.findByStreamSid(STREAM_SID)).thenReturn(Optional.of(session));
@@ -90,7 +90,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void finalizeForSession_shouldUseZeroConfidenceWhenNoSegmentsProcessed() {
+    void shouldUseZeroConfidenceWhenNoSegmentsProcessedOnFinalize() {
         // Given
         MediaStreamSession session = MediaStreamSession.start(CALL_ID, STREAM_SID, "CA-twilio-sid");
         when(sessionRepository.findByStreamSid(STREAM_SID)).thenReturn(Optional.of(session));
@@ -108,7 +108,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void initializeForSession_shouldReturnFailureWhenStartSessionFails() {
+    void shouldReturnFailureWhenStartSessionFailsOnInitialize() {
         // Given
         when(speechToTextService.startSession(STREAM_SID, CALL_ID))
                 .thenReturn(Result.failure("STT service unavailable"));
@@ -123,7 +123,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void initializeForSession_shouldReturnSuccessAndRegisterCallback() {
+    void shouldReturnSuccessAndRegisterCallbackOnInitialize() {
         // Given
         when(speechToTextService.startSession(STREAM_SID, CALL_ID))
                 .thenReturn(Result.success(null));
@@ -137,7 +137,7 @@ class SpeechProcessingServiceTest {
     }
 
     @Test
-    void finalizeForSession_shouldReturnFailureWhenStopSessionFails() {
+    void shouldReturnFailureWhenStopSessionFailsOnFinalize() {
         // Given
         when(speechToTextService.stopSession(STREAM_SID))
                 .thenReturn(Result.failure("STT stop failed"));

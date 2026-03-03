@@ -154,7 +154,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Full escalation flow: transfer to number strategy with session persistence")
-    void testTransferToNumberFlow_Success() {
+    void shouldExecuteTransferToNumberFlowSuccessfully() {
         // Given: Call exists and tenant has transfer policy
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -191,7 +191,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation flow: voicemail strategy creates session with correct strategy")
-    void testVoicemailFlow_Success() {
+    void shouldExecuteVoicemailFlowSuccessfully() {
         // Given: Call exists and tenant has voicemail policy
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -222,7 +222,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation flow: take message strategy")
-    void testTakeMessageFlow_Success() {
+    void shouldExecuteTakeMessageFlowSuccessfully() {
         // Given: Call exists and tenant has take message policy
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -252,7 +252,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation flow: immediate hangup strategy")
-    void testImmediateHangupFlow_Success() {
+    void shouldExecuteImmediateHangupFlowSuccessfully() {
         // Given: Call exists and tenant has disabled escalation
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -282,7 +282,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation fails when call not found")
-    void testEscalation_CallNotFound() {
+    void shouldFailEscalationWhenCallNotFound() {
         // Given: Call does not exist
         UUID nonExistentCallId = UUID.randomUUID();
 
@@ -300,7 +300,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation fails when call belongs to different tenant")
-    void testEscalation_WrongTenant() {
+    void shouldFailEscalationWhenCallBelongsToDifferentTenant() {
         // Given: Call belongs to different tenant
         UUID otherTenantId = UUID.randomUUID();
         TenantConfiguration otherTenant = new TenantConfiguration(TenantId.of(otherTenantId), "Other Company");
@@ -323,7 +323,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation fails when call is already terminated")
-    void testEscalation_CallAlreadyTerminated() {
+    void shouldFailEscalationWhenCallIsAlreadyTerminated() {
         // Given: Call is already completed
         Call call = createTestCall(tenantId, CallStatus.COMPLETED);
         callRepository.save(call);
@@ -342,7 +342,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Escalation creates failed session when Twilio redirect fails")
-    void testEscalation_TwilioRedirectFailure() {
+    void shouldCreateFailedSessionWhenTwilioRedirectFails() {
         // Given: Call exists and tenant has transfer policy
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -375,7 +375,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Complete escalation session with recording URL")
-    void testCompleteEscalationSession_Success() {
+    void shouldCompleteEscalationSessionWithRecordingUrl() {
         // Given: Escalation session exists
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -406,7 +406,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Fail escalation session with reason")
-    void testFailEscalationSession_Success() {
+    void shouldFailEscalationSessionWithReason() {
         // Given: Escalation session exists
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -437,7 +437,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Get escalation session by call ID")
-    void testGetEscalationSessionByCallId() {
+    void shouldGetEscalationSessionByCallId() {
         // Given: Escalation session exists for a call
         Call call = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         callRepository.save(call);
@@ -461,7 +461,7 @@ class EscalationFlowIntegrationTest {
 
     @Test
     @DisplayName("Multiple escalations for different calls are tracked separately")
-    void testMultipleEscalations_DifferentCalls() {
+    void shouldTrackMultipleEscalationsForDifferentCallsSeparately() {
         // Given: Multiple calls
         Call call1 = createTestCall(tenantId, CallStatus.IN_PROGRESS);
         Call call2 = createTestCall(tenantId, CallStatus.IN_PROGRESS);

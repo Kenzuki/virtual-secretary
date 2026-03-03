@@ -43,7 +43,7 @@ class RecordingTokenServiceTest {
     }
 
     @Test
-    void generateAndValidate_roundTrip_returnsExpectedClaims() {
+    void shouldReturnExpectedClaimsOnRoundTrip() {
         // When
         String token = tokenService.generateToken(callId, tenantId, recordingSid);
         Claims claims = tokenService.validateAndExtract(token);
@@ -57,7 +57,7 @@ class RecordingTokenServiceTest {
     }
 
     @Test
-    void validateAndExtract_expiredToken_throwsRecordingTokenException() {
+    void shouldThrowRecordingTokenExceptionForExpiredToken() {
         // Build a token that expired 1 hour ago using the same key
         SecretKey key = Keys.hmacShaKeyFor(TEST_AUTH_TOKEN.getBytes(StandardCharsets.UTF_8));
         long twoHoursAgo = System.currentTimeMillis() - 7_200_000L;
@@ -77,7 +77,7 @@ class RecordingTokenServiceTest {
     }
 
     @Test
-    void validateAndExtract_tamperedSignature_throwsRecordingTokenException() {
+    void shouldThrowRecordingTokenExceptionForTamperedSignature() {
         String validToken = tokenService.generateToken(callId, tenantId, recordingSid);
 
         // Corrupt the signature segment (last part after the second dot)
@@ -90,21 +90,21 @@ class RecordingTokenServiceTest {
     }
 
     @Test
-    void validateAndExtract_nullToken_throwsRecordingTokenException() {
+    void shouldThrowRecordingTokenExceptionForNullToken() {
         assertThatThrownBy(() -> tokenService.validateAndExtract(null))
                 .isInstanceOf(RecordingTokenException.class)
                 .hasMessageContaining("missing");
     }
 
     @Test
-    void validateAndExtract_blankToken_throwsRecordingTokenException() {
+    void shouldThrowRecordingTokenExceptionForBlankToken() {
         assertThatThrownBy(() -> tokenService.validateAndExtract("  "))
                 .isInstanceOf(RecordingTokenException.class)
                 .hasMessageContaining("missing");
     }
 
     @Test
-    void validateAndExtract_tokenSignedWithDifferentKey_throwsRecordingTokenException() {
+    void shouldThrowRecordingTokenExceptionForTokenSignedWithDifferentKey() {
         // Token signed with a different secret
         SecretKey wrongKey = Keys.hmacShaKeyFor(
                 "completely-different-secret-key-x".getBytes(StandardCharsets.UTF_8));

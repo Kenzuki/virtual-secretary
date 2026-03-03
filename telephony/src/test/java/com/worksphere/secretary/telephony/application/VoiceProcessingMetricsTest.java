@@ -21,7 +21,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void constructor_shouldInitializeFields() {
+    void shouldInitializeFieldsInConstructor() {
         assertThat(metrics.getStreamSid()).isEqualTo(STREAM_SID);
         assertThat(metrics.getCallId()).isEqualTo(CALL_ID);
         assertThat(metrics.getCreatedAt()).isNotNull();
@@ -32,7 +32,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void recordSTTCompleted_shouldUpdateMetrics() throws InterruptedException {
+    void shouldUpdateMetricsWhenSTTCompleted() throws InterruptedException {
         // Given
         Instant start = Instant.now();
         Thread.sleep(10); // Small delay to ensure measurable latency
@@ -47,7 +47,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void recordLLMCompleted_shouldUpdateMetrics() throws InterruptedException {
+    void shouldUpdateMetricsWhenLLMCompleted() throws InterruptedException {
         // Given
         Instant start = Instant.now();
         Thread.sleep(10);
@@ -62,7 +62,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void recordTTSStarted_shouldUpdateMetrics() throws InterruptedException {
+    void shouldUpdateMetricsWhenTTSStarted() throws InterruptedException {
         // Given
         Instant start = Instant.now();
         Thread.sleep(10);
@@ -77,7 +77,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void recordPipelineCompleted_shouldUpdateMetricsAndMinMax() throws InterruptedException {
+    void shouldUpdateMetricsAndMinMaxWhenPipelineCompleted() throws InterruptedException {
         // Given
         Instant start1 = Instant.now();
         Thread.sleep(10);
@@ -106,7 +106,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void averageMetrics_shouldReturnZero_whenNoSamples() {
+    void shouldReturnZeroAverageMetricsWhenNoSamples() {
         assertThat(metrics.getAverageSTTLatencyMs()).isZero();
         assertThat(metrics.getAverageLLMLatencyMs()).isZero();
         assertThat(metrics.getAverageTTSLatencyMs()).isZero();
@@ -114,7 +114,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void averageMetrics_shouldCalculateCorrectly_withMultipleSamples() throws InterruptedException {
+    void shouldCalculateAverageMetricsCorrectlyWithMultipleSamples() throws InterruptedException {
         // Given - Record multiple STT completions
         for (int i = 0; i < 3; i++) {
             Instant start = Instant.now();
@@ -132,7 +132,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void getSummary_shouldReturnFormattedString() throws InterruptedException {
+    void shouldReturnFormattedSummaryString() throws InterruptedException {
         // Given
         Instant start = Instant.now();
         Thread.sleep(10);
@@ -157,7 +157,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void toString_shouldContainAllRelevantInformation() throws InterruptedException {
+    void shouldContainAllRelevantInformationInToString() throws InterruptedException {
         // Given
         Instant start = Instant.now();
         Thread.sleep(10);
@@ -174,7 +174,7 @@ class VoiceProcessingMetricsTest {
     }
 
     @Test
-    void minMaxTracking_shouldHandleEdgeCases() {
+    void shouldHandleEdgeCasesInMinMaxTracking() {
         // When - No pipeline completions
         long minBefore = metrics.getMinPipelineLatencyMs();
         long maxBefore = metrics.getMaxPipelineLatencyMs();
