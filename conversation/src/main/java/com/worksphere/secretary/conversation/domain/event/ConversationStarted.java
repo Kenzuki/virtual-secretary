@@ -1,6 +1,7 @@
 package com.worksphere.secretary.conversation.domain.event;
 
 import com.worksphere.secretary.domain.core.DomainEvent;
+import com.worksphere.secretary.conversation.infrastructure.logging.LogMasker;
 
 import java.util.UUID;
 
@@ -36,7 +37,7 @@ public class ConversationStarted extends DomainEvent {
         return "ConversationStarted{" +
                 "conversationId=" + conversationId +
                 ", tenantId=" + tenantId +
-                ", callerId='" + callerId + '\'' +
+                ", callerId='" + LogMasker.maskPhoneNumber(callerId) + '\'' +
                 ", occurredOn=" + getOccurredOn() +
                 '}';
     }

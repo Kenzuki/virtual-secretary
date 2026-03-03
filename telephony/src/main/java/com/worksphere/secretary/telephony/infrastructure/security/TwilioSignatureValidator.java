@@ -53,11 +53,12 @@ public class TwilioSignatureValidator {
 
         try {
             boolean isValid = requestValidator.validate(url, params, signature);
+            String urlForLogging = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
 
             if (!isValid) {
-                logger.warn("Invalid Twilio signature for URL: {}", url);
+                logger.warn("Invalid Twilio signature for URL: {}", urlForLogging);
             } else {
-                logger.debug("Valid Twilio signature for URL: {}", url);
+                logger.debug("Valid Twilio signature for URL: {}", urlForLogging);
             }
 
             return isValid;

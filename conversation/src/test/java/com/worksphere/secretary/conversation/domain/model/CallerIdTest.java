@@ -128,7 +128,7 @@ class CallerIdTest {
     @Test
     void shouldProduceCorrectStringRepresentation() {
         CallerId callerId = CallerId.of("+48123456789");
-        assertThat(callerId.toString()).isEqualTo("+48123456789");
+        assertThat(callerId.toString()).isEqualTo("***6789");
     }
 
     @Test

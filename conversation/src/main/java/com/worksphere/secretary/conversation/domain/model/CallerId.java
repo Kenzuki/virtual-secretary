@@ -203,7 +203,7 @@ public record CallerId(String identifier, CallerIdType type) {
 
     @Override
     public @NonNull String toString() {
-        return identifier;
+        return masked();
     }
 
     /**

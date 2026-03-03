@@ -2,6 +2,7 @@ package com.worksphere.secretary.telephony.domain.event;
 
 import com.worksphere.secretary.domain.core.DomainEvent;
 import com.worksphere.secretary.telephony.domain.model.CallDirection;
+import com.worksphere.secretary.telephony.infrastructure.logging.LogMasker;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -66,7 +67,7 @@ public class CallInitiated extends DomainEvent {
                 "callId=" + callId +
                 ", tenantId=" + tenantId +
                 ", twilioCallSid='" + twilioCallSid + '\'' +
-                ", callerId='" + callerId + '\'' +
+                ", callerId='" + LogMasker.maskPhoneNumber(callerId) + '\'' +
                 ", direction=" + direction +
                 ", timestamp=" + timestamp +
                 '}';
