@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -34,7 +35,8 @@ class DefaultConversationOrchestratorTest {
             slotFillingEngine,
             clarificationStrategy,
             slotValidator,
-            properties
+            properties,
+            ConversationMessageProperties.withDefaults()
         );
     }
 

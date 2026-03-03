@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.integration;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.booking.application.BookingApplicationService;
 import com.worksphere.secretary.booking.domain.model.Appointment;
 import com.worksphere.secretary.booking.domain.model.AppointmentStatus;
@@ -117,7 +118,8 @@ class ActionIntegrationTest {
 
         lookupFAQAction = new LookupFAQAction(
                 mockKnowledgeSearchService,
-                mockEmbeddingService
+                mockEmbeddingService,
+                ConversationMessageProperties.withDefaults()
         );
     }
 

@@ -21,8 +21,8 @@ public class OrchestratorConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ClarificationStrategy clarificationStrategy() {
-        return new DefaultClarificationStrategy();
+    public ClarificationStrategy clarificationStrategy(ConversationMessageProperties messages) {
+        return new DefaultClarificationStrategy(messages);
     }
 
     @Bean
@@ -31,13 +31,15 @@ public class OrchestratorConfiguration {
         SlotFillingEngine slotFillingEngine,
         ClarificationStrategy clarificationStrategy,
         SlotValidator slotValidator,
-        ConversationProperties conversationProperties
+        ConversationProperties conversationProperties,
+        ConversationMessageProperties messages
     ) {
         return new DefaultConversationOrchestrator(
             slotFillingEngine,
             clarificationStrategy,
             slotValidator,
-            conversationProperties
+            conversationProperties,
+            messages
         );
     }
 

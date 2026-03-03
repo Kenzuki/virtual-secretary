@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.action.impl;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
 import com.worksphere.secretary.conversation.domain.model.*;
@@ -39,7 +40,7 @@ class LookupFAQActionTest {
 
     @BeforeEach
     void setUp() {
-        action = new LookupFAQAction(knowledgeSearchService, embeddingService);
+        action = new LookupFAQAction(knowledgeSearchService, embeddingService, ConversationMessageProperties.withDefaults());
         tenantId = new TenantId(UUID.randomUUID());
         conversation = Conversation.start(tenantId.value(), CallerId.of("+1234567890"));
     }

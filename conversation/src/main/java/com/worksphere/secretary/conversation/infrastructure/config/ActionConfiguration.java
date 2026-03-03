@@ -3,6 +3,7 @@ package com.worksphere.secretary.conversation.infrastructure.config;
 import com.worksphere.secretary.booking.application.BookingApplicationService;
 import com.worksphere.secretary.booking.infrastructure.security.BlindIndexService;
 import com.worksphere.secretary.booking.repository.CustomerRepository;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.action.ActionExecutor;
 import com.worksphere.secretary.conversation.domain.action.impl.CheckAvailabilityAction;
 import com.worksphere.secretary.conversation.domain.action.impl.CreateBookingAction;
@@ -55,10 +56,11 @@ public class ActionConfiguration {
     @Bean
     public LookupFAQAction lookupFAQAction(
             KnowledgeSearchService knowledgeSearchService,
-            EmbeddingService embeddingService
+            EmbeddingService embeddingService,
+            ConversationMessageProperties messages
     ) {
         logger.info("Initializing LookupFAQAction");
-        return new LookupFAQAction(knowledgeSearchService, embeddingService);
+        return new LookupFAQAction(knowledgeSearchService, embeddingService, messages);
     }
 
     /**

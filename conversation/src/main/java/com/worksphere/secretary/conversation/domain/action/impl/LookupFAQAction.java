@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.action.impl;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.action.Action;
 import com.worksphere.secretary.conversation.domain.action.ActionContext;
 import com.worksphere.secretary.conversation.domain.action.ActionResult;
@@ -48,10 +49,12 @@ public class LookupFAQAction implements Action<String> {
 
     private final KnowledgeSearchService knowledgeSearchService;
     private final EmbeddingService embeddingService;
+    private final ConversationMessageProperties messages;
 
     public LookupFAQAction(
             KnowledgeSearchService knowledgeSearchService,
-            EmbeddingService embeddingService
+            EmbeddingService embeddingService,
+            ConversationMessageProperties messages
     ) {
         this.knowledgeSearchService = Objects.requireNonNull(
             knowledgeSearchService,
@@ -61,6 +64,7 @@ public class LookupFAQAction implements Action<String> {
             embeddingService,
             "EmbeddingService cannot be null"
         );
+        this.messages = Objects.requireNonNull(messages, "ConversationMessageProperties cannot be null");
     }
 
     @Override
@@ -77,7 +81,7 @@ public class LookupFAQAction implements Action<String> {
             String userQuery = extractUserQuery(context);
             if (userQuery == null || userQuery.isBlank()) {
                 logger.warn("No user query found in conversation context");
-                return ActionResult.failure("Nie udało mi się ustalić informacji, której potrzebujesz.");
+                return ActionResult.failure(messages.lookupNoQueryMessage());
             }
 
             logger.debug("Searching knowledge base with query: {}", userQuery);
@@ -120,10 +124,7 @@ public class LookupFAQAction implements Action<String> {
 
             if (textResults.isEmpty()) {
                 logger.info("No knowledge entries found for query: {}", userQuery);
-                return ActionResult.failure(
-                        "Nie udało mi się znaleźć odpowiedzi na Twoje pytanie." +
-                                " Czy chcesz porozmawiać z kimś z naszego zespołu?"
-                );
+                return ActionResult.failure(messages.lookupNoResultsMessage());
             }
 
             // Get the best match from text search
@@ -145,7 +146,7 @@ public class LookupFAQAction implements Action<String> {
 
         } catch (Exception e) {
             logger.error("Failed to lookup FAQ: {}", e.getMessage(), e);
-            return ActionResult.failure("Aktualnie mam problem z ustaleniem odpowiedzi na Twoje pytanie.");
+            return ActionResult.failure(messages.lookupErrorMessage());
         }
     }
 

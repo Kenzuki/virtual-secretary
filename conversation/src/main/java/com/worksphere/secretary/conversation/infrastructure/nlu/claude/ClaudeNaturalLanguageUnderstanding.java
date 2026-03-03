@@ -2,6 +2,7 @@ package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 
 import com.worksphere.secretary.conversation.application.TokenUsageService;
 import com.worksphere.secretary.conversation.config.ContextManagementProperties;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.infrastructure.logging.LogMasker;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -42,6 +43,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
     private final ClaudeContextTruncator contextTruncator;
     private final TokenUsageService tokenUsageService;
     private final ContextManagementProperties properties;
+    private final ConversationMessageProperties messages;
 
     public ClaudeNaturalLanguageUnderstanding(
             ChatModel chatModel,
@@ -51,7 +53,8 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
             ClaudeTokenCounter tokenCounter,
             ClaudeContextTruncator contextTruncator,
             TokenUsageService tokenUsageService,
-            ContextManagementProperties properties
+            ContextManagementProperties properties,
+            ConversationMessageProperties messages
     ) {
         this.chatModel = chatModel;
         this.promptBuilder = promptBuilder;
@@ -61,6 +64,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
         this.contextTruncator = contextTruncator;
         this.tokenUsageService = tokenUsageService;
         this.properties = properties;
+        this.messages = messages;
     }
 
     @Override
@@ -208,7 +212,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
                 Intent.of(IntentType.UNKNOWN),
                 Collections.emptyMap(),
                 Confidence.of(0.1),
-                "Przepraszam, wystąpił problem. Czy możesz powtórzyć?"
+                messages.nluApiFailureMessage()
         );
 
         return Result.success(fallback);

@@ -1,6 +1,7 @@
 package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.IntentType;
 import com.worksphere.secretary.conversation.domain.model.SuggestedAction;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -28,7 +29,7 @@ class ClaudeResponseParserTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         metrics = new ParsingMetrics();
-        parser = new ClaudeResponseParser(objectMapper, metrics);
+        parser = new ClaudeResponseParser(objectMapper, metrics, ConversationMessageProperties.withDefaults());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.integration;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.*;
@@ -34,8 +35,9 @@ class ConversationOrchestratorIntegrationTest {
     @BeforeEach
     void setUp() {
         // Real implementations
+        ConversationMessageProperties messages = ConversationMessageProperties.withDefaults();
         SlotFillingEngine slotFillingEngine = new DefaultSlotFillingEngine();
-        ClarificationStrategy clarificationStrategy = new DefaultClarificationStrategy();
+        ClarificationStrategy clarificationStrategy = new DefaultClarificationStrategy(messages);
         nlu = new StubNaturalLanguageUnderstanding();
 
         // Mock SlotValidator (would require real implementation in full integration test)
@@ -47,7 +49,8 @@ class ConversationOrchestratorIntegrationTest {
             slotFillingEngine,
             clarificationStrategy,
             slotValidator,
-            new ConversationProperties()
+            new ConversationProperties(),
+            messages
         );
 
         tenantId = TenantId.generate();

@@ -1,6 +1,7 @@
 package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
 import com.worksphere.secretary.conversation.infrastructure.nlu.claude.metrics.ParsingMetrics;
@@ -49,7 +50,7 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
         ObjectMapper objectMapper = new ObjectMapper();
         ClaudePromptBuilder promptBuilder = new ClaudePromptBuilder(objectMapper);
         ParsingMetrics metrics = new ParsingMetrics();
-        ClaudeResponseParser responseParser = new ClaudeResponseParser(objectMapper, metrics);
+        ClaudeResponseParser responseParser = new ClaudeResponseParser(objectMapper, metrics, ConversationMessageProperties.withDefaults());
         ClaudeTokenCounter tokenCounter = new ClaudeTokenCounter();
         com.worksphere.secretary.conversation.config.ContextManagementProperties properties =
                 new com.worksphere.secretary.conversation.config.ContextManagementProperties();
@@ -63,7 +64,8 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
                 tokenCounter,
                 truncator,
                 tokenUsageService,
-                properties
+                properties,
+                ConversationMessageProperties.withDefaults()
         );
 
         testTenantId = UUID.randomUUID();

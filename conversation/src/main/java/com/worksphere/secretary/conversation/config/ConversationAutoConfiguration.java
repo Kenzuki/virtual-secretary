@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.config;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -12,6 +13,7 @@ import java.time.Clock;
 @ComponentScan("com.worksphere.secretary.conversation")
 @EntityScan(basePackages = "com.worksphere.secretary.conversation.domain")
 @EnableJpaRepositories(basePackages = "com.worksphere.secretary.conversation.repository")
+@EnableConfigurationProperties(ConversationMessageProperties.class)
 public class ConversationAutoConfiguration {
 
     @Bean

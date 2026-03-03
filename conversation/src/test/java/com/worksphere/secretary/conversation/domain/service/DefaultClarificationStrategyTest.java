@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +16,7 @@ class DefaultClarificationStrategyTest {
 
     @BeforeEach
     void setUp() {
-        strategy = new DefaultClarificationStrategy();
+        strategy = new DefaultClarificationStrategy(ConversationMessageProperties.withDefaults());
     }
 
     @Test

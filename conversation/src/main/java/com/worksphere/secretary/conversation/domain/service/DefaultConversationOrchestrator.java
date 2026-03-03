@@ -1,5 +1,6 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -26,17 +27,20 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
     private final ClarificationStrategy clarificationStrategy;
     private final SlotValidator slotValidator;
     private final ConversationProperties properties;
+    private final ConversationMessageProperties messages;
 
     public DefaultConversationOrchestrator(
         SlotFillingEngine slotFillingEngine,
         ClarificationStrategy clarificationStrategy,
         SlotValidator slotValidator,
-        ConversationProperties properties
+        ConversationProperties properties,
+        ConversationMessageProperties messages
     ) {
         this.slotFillingEngine = Objects.requireNonNull(slotFillingEngine, "SlotFillingEngine cannot be null");
         this.clarificationStrategy = Objects.requireNonNull(clarificationStrategy, "ClarificationStrategy cannot be null");
         this.slotValidator = Objects.requireNonNull(slotValidator, "SlotValidator cannot be null");
         this.properties = Objects.requireNonNull(properties, "ConversationProperties cannot be null");
+        this.messages = Objects.requireNonNull(messages, "ConversationMessageProperties cannot be null");
     }
 
     @Override
@@ -60,14 +64,14 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.escalate(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Połączę Cię teraz z jednym z naszych pracowników."
+                    : messages.escalationMessage()
             ));
         }
 
         // Step 2: Check confidence level
         if (confidence.asDouble() < properties.getVeryLowThreshold()) {
             return Result.success(OrchestrationResult.escalate(
-                "Mam trudności ze zrozumieniem. "
+                messages.veryLowConfidenceMessage()
             ));
         }
 
@@ -95,13 +99,13 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.endConversation(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Dziękuję za telefon. Miłego dnia!"
+                    : messages.goodbyeFallbackMessage()
             ));
         }
 
         if (intent.getType() == IntentType.ESCALATE) {
             return Result.success(OrchestrationResult.escalate(
-                "Połączę Cię teraz z jednym z naszych pracowników."
+                messages.escalationMessage()
             ));
         }
 
@@ -110,7 +114,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.proceed(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Dzień dobry! W czym mogę dziś pomóc?",
+                    : messages.greetingFallbackMessage(),
                 ConversationAction.WAIT,
                 null // stay in current state
             ));
@@ -120,7 +124,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             return Result.success(OrchestrationResult.proceed(
                 nluResult.suggestedResponse() != null
                     ? nluResult.suggestedResponse()
-                    : "Chętnie udzielę informacji.",
+                    : messages.infoQueryFallbackMessage(),
                 ConversationAction.PROVIDE_INFORMATION,
                 ConversationState.INFO_QUERY
             ));
@@ -165,7 +169,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
             String errorMessage = validationResult.getError().orElse("Validation failed");
             // Try to extract slot name and value from error message
             ClarificationPrompt prompt = ClarificationPrompt.forLowConfidence(
-                "Przepraszam, wystąpił problem z podanymi informacjami. " + errorMessage,
+                messages.validationErrorPrefix() + errorMessage,
                 "retry_slot"
             );
             return Result.success(OrchestrationResult.clarification(prompt));
@@ -177,7 +181,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         if (missingSlots.isEmpty()) {
             // All slots filled - proceed to confirmation
             return Result.success(OrchestrationResult.proceed(
-                "Świetnie! Mam wszystkie potrzebne informacje. Pozwól, że potwierdzę szczegóły.",
+                messages.allSlotsFilledMessage(),
                 ConversationAction.PROCEED_TO_CONFIRMATION,
                 ConversationState.CONFIRMATION
             ));
@@ -192,7 +196,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         if (nextSlot == null) {
             // Should not happen, but handle gracefully
             return Result.success(OrchestrationResult.proceed(
-                "Pracuję nad zebraniem potrzebnych informacji.",
+                messages.slotFillingFallbackMessage(),
                 ConversationAction.CONTINUE_SLOT_FILLING,
                 ConversationState.SLOT_FILLING
             ));

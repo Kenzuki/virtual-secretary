@@ -1,9 +1,11 @@
 package com.worksphere.secretary.conversation.domain.service;
 
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Default implementation of ClarificationStrategy.
@@ -13,16 +15,21 @@ import java.util.Map;
  */
 public class DefaultClarificationStrategy implements ClarificationStrategy {
 
-    // User-friendly prompts for each slot
-    private static final Map<String, String> SLOT_PROMPTS = Map.of(
-        ConversationSlot.CUSTOMER_NAME, "Jak mam się do Pana/Pani zwracać?",
-        ConversationSlot.CUSTOMER_PHONE, "Jaki numer telefonu mam wpisać?",
-        ConversationSlot.CUSTOMER_EMAIL, "Jaki adres e-mail mam wpisać?",
-        ConversationSlot.SERVICE_TYPE, "Jakiego rodzaju usługa Pana/Panią interesuje?",
-        ConversationSlot.DATETIME_ISO, "Na kiedy chce Pan/Pani umówić wizytę?",
-        ConversationSlot.PREFERRED_DATE, "Jaka data byłaby dla Pana/Pani najlepsza?",
-        ConversationSlot.PREFERRED_TIME, "O której godzinie woli Pan/Pani przyjść?"
-    );
+    private final ConversationMessageProperties messages;
+    private final Map<String, String> slotPrompts;
+
+    public DefaultClarificationStrategy(ConversationMessageProperties messages) {
+        this.messages = Objects.requireNonNull(messages, "ConversationMessageProperties cannot be null");
+        this.slotPrompts = Map.of(
+            ConversationSlot.CUSTOMER_NAME, messages.slotPromptCustomerName(),
+            ConversationSlot.CUSTOMER_PHONE, messages.slotPromptCustomerPhone(),
+            ConversationSlot.CUSTOMER_EMAIL, messages.slotPromptCustomerEmail(),
+            ConversationSlot.SERVICE_TYPE, messages.slotPromptServiceType(),
+            ConversationSlot.DATETIME_ISO, messages.slotPromptDatetimeIso(),
+            ConversationSlot.PREFERRED_DATE, messages.slotPromptPreferredDate(),
+            ConversationSlot.PREFERRED_TIME, messages.slotPromptPreferredTime()
+        );
+    }
 
     @Override
     public ClarificationPrompt generateSlotClarification(
@@ -30,9 +37,9 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
         Intent intent,
         ConversationContext context
     ) {
-        String promptText = SLOT_PROMPTS.getOrDefault(
+        String promptText = slotPrompts.getOrDefault(
             slotName,
-            String.format("Czy może Pan/Pani podać %s?", slotName.replace("_", " "))
+            String.format(messages.slotPromptGenericFormat(), slotName.replace("_", " "))
         );
 
         return ClarificationPrompt.forMissingSlot(
@@ -50,15 +57,15 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
         String promptText;
 
         if (possibleIntents.isEmpty()) {
-            promptText = "Przepraszam, nie zrozumiałem. Jak mogę pomóc?";
+            promptText = messages.intentClarificationUnknown();
         } else if (possibleIntents.size() == 1) {
             Intent intent = possibleIntents.getFirst();
             promptText = String.format(
-                "Chcę się upewnić — chce Pan/Pani %s. Czy dobrze rozumiem?",
+                messages.intentClarificationSingleFormat(),
                 getIntentDescription(intent.getType())
             );
         } else {
-            promptText = "Nie jestem pewien, co chce Pan/Pani zrobić. Czy chce Pan/Pani umówić, przełożyć czy odwołać wizytę?";
+            promptText = messages.intentClarificationMultiple();
         }
 
         return ClarificationPrompt.forLowConfidence(
@@ -75,19 +82,13 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
     ) {
         String promptText = switch (slotName) {
             case ConversationSlot.CUSTOMER_PHONE ->
-                String.format("Przepraszam, '%s' to nieprawidłowy numer telefonu. " +
-                    "Czy może Pan/Pani podać numer w formacie np. 555-1234 lub (555) 123-4567?",
-                    invalidValue);
+                String.format(messages.validationPhoneErrorFormat(), invalidValue);
             case ConversationSlot.CUSTOMER_EMAIL ->
-                String.format("Przepraszam, '%s' to nieprawidłowy adres e-mail. " +
-                    "Czy może Pan/Pani podać poprawny adres?",
-                    invalidValue);
+                String.format(messages.validationEmailErrorFormat(), invalidValue);
             case ConversationSlot.DATETIME_ISO ->
-                "Przepraszam, nie rozumiem podanej daty i godziny. " +
-                    "Kiedy chce Pan/Pani umówić wizytę? " +
-                    "Na przykład: 'jutro o 14:00' lub 'w poniedziałek o 10:00'.";
+                messages.validationDatetimeError();
             default ->
-                String.format("Przepraszam, wartość '%s' jest nieprawidłowa dla pola %s. %s",
+                String.format(messages.validationGenericErrorFormat(),
                     invalidValue, slotName.replace("_", " "), validationError);
         };
 
@@ -104,15 +105,15 @@ public class DefaultClarificationStrategy implements ClarificationStrategy {
      */
     private String getIntentDescription(IntentType intentType) {
         return switch (intentType) {
-            case BOOK_APPOINTMENT -> "umówić wizytę";
-            case RESCHEDULE -> "przełożyć wizytę";
-            case CANCEL -> "odwołać wizytę";
-            case INFO_QUERY -> "uzyskać informacje";
-            case GREETING -> "przywitać się";
-            case GOODBYE -> "zakończyć rozmowę";
-            case ESCALATE -> "porozmawiać z konsultantem";
-            case CLARIFICATION -> "wyjaśnić coś";
-            case UNKNOWN -> "pomóc Panu/Pani z czymś";
+            case BOOK_APPOINTMENT -> messages.intentDescBookAppointment();
+            case RESCHEDULE -> messages.intentDescReschedule();
+            case CANCEL -> messages.intentDescCancel();
+            case INFO_QUERY -> messages.intentDescInfoQuery();
+            case GREETING -> messages.intentDescGreeting();
+            case GOODBYE -> messages.intentDescGoodbye();
+            case ESCALATE -> messages.intentDescEscalate();
+            case CLARIFICATION -> messages.intentDescClarification();
+            case UNKNOWN -> messages.intentDescUnknown();
         };
     }
 }

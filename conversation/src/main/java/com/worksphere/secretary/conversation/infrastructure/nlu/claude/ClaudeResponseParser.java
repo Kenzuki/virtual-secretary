@@ -2,6 +2,7 @@ package com.worksphere.secretary.conversation.infrastructure.nlu.claude;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.Confidence;
 import com.worksphere.secretary.conversation.domain.model.Intent;
 import com.worksphere.secretary.conversation.domain.model.IntentType;
@@ -44,10 +45,12 @@ public class ClaudeResponseParser {
 
     private final ObjectMapper objectMapper;
     private final ParsingMetrics metrics;
+    private final ConversationMessageProperties messages;
 
-    public ClaudeResponseParser(ObjectMapper objectMapper, ParsingMetrics metrics) {
+    public ClaudeResponseParser(ObjectMapper objectMapper, ParsingMetrics metrics, ConversationMessageProperties messages) {
         this.objectMapper = objectMapper;
         this.metrics = metrics;
+        this.messages = messages;
     }
 
     /**
@@ -206,7 +209,7 @@ public class ClaudeResponseParser {
             Intent.unknown(),
             Collections.emptyMap(),
             Confidence.of(0.1),
-            "Przepraszam, nie zrozumiałem. Czy mógłby Pan/Pani powtórzyć?",
+            messages.parserFallbackMessage(),
             SuggestedAction.TRANSFER_HUMAN,
             List.of("user_intent")
         );

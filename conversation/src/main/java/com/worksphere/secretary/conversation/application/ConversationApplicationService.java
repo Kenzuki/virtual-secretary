@@ -3,6 +3,7 @@ package com.worksphere.secretary.conversation.application;
 import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
 import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
+import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.ActionExecutionResult;
 import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationService;
@@ -51,6 +52,7 @@ public class ConversationApplicationService {
     private final DomainEventStore eventStore;
     private final OutboxPublisher outboxPublisher;
     private final Clock clock;
+    private final ConversationMessageProperties messages;
 
     public ConversationApplicationService(
             ConversationRepository repository,
@@ -62,7 +64,8 @@ public class ConversationApplicationService {
             ActionOrchestrationService actionOrchestrationService,
             DomainEventStore eventStore,
             OutboxPublisher outboxPublisher,
-            Clock clock
+            Clock clock,
+            ConversationMessageProperties messages
     ) {
         this.repository = repository;
         this.cache = cache;
@@ -74,6 +77,7 @@ public class ConversationApplicationService {
         this.eventStore = eventStore;
         this.outboxPublisher = outboxPublisher;
         this.clock = clock;
+        this.messages = messages;
     }
 
     /**
@@ -407,7 +411,7 @@ public class ConversationApplicationService {
             );
 
             if (actionResult.isFailure()) {
-                responseText = "Wystąpił błąd: " + actionResult.getError().orElse("Nieznany błąd");
+                responseText = messages.actionFailurePrefix() + actionResult.getError().orElse(messages.actionFailureUnknown());
             } else {
                 ActionExecutionResult execResult = actionResult.getValue().orElseThrow();
 
@@ -416,7 +420,7 @@ public class ConversationApplicationService {
                     // pre-computed suggested response (which may be a generic stub placeholder).
                     responseText = execResult.errorMessage() != null
                         ? execResult.errorMessage()
-                        : "Nie udało mi się wykonać tej czynności. Proszę spróbować ponownie.";
+                        : messages.actionUnsuccessfulMessage();
                 } else if (execResult.wasExecuted()) {
                     responseText = enhanceResponseWithActionResult(result.responseText(), execResult);
                 }
@@ -528,16 +532,16 @@ public class ConversationApplicationService {
             case "CREATE_BOOKING" -> {
                 Object appointmentId = metadata.get("appointmentId");
                 Object scheduledAt = metadata.get("scheduledAt");
-                yield baseResponse + " Your booking has been confirmed" +
+                yield baseResponse + " " + messages.bookingConfirmedMessage() +
                     (appointmentId != null ? " (ID: " + appointmentId + ")" : "") +
-                    (scheduledAt != null ? " for " + scheduledAt : "") + ".";
+                    (scheduledAt != null ? " (" + scheduledAt + ")" : "") + ".";
             }
             case "LOOKUP_FAQ" ->
                 execResult.actionResult().getData()
                     .map(Object::toString)
                     .orElse(baseResponse);
             case "TRANSFER_HUMAN" ->
-                "Please hold while I transfer you to one of our team members.";
+                messages.transferHumanMessage();
             default -> baseResponse;
         };
     }
