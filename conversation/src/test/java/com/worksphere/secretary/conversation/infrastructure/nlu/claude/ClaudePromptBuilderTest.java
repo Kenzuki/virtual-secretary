@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.*;
@@ -148,9 +149,10 @@ class ClaudePromptBuilderTest {
     void buildPrompt_shouldFormatConversationHistory() {
         List<Turn> turns = Arrays.asList(
                 Turn.user(UUID.randomUUID(), testTenant.getTenantId().value(), 1,
-                        "Hello", Intent.of(IntentType.GREETING), Collections.emptyMap(), Confidence.high()),
+                        "Hello", Intent.of(IntentType.GREETING), Collections.emptyMap(), Confidence.high(),
+                        Clock.systemDefaultZone()),
                 Turn.assistant(UUID.randomUUID(), testTenant.getTenantId().value(), 2,
-                        "Hello! How can I help?")
+                        "Hello! How can I help?", Clock.systemDefaultZone())
         );
 
         ConversationContext context = ConversationContext.of(
@@ -529,9 +531,9 @@ class ClaudePromptBuilderTest {
         List<Turn> turns = List.of(
                 Turn.user(UUID.randomUUID(), testTenant.getTenantId().value(), 1,
                         "Hello <script> & test", Intent.of(IntentType.GREETING),
-                        Collections.emptyMap(), Confidence.high()),
+                        Collections.emptyMap(), Confidence.high(), Clock.systemDefaultZone()),
                 Turn.assistant(UUID.randomUUID(), testTenant.getTenantId().value(), 2,
-                        "Hi! <b>Bold</b> reply & more")
+                        "Hi! <b>Bold</b> reply & more", Clock.systemDefaultZone())
         );
 
         ConversationContext context = ConversationContext.of(

@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,7 @@ public class ConversationApplicationService {
     private final ActionOrchestrationService actionOrchestrationService;
     private final DomainEventStore eventStore;
     private final OutboxPublisher outboxPublisher;
+    private final Clock clock;
 
     public ConversationApplicationService(
             ConversationRepository repository,
@@ -59,7 +61,8 @@ public class ConversationApplicationService {
             SlotFillingEngine slotFillingEngine,
             ActionOrchestrationService actionOrchestrationService,
             DomainEventStore eventStore,
-            OutboxPublisher outboxPublisher
+            OutboxPublisher outboxPublisher,
+            Clock clock
     ) {
         this.repository = repository;
         this.cache = cache;
@@ -70,6 +73,7 @@ public class ConversationApplicationService {
         this.actionOrchestrationService = actionOrchestrationService;
         this.eventStore = eventStore;
         this.outboxPublisher = outboxPublisher;
+        this.clock = clock;
     }
 
     /**
@@ -83,7 +87,7 @@ public class ConversationApplicationService {
     public Conversation startConversation(UUID tenantId, CallerId callerId) {
         logger.info("Starting new conversation for tenant {} from caller {}", tenantId, callerId.masked());
 
-        Conversation conversation = Conversation.start(tenantId, callerId);
+        Conversation conversation = Conversation.start(tenantId, callerId, clock);
 
         // Save to database
         conversation = repository.save(conversation);

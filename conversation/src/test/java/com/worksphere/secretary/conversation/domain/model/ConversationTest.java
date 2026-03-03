@@ -8,6 +8,10 @@ import com.worksphere.secretary.domain.core.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,6 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ConversationTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            Instant.parse("2026-03-03T10:00:00Z"), ZoneOffset.UTC);
+    private static final LocalDateTime FIXED_NOW =
+            LocalDateTime.ofInstant(Instant.parse("2026-03-03T10:00:00Z"), ZoneOffset.UTC);
 
     private UUID tenantId;
     private CallerId callerId;
@@ -28,15 +37,15 @@ class ConversationTest {
 
     @Test
     void shouldStartConversationInGreetingState() {
-        Conversation conversation = Conversation.start(tenantId, callerId);
+        Conversation conversation = Conversation.start(tenantId, callerId, FIXED_CLOCK);
 
         assertThat(conversation).isNotNull();
         assertThat(conversation.getId()).isNotNull();
         assertThat(conversation.getTenantId()).isEqualTo(tenantId);
         assertThat(conversation.getCallerId()).isEqualTo(callerId);
         assertThat(conversation.getState()).isEqualTo(ConversationState.GREETING);
-        assertThat(conversation.getCreatedAt()).isNotNull();
-        assertThat(conversation.getUpdatedAt()).isNotNull();
+        assertThat(conversation.getCreatedAt()).isEqualTo(FIXED_NOW);
+        assertThat(conversation.getUpdatedAt()).isEqualTo(FIXED_NOW);
         assertThat(conversation.getEndedAt()).isNull();
         assertThat(conversation.isActive()).isTrue();
     }
@@ -66,14 +75,14 @@ class ConversationTest {
 
     @Test
     void shouldTransitionToValidState() {
-        Conversation conversation = Conversation.start(tenantId, callerId);
+        Conversation conversation = Conversation.start(tenantId, callerId, FIXED_CLOCK);
         conversation.clearDomainEvents();
 
         Result<Conversation> result = conversation.transitionTo(ConversationState.INFO_QUERY);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(conversation.getState()).isEqualTo(ConversationState.INFO_QUERY);
-        assertThat(conversation.getUpdatedAt()).isNotNull();
+        assertThat(conversation.getUpdatedAt()).isEqualTo(FIXED_NOW);
         assertThat(conversation.getEndedAt()).isNull();
     }
 
@@ -128,13 +137,13 @@ class ConversationTest {
 
     @Test
     void shouldSetEndedAtWhenTransitioningToGoodbye() {
-        Conversation conversation = Conversation.start(tenantId, callerId);
+        Conversation conversation = Conversation.start(tenantId, callerId, FIXED_CLOCK);
 
         Result<Conversation> result = conversation.transitionTo(ConversationState.GOODBYE);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(conversation.getState()).isEqualTo(ConversationState.GOODBYE);
-        assertThat(conversation.getEndedAt()).isNotNull();
+        assertThat(conversation.getEndedAt()).isEqualTo(FIXED_NOW);
         assertThat(conversation.isActive()).isFalse();
     }
 

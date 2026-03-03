@@ -8,6 +8,7 @@ import com.worksphere.secretary.conversation.domain.model.Turn;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,20 +84,20 @@ class ClaudeContextTruncatorTest {
         List<Turn> turns = new ArrayList<>();
 
         // Turn 0: Normal turn (no slots)
-        turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 0, "Hello", null, null, null));
+        turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 0, "Hello", null, null, null, Clock.systemDefaultZone()));
 
         // Turn 1: Important turn (has slots)
         Map<String, String> slots = Map.of("service", "haircut");
         turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 1, "I want a haircut",
-                Intent.of(IntentType.BOOK_APPOINTMENT), slots, Confidence.of(0.9)));
+                Intent.of(IntentType.BOOK_APPOINTMENT), slots, Confidence.of(0.9), Clock.systemDefaultZone()));
 
         // Turn 2: Normal turn (no slots)
-        turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 2, "What time?", null, null, null));
+        turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 2, "What time?", null, null, null, Clock.systemDefaultZone()));
 
         // Turn 3: Important turn (has slots)
         Map<String, String> slots2 = Map.of("date", "tomorrow");
         turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, 3, "Tomorrow please",
-                Intent.of(IntentType.BOOK_APPOINTMENT), slots2, Confidence.of(0.9)));
+                Intent.of(IntentType.BOOK_APPOINTMENT), slots2, Confidence.of(0.9), Clock.systemDefaultZone()));
 
         // Set very tight budget to force truncation
         properties.setMaxInputTokens(300);
@@ -182,7 +183,7 @@ class ClaudeContextTruncatorTest {
         for (int i = 0; i < 5; i++) {
             Map<String, String> slots = Map.of("slot" + i, "value" + i);
             turns.add(Turn.user(CONVERSATION_ID, TENANT_ID, i, "Message " + i,
-                    Intent.of(IntentType.BOOK_APPOINTMENT), slots, Confidence.of(0.9)));
+                    Intent.of(IntentType.BOOK_APPOINTMENT), slots, Confidence.of(0.9), Clock.systemDefaultZone()));
         }
 
         List<Turn> result = truncator.truncate(turns, 100, 50, 20);
@@ -205,7 +206,8 @@ class ClaudeContextTruncatorTest {
                     "User message " + i,
                     null,
                     null,
-                    null
+                    null,
+                    Clock.systemDefaultZone()
             ));
         }
         return turns;

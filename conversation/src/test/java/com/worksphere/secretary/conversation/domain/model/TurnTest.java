@@ -2,6 +2,7 @@ package com.worksphere.secretary.conversation.domain.model;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,7 +26,8 @@ class TurnTest {
                 "I'd like to book a haircut",
                 intent,
                 slots,
-                confidence
+                confidence,
+                Clock.systemDefaultZone()
         );
 
         assertThat(turn.getConversationId()).isEqualTo(CONVERSATION_ID);
@@ -50,7 +52,8 @@ class TurnTest {
                 "Hello",
                 Intent.of(IntentType.GREETING),
                 null,
-                Confidence.high()
+                Confidence.high(),
+                Clock.systemDefaultZone()
         );
 
         assertThat(turn.getExtractedSlots()).isEmpty();
@@ -63,7 +66,8 @@ class TurnTest {
                 CONVERSATION_ID,
                 TENANT_ID,
                 2,
-                "Hello! How can I help you today?"
+                "Hello! How can I help you today?",
+                Clock.systemDefaultZone()
         );
 
         assertThat(turn.getConversationId()).isEqualTo(CONVERSATION_ID);
@@ -88,14 +92,16 @@ class TurnTest {
                 "Book for tomorrow",
                 Intent.of(IntentType.BOOK_APPOINTMENT),
                 Map.of("preferred_date", "2026-02-03"),
-                Confidence.medium()
+                Confidence.medium(),
+                Clock.systemDefaultZone()
         );
 
         Turn withoutSlots = Turn.assistant(
                 CONVERSATION_ID,
                 TENANT_ID,
                 2,
-                "OK"
+                "OK",
+                Clock.systemDefaultZone()
         );
 
         assertThat(withSlots.hasExtractedSlots()).isTrue();
@@ -111,7 +117,8 @@ class TurnTest {
                 "I want to book an appointment",
                 Intent.of(IntentType.BOOK_APPOINTMENT),
                 Map.of(),
-                Confidence.high()
+                Confidence.high(),
+                Clock.systemDefaultZone()
         );
 
         String str = turn.toString();

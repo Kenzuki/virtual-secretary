@@ -3,6 +3,7 @@ package com.worksphere.secretary.conversation.domain.model;
 import com.worksphere.secretary.conversation.infrastructure.persistence.SlotMapConverter;
 import jakarta.persistence.*;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.Map;
@@ -98,7 +99,8 @@ public class Turn extends JpaEntity<UUID> {
             String transcript,
             Intent intent,
             Map<String, String> extractedSlots,
-            Confidence confidence
+            Confidence confidence,
+            Clock clock
     ) {
         return new Turn(
                 UUID.randomUUID(),
@@ -110,7 +112,7 @@ public class Turn extends JpaEntity<UUID> {
                 intent,
                 extractedSlots != null ? extractedSlots : Collections.emptyMap(),
                 confidence,
-                LocalDateTime.now()
+                LocalDateTime.now(clock)
         );
     }
 
@@ -127,7 +129,8 @@ public class Turn extends JpaEntity<UUID> {
             UUID conversationId,
             UUID tenantId,
             int sequenceNumber,
-            String response
+            String response,
+            Clock clock
     ) {
         return new Turn(
                 UUID.randomUUID(),
@@ -139,7 +142,7 @@ public class Turn extends JpaEntity<UUID> {
                 null,  // No intent for assistant turns
                 Collections.emptyMap(),  // No slot extraction for assistant turns
                 null,  // No confidence for assistant turns
-                LocalDateTime.now()
+                LocalDateTime.now(clock)
         );
     }
 

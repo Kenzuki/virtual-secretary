@@ -21,6 +21,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.*;
@@ -170,9 +171,10 @@ class ClaudeNaturalLanguageUnderstandingIntegrationTest {
                         "Chciałbym umówić wizytę",
                         Intent.of(IntentType.BOOK_APPOINTMENT),
                         Collections.emptyMap(),
-                        Confidence.high()),
+                        Confidence.high(),
+                        Clock.systemDefaultZone()),
                 Turn.assistant(UUID.randomUUID(), testTenantId, 2,
-                        "Oczywiście! Na jaką usługę?")
+                        "Oczywiście! Na jaką usługę?", Clock.systemDefaultZone())
         );
 
         Map<String, String> accumulatedSlots = new HashMap<>();

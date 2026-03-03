@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +52,8 @@ class ConversationApplicationServiceCacheTest {
     void setUp() {
         service = new ConversationApplicationService(
                 repository, cache, slotValidator, orchestrator, nlu,
-                slotFillingEngine, actionOrchestrationService, eventStore, outboxPublisher
+                slotFillingEngine, actionOrchestrationService, eventStore, outboxPublisher,
+                Clock.systemDefaultZone()
         );
         tenantId = UUID.randomUUID();
         callerId = CallerId.of("+48123456789");

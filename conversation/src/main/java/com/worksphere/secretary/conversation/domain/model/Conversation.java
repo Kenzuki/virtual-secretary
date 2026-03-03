@@ -8,6 +8,7 @@ import com.worksphere.secretary.domain.core.Result;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -58,28 +59,44 @@ public class Conversation extends JpaAggregateRoot<UUID> {
     @Version
     private long version;
 
+    @Transient
+    private Clock clock = Clock.systemDefaultZone();
+
     protected Conversation() {
         super();
     }
 
-    private Conversation(UUID id, UUID tenantId, CallerId callerId) {
+    private Conversation(UUID id, UUID tenantId, CallerId callerId, Clock clock) {
         super(id);
+        this.clock = clock;
         this.tenantId = tenantId;
         this.callerId = callerId.identifier();
         this.state = ConversationState.GREETING;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(this.clock);
         this.updatedAt = this.createdAt;
         this.endedAt = null;
     }
 
     /**
-     * Factory method to start a new conversation.
+     * Factory method to start a new conversation using the system default clock.
      *
      * @param tenantId the tenant identifier
      * @param callerId the caller's phone number
      * @return a new Conversation instance in GREETING state
      */
     public static Conversation start(UUID tenantId, CallerId callerId) {
+        return start(tenantId, callerId, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Factory method to start a new conversation with an explicit clock.
+     *
+     * @param tenantId the tenant identifier
+     * @param callerId the caller's phone number
+     * @param clock the clock to use for timestamp generation
+     * @return a new Conversation instance in GREETING state
+     */
+    public static Conversation start(UUID tenantId, CallerId callerId, Clock clock) {
         if (tenantId == null) {
             throw new IllegalArgumentException("Tenant ID cannot be null");
         }
@@ -88,7 +105,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
         }
 
         UUID conversationId = UUID.randomUUID();
-        Conversation conversation = new Conversation(conversationId, tenantId, callerId);
+        Conversation conversation = new Conversation(conversationId, tenantId, callerId, clock);
         conversation.registerEvent(new ConversationStarted(conversationId, tenantId, callerId.identifier()));
         return conversation;
     }
@@ -115,12 +132,12 @@ public class Conversation extends JpaAggregateRoot<UUID> {
 
         ConversationState oldState = this.state;
         this.state = newState;
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now(this.clock);
 
         registerEvent(new StateTransitioned(this.getId(), oldState, newState));
 
         if (newState.isTerminal()) {
-            this.endedAt = LocalDateTime.now();
+            this.endedAt = LocalDateTime.now(this.clock);
             registerEvent(new ConversationEnded(this.getId(), this.tenantId));
         }
 
@@ -197,7 +214,8 @@ public class Conversation extends JpaAggregateRoot<UUID> {
                 transcript,
                 intent,
                 extractedSlots,
-                confidence
+                confidence,
+                this.clock
         );
 
         turns.add(turn);
@@ -212,7 +230,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
             accumulatedSlots.putAll(extractedSlots);
         }
 
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now(this.clock);
 
         registerEvent(new TurnAdded(
                 this.getId(),
@@ -244,11 +262,12 @@ public class Conversation extends JpaAggregateRoot<UUID> {
                 this.getId(),
                 this.tenantId,
                 turns.size(),
-                response
+                response,
+                this.clock
         );
 
         turns.add(turn);
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now(this.clock);
 
         registerEvent(new TurnAdded(
                 this.getId(),
