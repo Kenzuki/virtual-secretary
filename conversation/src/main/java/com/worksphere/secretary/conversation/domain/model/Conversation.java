@@ -177,7 +177,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
      * @param confidence the intent confidence
      * @return Result with this conversation if successful
      */
-    public synchronized Result<Conversation> addUserTurn(
+    public Result<Conversation> addUserTurn(
             String transcript,
             Intent intent,
             Map<String, String> extractedSlots,
@@ -232,7 +232,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
      * @param response the assistant's response
      * @return Result with this conversation if successful
      */
-    public synchronized Result<Conversation> addAssistantTurn(String response) {
+    public Result<Conversation> addAssistantTurn(String response) {
         if (response == null || response.isBlank()) {
             return Result.failure("Response cannot be null or blank");
         }
@@ -278,7 +278,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
      * @param count the number of recent turns to retrieve
      * @return list of recent turns (may be fewer than count if conversation is short)
      */
-    public synchronized List<Turn> getRecentTurns(int count) {
+    public List<Turn> getRecentTurns(int count) {
         if (count <= 0) {
             return Collections.emptyList();
         }
@@ -326,5 +326,9 @@ public class Conversation extends JpaAggregateRoot<UUID> {
      */
     public List<Turn> getTurns() {
         return Collections.unmodifiableList(turns);
+    }
+
+    public long getVersion() {
+        return version;
     }
 }
