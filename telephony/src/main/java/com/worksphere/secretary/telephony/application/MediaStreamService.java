@@ -128,33 +128,42 @@ public class MediaStreamService {
      *
      * @param streamSid Twilio stream SID
      * @param metadata  Stream metadata from Twilio
+     * @return Result indicating success or failure
      */
     @Transactional
-    public void handleStart(String streamSid, StreamMetadata metadata) {
+    public Result<Void> handleStart(String streamSid, StreamMetadata metadata) {
         MDC.put("streamSid", streamSid);
 
         try {
             logger.info("Starting media stream with metadata: {}", metadata);
 
-            MediaStreamSession session = getActiveSession(streamSid);
+            Optional<MediaStreamSession> sessionOpt = getActiveSession(streamSid);
+            if (sessionOpt.isEmpty()) {
+                logger.error("No active session for stream: {}", streamSid);
+                return Result.failure("No active session for stream: " + streamSid);
+            }
+            MediaStreamSession session = sessionOpt.get();
             session.setMetadata(metadata);
 
             Result<MediaStreamSession> result = session.activate();
             if (result.isFailure()) {
                 logger.error("Failed to activate stream: {}", result.getError());
-                return;
+                return Result.failure("Failed to activate stream: " + result.getError().orElse("Unknown"));
             }
 
             sessionRepository.save(session);
 
             // Initialize STT
-            speechProcessingService.initializeForSession(streamSid, session.getCallId());
+            Result<Void> sttResult = speechProcessingService.initializeForSession(streamSid, session.getCallId());
+            if (sttResult.isFailure()) {
+                logger.error("Failed to initialize STT: {}", sttResult.getError().orElse("Unknown error"));
+            }
 
             // Load call for initialization (needed for TTS and greeting)
             Optional<Call> callOpt = callRepository.findById(session.getCallId());
             if (callOpt.isEmpty()) {
                 logger.error("Call not found for initialization: callId={}", session.getCallId());
-                return;
+                return Result.failure("Call not found for initialization: " + session.getCallId());
             }
 
             Call call = callOpt.get();
@@ -174,6 +183,7 @@ public class MediaStreamService {
             eventPublisher.publishEvent(new StreamStartedEvent(streamSid, session.getCallId(), call.getTenantId()));
 
             logger.info("Media stream activated");
+            return Result.success(null);
         } finally {
             MDC.clear();
         }
@@ -199,7 +209,12 @@ public class MediaStreamService {
                 return;
             }
 
-            MediaStreamSession session = getActiveSession(streamSid);
+            Optional<MediaStreamSession> sessionOpt = getActiveSession(streamSid);
+            if (sessionOpt.isEmpty()) {
+                logger.warn("No active session for stream: {}", streamSid);
+                return;
+            }
+            MediaStreamSession session = sessionOpt.get();
 
             // Decode and forward audio chunk directly to STT
             AudioChunk chunk = AudioChunk.fromBase64(streamSid, sequenceNumber, base64Audio);
@@ -317,9 +332,10 @@ public class MediaStreamService {
      * Transitions the session to STOPPED state and cleans up resources.
      *
      * @param streamSid Twilio stream SID
+     * @return Result indicating success (cleanup is best-effort)
      */
     @Transactional
-    public void handleStop(String streamSid) {
+    public Result<Void> handleStop(String streamSid) {
         MDC.put("streamSid", streamSid);
 
         try {
@@ -337,7 +353,10 @@ public class MediaStreamService {
             }
 
             // Finalize STT
-            speechProcessingService.finalizeForSession(streamSid);
+            Result<Void> sttResult = speechProcessingService.finalizeForSession(streamSid);
+            if (sttResult.isFailure()) {
+                logger.error("Failed to finalize STT: {}", sttResult.getError().orElse("Unknown error"));
+            }
 
             // Finalize TTS
             Result<Void> ttsResult = speechSynthesisService.finalizeForSession(streamSid);
@@ -354,6 +373,7 @@ public class MediaStreamService {
             twilioMarkTracker.cleanupForStream(streamSid);
             outgoingSequenceCounters.remove(streamSid);
             pendingTerminations.remove(streamSid);
+            return Result.success(null);
         } finally {
             MDC.clear();
         }
@@ -365,9 +385,10 @@ public class MediaStreamService {
      *
      * @param streamSid Twilio stream SID
      * @param error     Error description
+     * @return Result indicating success (cleanup is best-effort)
      */
     @Transactional
-    public void handleError(String streamSid, String error) {
+    public Result<Void> handleError(String streamSid, String error) {
         MDC.put("streamSid", streamSid);
 
         try {
@@ -380,6 +401,7 @@ public class MediaStreamService {
             }
 
             cleanupSessionResources(streamSid);
+            return Result.success(null);
         } finally {
             MDC.clear();
         }
@@ -396,15 +418,10 @@ public class MediaStreamService {
      * Gets an active session by stream SID.
      *
      * @param streamSid Twilio stream SID
-     * @return The active session
-     * @throws IllegalStateException if session not found
+     * @return Optional containing the active session, empty if not found
      */
-    private MediaStreamSession getActiveSession(String streamSid) {
-        MediaStreamSession session = activeSessions.get(streamSid);
-        if (session == null) {
-            throw new IllegalStateException("No active session for stream: " + streamSid);
-        }
-        return session;
+    private Optional<MediaStreamSession> getActiveSession(String streamSid) {
+        return Optional.ofNullable(activeSessions.get(streamSid));
     }
 
     /**

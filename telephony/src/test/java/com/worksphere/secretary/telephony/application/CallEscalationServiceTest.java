@@ -118,10 +118,13 @@ class CallEscalationServiceTest {
         // Given
         when(callRepository.findById(CALL_ID)).thenReturn(Optional.empty());
 
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-                escalationService.executeEscalation(CALL_ID, TENANT_ID, null)
-        );
+        // When
+        Result<Void> result = escalationService.executeEscalation(CALL_ID, TENANT_ID, null);
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("Call not found"));
     }
 
     @Test
@@ -166,10 +169,13 @@ class CallEscalationServiceTest {
         when(callRepository.findById(CALL_ID)).thenReturn(Optional.of(call));
         when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.empty());
 
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-                escalationService.executeEscalation(CALL_ID, TENANT_ID, null)
-        );
+        // When
+        Result<Void> result = escalationService.executeEscalation(CALL_ID, TENANT_ID, null);
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("Tenant not found"));
     }
 
     @Test
@@ -303,10 +309,13 @@ class CallEscalationServiceTest {
         UUID sessionId = UUID.randomUUID();
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.empty());
 
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-                escalationService.completeEscalationSession(sessionId, "url")
-        );
+        // When
+        Result<Void> result = escalationService.completeEscalationSession(sessionId, "url");
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("Escalation session not found"));
     }
 
     @Test
@@ -349,10 +358,13 @@ class CallEscalationServiceTest {
         UUID sessionId = UUID.randomUUID();
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.empty());
 
-        // When & Then
-        assertThrows(IllegalArgumentException.class, () ->
-                escalationService.failEscalationSession(sessionId, "reason")
-        );
+        // When
+        Result<Void> result = escalationService.failEscalationSession(sessionId, "reason");
+
+        // Then
+        assertTrue(result.isFailure());
+        assertTrue(result.getError().isPresent());
+        assertTrue(result.getError().get().contains("Escalation session not found"));
     }
 
     @Test

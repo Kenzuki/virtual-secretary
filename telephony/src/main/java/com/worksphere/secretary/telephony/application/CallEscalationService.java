@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -80,8 +81,12 @@ public class CallEscalationService {
         logger.info("Executing escalation for call {} (tenant: {})", callId, tenantId);
 
         // 1. Fetch call
-        Call call = callRepository.findById(callId)
-                .orElseThrow(() -> new IllegalArgumentException("Call not found: " + callId));
+        Optional<Call> callOpt = callRepository.findById(callId);
+        if (callOpt.isEmpty()) {
+            logger.error("Call not found: {}", callId);
+            return Result.failure("Call not found: " + callId);
+        }
+        Call call = callOpt.get();
 
         if (!call.getTenantId().equals(tenantId)) {
             logger.error("Call {} does not belong to tenant {}", callId, tenantId);
@@ -94,8 +99,12 @@ public class CallEscalationService {
         }
 
         // 2. Fetch tenant configuration and escalation policy
-        TenantConfiguration tenant = tenantRepository.findById(tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Tenant not found: " + tenantId));
+        Optional<TenantConfiguration> tenantOpt = tenantRepository.findById(tenantId);
+        if (tenantOpt.isEmpty()) {
+            logger.error("Tenant not found: {}", tenantId);
+            return Result.failure("Tenant not found: " + tenantId);
+        }
+        TenantConfiguration tenant = tenantOpt.get();
 
         EscalationPolicy policy = tenant.getEscalationPolicy();
 
@@ -144,7 +153,7 @@ public class CallEscalationService {
      * @param callId the call ID
      * @return Optional containing the escalation session
      */
-    public java.util.Optional<EscalationSession> getEscalationSessionByCallId(UUID callId) {
+    public Optional<EscalationSession> getEscalationSessionByCallId(UUID callId) {
         return sessionRepository.findByCallId(callId);
     }
 
@@ -154,7 +163,7 @@ public class CallEscalationService {
      * @param sessionId the escalation session ID
      * @return Optional containing the escalation session
      */
-    public java.util.Optional<EscalationSession> getEscalationSession(UUID sessionId) {
+    public Optional<EscalationSession> getEscalationSession(UUID sessionId) {
         return sessionRepository.findById(sessionId);
     }
 
@@ -171,8 +180,12 @@ public class CallEscalationService {
     public Result<Void> completeEscalationSession(UUID sessionId, String recordingUrl) {
         logger.info("Completing escalation session {}", sessionId);
 
-        EscalationSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Escalation session not found: " + sessionId));
+        Optional<EscalationSession> sessionOpt = sessionRepository.findById(sessionId);
+        if (sessionOpt.isEmpty()) {
+            logger.error("Escalation session not found: {}", sessionId);
+            return Result.failure("Escalation session not found: " + sessionId);
+        }
+        EscalationSession session = sessionOpt.get();
 
         if (session.isTerminal()) {
             logger.warn("Escalation session {} is already terminal", sessionId);
@@ -197,8 +210,12 @@ public class CallEscalationService {
     public Result<Void> failEscalationSession(UUID sessionId, String reason) {
         logger.info("Failing escalation session {} with reason: {}", sessionId, reason);
 
-        EscalationSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Escalation session not found: " + sessionId));
+        Optional<EscalationSession> sessionOpt = sessionRepository.findById(sessionId);
+        if (sessionOpt.isEmpty()) {
+            logger.error("Escalation session not found: {}", sessionId);
+            return Result.failure("Escalation session not found: " + sessionId);
+        }
+        EscalationSession session = sessionOpt.get();
 
         if (session.isTerminal()) {
             logger.warn("Escalation session {} is already terminal", sessionId);

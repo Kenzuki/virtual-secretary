@@ -48,15 +48,16 @@ public class SpeechProcessingService {
      *
      * @param streamSid The Twilio stream SID
      * @param callId    The associated call ID
+     * @return Result indicating success or failure
      */
     @Transactional
-    public void initializeForSession(String streamSid, UUID callId) {
+    public Result<Void> initializeForSession(String streamSid, UUID callId) {
         logger.info("Initializing STT for stream={}, callId={}", streamSid, callId);
 
         var result = speechToTextService.startSession(streamSid, callId);
         if (result.isFailure()) {
             logger.error("Failed to start STT session for stream={}: {}", streamSid, result.getError());
-            return;
+            return Result.failure("Failed to start STT session: " + result.getError().orElse("Unknown"));
         }
 
         // Register callback for transcript segments
@@ -65,6 +66,7 @@ public class SpeechProcessingService {
         );
 
         logger.debug("STT session initialized successfully for stream={}", streamSid);
+        return Result.success(null);
     }
 
     /**
@@ -120,22 +122,23 @@ public class SpeechProcessingService {
      * Finalizes STT processing when a media stream ends.
      *
      * @param streamSid The Twilio stream SID
+     * @return Result indicating success or failure
      */
     @Transactional
-    public void finalizeForSession(String streamSid) {
+    public Result<Void> finalizeForSession(String streamSid) {
         logger.info("Finalizing STT for stream={}", streamSid);
 
         var transcriptResult = speechToTextService.stopSession(streamSid);
         if (transcriptResult.isFailure()) {
             logger.error("Failed to stop STT session for stream={}: {}",
                     streamSid, transcriptResult.getError());
-            return;
+            return Result.failure("Failed to stop STT session: " + transcriptResult.getError().orElse("Unknown"));
         }
 
         var sessionOpt = sessionRepository.findByStreamSid(streamSid);
         if (sessionOpt.isEmpty()) {
             logger.warn("Cannot finalize transcript for unknown stream: {}", streamSid);
-            return;
+            return Result.failure("Stream not found: " + streamSid);
         }
 
         var session = sessionOpt.get();
@@ -167,5 +170,6 @@ public class SpeechProcessingService {
                 streamSid,
                 transcriptToPublish.length(),
                 averageConfidence);
+        return Result.success(null);
     }
 }

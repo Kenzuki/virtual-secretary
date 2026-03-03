@@ -286,13 +286,12 @@ class EscalationFlowIntegrationTest {
         // Given: Call does not exist
         UUID nonExistentCallId = UUID.randomUUID();
 
-        // When/Then: Execute escalation throws exception
-        var exception = org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class,
-                () -> escalationService.executeEscalation(nonExistentCallId, tenantId, Map.of())
-        );
+        // When: Execute escalation returns failure
+        Result<Void> result = escalationService.executeEscalation(nonExistentCallId, tenantId, Map.of());
 
-        assertThat(exception.getMessage()).contains("Call not found");
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent().get().asString().contains("Call not found");
 
         // No session created
         List<EscalationSession> sessions = sessionRepository.findByTenantIdOrderByCreatedAtDesc(tenantId);

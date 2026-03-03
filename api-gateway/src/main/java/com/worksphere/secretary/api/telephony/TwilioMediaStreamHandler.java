@@ -3,6 +3,7 @@ package com.worksphere.secretary.api.telephony;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.CallService;
 import com.worksphere.secretary.telephony.application.MediaStreamService;
 import com.worksphere.secretary.telephony.domain.model.AudioChunk;
@@ -96,7 +97,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                 .ifPresent(entry -> {
                     String streamSid = entry.getKey();
                     activeWebSockets.remove(streamSid);
-                    mediaStreamService.handleStop(streamSid);
+                    Result<Void> result = mediaStreamService.handleStop(streamSid);
+                    if (result.isFailure()) {
+                        logger.warn("Failed to stop stream {} on connection close: {}", streamSid, result.getError().orElse("Unknown"));
+                    }
                 });
     }
 
@@ -111,7 +115,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                 .ifPresent(entry -> {
                     String streamSid = entry.getKey();
                     activeWebSockets.remove(streamSid);
-                    mediaStreamService.handleError(streamSid, exception.getMessage());
+                    Result<Void> result = mediaStreamService.handleError(streamSid, exception.getMessage());
+                    if (result.isFailure()) {
+                        logger.warn("Failed to handle error for stream {}: {}", streamSid, result.getError().orElse("Unknown"));
+                    }
                 });
     }
 
@@ -179,7 +186,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                     streamSid, call.getId(), twilioCallSid);
 
             // Activate the stream with metadata
-            mediaStreamService.handleStart(streamSid, metadata);
+            Result<Void> startResult = mediaStreamService.handleStart(streamSid, metadata);
+            if (startResult.isFailure()) {
+                logger.warn("Failed to start stream {}: {}", streamSid, startResult.getError().orElse("Unknown"));
+            }
 
             // Register WebSocket session
             activeWebSockets.put(streamSid, session);
@@ -221,7 +231,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
         try {
             logger.info("Stream stopping");
             activeWebSockets.remove(streamSid);
-            mediaStreamService.handleStop(streamSid);
+            Result<Void> result = mediaStreamService.handleStop(streamSid);
+            if (result.isFailure()) {
+                logger.warn("Failed to stop stream {}: {}", streamSid, result.getError().orElse("Unknown"));
+            }
         } finally {
             MDC.clear();
         }
@@ -250,7 +263,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                     logger.error("Error closing WebSocket for stream {}", streamSid, e);
                 }
             }
-            mediaStreamService.handleStop(streamSid);
+            Result<Void> stopResult = mediaStreamService.handleStop(streamSid);
+            if (stopResult.isFailure()) {
+                logger.warn("Failed to stop stream {} after mark: {}", streamSid, stopResult.getError().orElse("Unknown"));
+            }
         }
     }
 
@@ -310,7 +326,10 @@ public class TwilioMediaStreamHandler extends TextWebSocketHandler {
                         logger.error("Error closing WebSocket for stream {}", streamSid, e);
                     }
                 }
-                mediaStreamService.handleStop(streamSid);
+                Result<Void> drainStopResult = mediaStreamService.handleStop(streamSid);
+                if (drainStopResult.isFailure()) {
+                    logger.warn("Failed to stop stream {} after buffer drain: {}", streamSid, drainStopResult.getError().orElse("Unknown"));
+                }
             }
         }
     }

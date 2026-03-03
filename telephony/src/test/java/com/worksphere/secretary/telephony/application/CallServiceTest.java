@@ -121,9 +121,10 @@ class CallServiceTest {
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+        Result<Void> result = callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         assertThat(call.getStatus()).isEqualTo(CallStatus.IN_PROGRESS);
         verify(callRepository).save(call);
     }
@@ -137,9 +138,10 @@ class CallServiceTest {
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.updateCallStatus(twilioSid, CallStatus.COMPLETED, 120);
+        Result<Void> result = callService.updateCallStatus(twilioSid, CallStatus.COMPLETED, 120);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         assertThat(call.getStatus()).isEqualTo(CallStatus.COMPLETED);
         assertThat(call.getDuration()).isEqualTo(120);
         verify(callRepository).save(call);
@@ -153,9 +155,10 @@ class CallServiceTest {
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.updateCallStatus(twilioSid, CallStatus.FAILED, null);
+        Result<Void> result = callService.updateCallStatus(twilioSid, CallStatus.FAILED, null);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         assertThat(call.getStatus()).isEqualTo(CallStatus.FAILED);
         verify(callRepository).save(call);
     }
@@ -165,10 +168,27 @@ class CallServiceTest {
         // Given — call was never tracked (e.g. rejected before Call entity was created)
         when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.empty());
 
-        // When — should silently no-op instead of throwing
-        callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+        // When — should return failure instead of throwing
+        Result<Void> result = callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
 
         // Then
+        assertThat(result.isFailure()).isTrue();
+        verify(callRepository, never()).save(any());
+    }
+
+    @Test
+    void updateCallStatus_shouldReturnFailureForInvalidStateTransition() {
+        // Given — COMPLETED call cannot be answered again
+        Call call = Call.initiate(tenantId, twilioSid, callerId, null, CallDirection.INBOUND);
+        call.answer();
+        call.end(CallDuration.ofSeconds(60));
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.of(call));
+
+        // When
+        Result<Void> result = callService.updateCallStatus(twilioSid, CallStatus.IN_PROGRESS, null);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
         verify(callRepository, never()).save(any());
     }
 
@@ -183,13 +203,27 @@ class CallServiceTest {
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.attachRecording(twilioSid, recordingUrl, duration, recordingSid);
+        Result<Void> result = callService.attachRecording(twilioSid, recordingUrl, duration, recordingSid);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         assertThat(call.hasRecording()).isTrue();
         assertThat(call.getRecordingUrl()).isEqualTo(recordingUrl);
         assertThat(call.getRecordingSid()).isEqualTo(recordingSid);
         verify(callRepository).save(call);
+    }
+
+    @Test
+    void attachRecording_shouldReturnFailureForUntrackedSid() {
+        // Given
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.empty());
+
+        // When
+        Result<Void> result = callService.attachRecording(twilioSid, "https://api.twilio.com/recordings/RE123", 60, "RE123");
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        verify(callRepository, never()).save(any());
     }
 
     @Test
@@ -201,12 +235,27 @@ class CallServiceTest {
         when(callRepository.save(any(Call.class))).thenAnswer(i -> i.getArgument(0));
 
         // When
-        callService.linkConversation(twilioSid, conversationId);
+        Result<Void> result = callService.linkConversation(twilioSid, conversationId);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         assertThat(call.isLinkedToConversation()).isTrue();
         assertThat(call.getConversationId()).isEqualTo(conversationId);
         verify(callRepository).save(call);
+    }
+
+    @Test
+    void linkConversation_shouldReturnFailureWhenCallNotFound() {
+        // Given
+        when(callRepository.findByTwilioCallSid(twilioSid.value())).thenReturn(Optional.empty());
+
+        // When
+        Result<Void> result = callService.linkConversation(twilioSid, UUID.randomUUID());
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent().get().asString().contains("Call not found");
+        verify(callRepository, never()).save(any());
     }
 
     @Test

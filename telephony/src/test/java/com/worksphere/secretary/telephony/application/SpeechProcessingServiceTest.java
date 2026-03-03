@@ -55,9 +55,10 @@ class SpeechProcessingServiceTest {
         service.handleTranscriptSegment(STREAM_SID, TranscriptSegment.finalSegment("test", 0.7, 3));
 
         // When
-        service.finalizeForSession(STREAM_SID);
+        Result<Void> result = service.finalizeForSession(STREAM_SID);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         ArgumentCaptor<TranscriptFinalized> eventCaptor = ArgumentCaptor.forClass(TranscriptFinalized.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
 
@@ -77,9 +78,10 @@ class SpeechProcessingServiceTest {
         service.handleTranscriptSegment(STREAM_SID, TranscriptSegment.finalSegment("final text", 0.9, 2));
 
         // When
-        service.finalizeForSession(STREAM_SID);
+        Result<Void> result = service.finalizeForSession(STREAM_SID);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         ArgumentCaptor<TranscriptFinalized> eventCaptor = ArgumentCaptor.forClass(TranscriptFinalized.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
 
@@ -95,12 +97,57 @@ class SpeechProcessingServiceTest {
         when(speechToTextService.stopSession(STREAM_SID)).thenReturn(Result.success(""));
 
         // When
-        service.finalizeForSession(STREAM_SID);
+        Result<Void> result = service.finalizeForSession(STREAM_SID);
 
         // Then
+        assertThat(result.isSuccess()).isTrue();
         ArgumentCaptor<TranscriptFinalized> eventCaptor = ArgumentCaptor.forClass(TranscriptFinalized.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
 
         assertThat(eventCaptor.getValue().getAverageConfidence()).isEqualTo(0.0);
+    }
+
+    @Test
+    void initializeForSession_shouldReturnFailureWhenStartSessionFails() {
+        // Given
+        when(speechToTextService.startSession(STREAM_SID, CALL_ID))
+                .thenReturn(Result.failure("STT service unavailable"));
+
+        // When
+        Result<Void> result = service.initializeForSession(STREAM_SID, CALL_ID);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent().get().asString().contains("Failed to start STT session");
+        verify(speechToTextService, never()).onTranscriptSegment(any(), any());
+    }
+
+    @Test
+    void initializeForSession_shouldReturnSuccessAndRegisterCallback() {
+        // Given
+        when(speechToTextService.startSession(STREAM_SID, CALL_ID))
+                .thenReturn(Result.success(null));
+
+        // When
+        Result<Void> result = service.initializeForSession(STREAM_SID, CALL_ID);
+
+        // Then
+        assertThat(result.isSuccess()).isTrue();
+        verify(speechToTextService).onTranscriptSegment(eq(STREAM_SID), any());
+    }
+
+    @Test
+    void finalizeForSession_shouldReturnFailureWhenStopSessionFails() {
+        // Given
+        when(speechToTextService.stopSession(STREAM_SID))
+                .thenReturn(Result.failure("STT stop failed"));
+
+        // When
+        Result<Void> result = service.finalizeForSession(STREAM_SID);
+
+        // Then
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isPresent().get().asString().contains("Failed to stop STT session");
+        verify(sessionRepository, never()).findByStreamSid(any());
     }
 }

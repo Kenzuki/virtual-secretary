@@ -137,7 +137,7 @@ public class CallService {
             value = "calls",
             key = "#twilioCallSid.value()"
     )
-    public void updateCallStatus(
+    public Result<Void> updateCallStatus(
             TwilioCallSid twilioCallSid,
             CallStatus status,
             Integer duration
@@ -147,7 +147,7 @@ public class CallService {
         Optional<Call> callOpt = callRepository.findByTwilioCallSid(twilioCallSid.value());
         if (callOpt.isEmpty()) {
             logger.warn("Ignoring status callback for untracked call SID: {}", twilioCallSid);
-            return;
+            return Result.failure("Untracked call SID: " + twilioCallSid);
         }
         Call call = callOpt.get();
 
@@ -158,13 +158,13 @@ public class CallService {
             case FAILED, NO_ANSWER -> result = call.fail("Call " + status.name().toLowerCase().replace('_', ' '));
             default -> {
                 logger.warn("Unexpected status update: {} for call {}", status, twilioCallSid);
-                return;
+                return Result.failure("Unexpected status: " + status);
             }
         }
 
         if (result.isFailure()) {
             logger.error("Failed to update call {} status: {}", twilioCallSid, result.getError().orElse("Unknown"));
-            throw new IllegalStateException("Failed to update call status: " + result.getError().orElse("Unknown"));
+            return Result.failure("Failed to update call status: " + result.getError().orElse("Unknown"));
         }
 
         callRepository.save(call);
@@ -180,6 +180,7 @@ public class CallService {
         call.clearDomainEvents();
 
         logger.info("Updated call {} to status {}", twilioCallSid, status);
+        return Result.success(null);
     }
 
     /**
@@ -195,7 +196,7 @@ public class CallService {
             value = "calls",
             key = "#twilioCallSid.value()"
     )
-    public void attachRecording(
+    public Result<Void> attachRecording(
             TwilioCallSid twilioCallSid,
             String recordingUrl,
             int durationSeconds,
@@ -206,7 +207,7 @@ public class CallService {
         Optional<Call> callOpt = callRepository.findByTwilioCallSid(twilioCallSid.value());
         if (callOpt.isEmpty()) {
             logger.warn("Ignoring recording callback for untracked call SID: {}", twilioCallSid);
-            return;
+            return Result.failure("Untracked call SID: " + twilioCallSid);
         }
         Call call = callOpt.get();
 
@@ -215,6 +216,7 @@ public class CallService {
         evictCallByIdKey(call.getId(), call.getTenantId());
 
         logger.info("Attached recording to call {}", twilioCallSid);
+        return Result.success(null);
     }
 
     /**
@@ -228,20 +230,22 @@ public class CallService {
             value = "calls",
             key = "#twilioCallSid.value()"
     )
-    public void linkConversation(TwilioCallSid twilioCallSid, UUID conversationId) {
+    public Result<Void> linkConversation(TwilioCallSid twilioCallSid, UUID conversationId) {
         logger.info("Linking call {} to conversation {}", twilioCallSid, conversationId);
 
-        Call call = callRepository.findByTwilioCallSid(twilioCallSid.value())
-                .orElseThrow(() -> {
-                    logger.error("Call not found for Twilio SID: {}", twilioCallSid);
-                    return new IllegalArgumentException("Call not found: " + twilioCallSid);
-                });
+        Optional<Call> callOpt = callRepository.findByTwilioCallSid(twilioCallSid.value());
+        if (callOpt.isEmpty()) {
+            logger.error("Call not found for Twilio SID: {}", twilioCallSid);
+            return Result.failure("Call not found: " + twilioCallSid);
+        }
+        Call call = callOpt.get();
 
         call.linkConversation(conversationId);
         callRepository.save(call);
         evictCallByIdKey(call.getId(), call.getTenantId());
 
         logger.info("Linked call {} to conversation {}", twilioCallSid, conversationId);
+        return Result.success(null);
     }
 
     /**

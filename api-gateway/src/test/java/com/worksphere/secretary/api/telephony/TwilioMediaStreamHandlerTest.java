@@ -2,6 +2,7 @@ package com.worksphere.secretary.api.telephony;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worksphere.secretary.conversation.domain.model.CallerId;
+import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.telephony.application.CallService;
 import com.worksphere.secretary.telephony.application.MediaStreamService;
 import com.worksphere.secretary.telephony.infrastructure.security.MediaStreamTokenService;
@@ -101,6 +102,7 @@ class TwilioMediaStreamHandlerTest {
         when(mediaStreamTokenService.validateStreamToken(any(), any())).thenReturn(true);
         when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
         when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
+        when(mediaStreamService.handleStart(eq(streamSid), any())).thenReturn(Result.success(null));
         when(session.getId()).thenReturn("ws-session-id");
 
         String startMessage = """
@@ -188,6 +190,8 @@ class TwilioMediaStreamHandlerTest {
     void shouldHandleStopEvent() {
         // Given
         String streamSid = "MZ12345678901234567890123456789012";
+        when(mediaStreamService.handleStop(streamSid)).thenReturn(Result.success(null));
+
         String stopMessage = """
                 {
                     "event": "stop",
@@ -256,6 +260,8 @@ class TwilioMediaStreamHandlerTest {
         when(mediaStreamTokenService.validateStreamToken(any(), any())).thenReturn(true);
         when(callService.getCallByTwilioSid(any())).thenReturn(Optional.of(call));
         when(mediaStreamService.handleConnected(eq(streamSid), any(), eq(twilioCallSid))).thenReturn(streamSession);
+        when(mediaStreamService.handleStart(eq(streamSid), any())).thenReturn(Result.success(null));
+        when(mediaStreamService.handleStop(streamSid)).thenReturn(Result.success(null));
         when(session.getId()).thenReturn("ws-session-for-close");
 
         String startMessage = """

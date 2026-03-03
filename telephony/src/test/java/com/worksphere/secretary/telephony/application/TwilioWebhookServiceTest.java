@@ -82,6 +82,7 @@ class TwilioWebhookServiceTest {
         when(conversation.getId()).thenReturn(UUID.randomUUID());
         when(conversationService.startConversation(eq(TENANT_ID), any(CallerId.class)))
                 .thenReturn(conversation);
+        when(callService.linkConversation(any(), any())).thenReturn(Result.success(null));
 
         TwilioProperties.MediaStreaming mediaStreaming = new TwilioProperties.MediaStreaming(false, 1000, 20, true, "changeme-replace-in-production", 300);
         when(twilioProperties.mediaStreaming()).thenReturn(mediaStreaming);
@@ -171,6 +172,7 @@ class TwilioWebhookServiceTest {
         when(conversation.getId()).thenReturn(UUID.randomUUID());
         when(conversationService.startConversation(eq(TENANT_ID), any(CallerId.class)))
                 .thenReturn(conversation);
+        when(callService.linkConversation(any(), any())).thenReturn(Result.success(null));
 
         TwilioProperties.MediaStreaming mediaStreaming = new TwilioProperties.MediaStreaming(false, 1000, 20, true, "changeme-replace-in-production", 300);
         when(twilioProperties.mediaStreaming()).thenReturn(mediaStreaming);

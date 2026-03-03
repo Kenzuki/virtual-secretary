@@ -108,7 +108,11 @@ public class TwilioWebhookService {
             Conversation conversation = conversationService.startConversation(tenantId, CallerId.of(from));
 
             // 4. Link Call to Conversation
-            callService.linkConversation(TwilioCallSid.of(callSid), conversation.getId());
+            Result<Void> linkResult = callService.linkConversation(TwilioCallSid.of(callSid), conversation.getId());
+            if (linkResult.isFailure()) {
+                logger.error("Failed to link call {} to conversation: {}", callSid, linkResult.getError().orElse("Unknown"));
+                return Result.failure("Failed to link call to conversation: " + linkResult.getError().orElse("Unknown"));
+            }
 
             // 5. Generate TwiML response
             String twiml;
@@ -181,11 +185,14 @@ public class TwilioWebhookService {
             }
 
             // Update call status
-            callService.updateCallStatus(
+            Result<Void> statusResult = callService.updateCallStatus(
                     TwilioCallSid.of(callSid),
                     status,
                     duration
             );
+            if (statusResult.isFailure()) {
+                logger.warn("Failed to update call {} status: {}", callSid, statusResult.getError().orElse("Unknown"));
+            }
 
             logger.info("Successfully processed status callback for call {}", callSid);
 
@@ -230,12 +237,15 @@ public class TwilioWebhookService {
             }
 
             // Attach recording to call
-            callService.attachRecording(
+            Result<Void> recordingResult = callService.attachRecording(
                     TwilioCallSid.of(callSid),
                     recordingUrl,
                     duration,
                     recordingSid
             );
+            if (recordingResult.isFailure()) {
+                logger.warn("Failed to attach recording to call {}: {}", callSid, recordingResult.getError().orElse("Unknown"));
+            }
 
             logger.info("Successfully processed recording status for call {}", callSid);
 
