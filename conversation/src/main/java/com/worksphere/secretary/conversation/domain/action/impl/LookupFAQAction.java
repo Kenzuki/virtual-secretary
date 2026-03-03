@@ -12,6 +12,7 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.client.RestClientException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -226,8 +227,8 @@ public class LookupFAQAction implements Action<String> {
             logger.debug("Semantic search returned {} results", results.size());
             return results;
 
-        } catch (Exception e) {
-            logger.error("Error during semantic search: {}", e.getMessage(), e);
+        } catch (RestClientException e) {
+            logger.error("Error during semantic search (HTTP/network failure): {}", e.getMessage(), e);
             return List.of();
         }
     }

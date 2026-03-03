@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.*;
 
@@ -276,7 +277,7 @@ class LookupFAQActionTest {
         when(embeddingService.generateEmbedding("When are you open?"))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
-            .thenThrow(new RuntimeException("Database connection failed"));
+            .thenThrow(new ResourceAccessException("Network timeout during semantic search"));
         when(knowledgeSearchService.textSearch(eq(tenantId), eq("When are you open?"), anyInt()))
             .thenReturn(List.of(mockEntry));
 
@@ -299,15 +300,13 @@ class LookupFAQActionTest {
 
         when(embeddingService.generateEmbedding("When are you open?"))
             .thenThrow(new RuntimeException("Service unavailable"));
-        when(knowledgeSearchService.textSearch(eq(tenantId), eq("When are you open?"), anyInt()))
-            .thenReturn(List.of()); // No results from text search either
 
         // When
         ActionResult<String> result = action.execute(context);
 
-        // Then
+        // Then — RuntimeException propagates to execute()'s outer catch, not swallowed by performSemanticSearch
         assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorMessage().orElse("")).contains("Nie udało mi się znaleźć odpowiedzi");
+        assertThat(result.getErrorMessage().orElse("")).contains("Aktualnie mam problem");
     }
 
     @Test
