@@ -201,26 +201,23 @@ public class MediaStreamService {
 
             MediaStreamSession session = getActiveSession(streamSid);
 
-            // Decode and buffer audio chunk
+            // Decode and forward audio chunk directly to STT
             AudioChunk chunk = AudioChunk.fromBase64(streamSid, sequenceNumber, base64Audio);
-            boolean buffered = audioBufferManager.bufferIncoming(chunk);
 
-            if (buffered) {
-                session.recordReceivedChunk();
-                // Batch persist: save every N chunks to avoid excessive DB writes (mirrors recordSentChunk)
-                if (session.getTotalAudioChunksReceived() % chunkPersistenceBatchSize == 0) {
-                    sessionRepository.save(session);
-                }
+            session.recordReceivedChunk();
+            // Batch persist: save every N chunks to avoid excessive DB writes (mirrors recordSentChunk)
+            if (session.getTotalAudioChunksReceived() % chunkPersistenceBatchSize == 0) {
+                sessionRepository.save(session);
+            }
 
-                if (sequenceNumber % 100 == 0) {
-                    logger.debug("Buffered incoming audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
-                }
+            if (sequenceNumber % 100 == 0) {
+                logger.debug("Processing incoming audio chunk: seq={}, size={}", sequenceNumber, chunk.size());
+            }
 
-                // Forward to STT service
-                var result = speechProcessingService.processAudioChunk(chunk);
-                if (result.isFailure()) {
-                    logger.warn("STT processing failed for stream {}: {}", streamSid, result.getError());
-                }
+            // Forward to STT service
+            var result = speechProcessingService.processAudioChunk(chunk);
+            if (result.isFailure()) {
+                logger.warn("STT processing failed for stream {}: {}", streamSid, result.getError());
             }
         } finally {
             MDC.clear();

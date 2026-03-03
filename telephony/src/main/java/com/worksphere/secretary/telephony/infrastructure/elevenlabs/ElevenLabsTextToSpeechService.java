@@ -79,6 +79,9 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
             // Register audio callback
             webSocketClient.onAudioChunk(streamSid, audioData -> handleAudioChunk(streamSid, audioData));
 
+            // Register completion callback — clears the speaking flag when ElevenLabs signals isFinal
+            webSocketClient.onSpeakingComplete(streamSid, () -> audioBufferManager.markSpeakingEnd(streamSid));
+
             sessions.put(streamSid, new SessionContext(voiceId, callId));
             sequenceCounters.put(streamSid, new AtomicLong(0));
             pendingCacheData.put(streamSid, new ArrayList<>());
@@ -137,12 +140,10 @@ public class ElevenLabsTextToSpeechService implements TextToSpeechService {
         List<String> chunks = chunkText(text);
 
         try {
-            // WebSocket path: no speaking flag is set here because audio arrives asynchronously
-            // via handleAudioChunk() after sendText() returns. There is a residual benign race
-            // window between sendText() and the first audio chunk arriving in handleAudioChunk(),
-            // during which hasSpeakingAudio() may return false. This is acceptable: the window
-            // is short (~network RTT) and the consequence is at most one incoming audio chunk
-            // captured during TTS playback.
+            // Set speaking flag before sending so hasSpeakingAudio() returns true immediately.
+            // The flag is cleared asynchronously when ElevenLabs sends isFinal: true via the
+            // completion callback registered in startSession().
+            audioBufferManager.markSpeakingStart(streamSid);
             for (String chunk : chunks) {
                 webSocketClient.sendText(streamSid, chunk, properties.voiceSettings());
             }

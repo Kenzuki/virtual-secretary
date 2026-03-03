@@ -36,6 +36,7 @@ public class ElevenLabsWebSocketClient {
     // Per-stream state
     private final ConcurrentHashMap<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Consumer<byte[]>> audioCallbacks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Runnable> completionCallbacks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> sequenceCounters = new ConcurrentHashMap<>();
 
     public ElevenLabsWebSocketClient(
@@ -132,6 +133,16 @@ public class ElevenLabsWebSocketClient {
     }
 
     /**
+     * Registers a callback to be invoked when ElevenLabs signals end-of-turn (isFinal: true).
+     *
+     * @param streamSid Twilio stream SID
+     * @param callback  Callback to invoke when speaking is complete
+     */
+    public void onSpeakingComplete(String streamSid, Runnable callback) {
+        completionCallbacks.put(streamSid, callback);
+    }
+
+    /**
      * Disconnects from ElevenLabs and cleans up resources.
      *
      * @param streamSid Twilio stream SID
@@ -152,6 +163,7 @@ public class ElevenLabsWebSocketClient {
     private void cleanupSession(String streamSid) {
         sessions.remove(streamSid);
         audioCallbacks.remove(streamSid);
+        completionCallbacks.remove(streamSid);
         sequenceCounters.remove(streamSid);
     }
 
@@ -207,6 +219,15 @@ public class ElevenLabsWebSocketClient {
                 // Handle flush signals or error messages
                 if (response.containsKey("error")) {
                     logger.error("ElevenLabs error for stream={}: {}", streamSid, response.get("error"));
+                }
+
+                // ElevenLabs signals end-of-turn with isFinal: true
+                if (Boolean.TRUE.equals(response.get("isFinal"))) {
+                    logger.debug("ElevenLabs signalled end-of-turn for stream={}", streamSid);
+                    Runnable cb = completionCallbacks.get(streamSid);
+                    if (cb != null) {
+                        cb.run();
+                    }
                 }
 
             } catch (Exception e) {
