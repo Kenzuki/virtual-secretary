@@ -116,14 +116,7 @@ public class ConversationApplicationService {
     public Result<Conversation> transitionState(UUID tenantId, UUID conversationId, ConversationState newState) {
         logger.info("Transitioning conversation {} of tenant {} to state {}", conversationId, tenantId, newState);
 
-        // Cache-first read with fallback to repository
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         // Attempt state transition
         Result<Conversation> result = conversation.transitionTo(newState);
@@ -242,14 +235,7 @@ public class ConversationApplicationService {
     ) {
         logger.info("Processing user utterance for conversation {} of tenant {}", conversationId, tenantId);
 
-        // Load conversation from cache or repository
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         // Add user turn
         Result<Conversation> result = conversation.addUserTurn(transcript, intent, extractedSlots, confidence);
@@ -292,14 +278,7 @@ public class ConversationApplicationService {
     public Result<Conversation> addAssistantResponse(UUID tenantId, UUID conversationId, String response) {
         logger.info("Adding assistant response to conversation {} of tenant {}", conversationId, tenantId);
 
-        // Load conversation from cache or repository
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         // Add assistant turn
         Result<Conversation> result = conversation.addAssistantTurn(response);
@@ -341,14 +320,7 @@ public class ConversationApplicationService {
     public ConversationContext getConversationContext(UUID tenantId, UUID conversationId) {
         logger.debug("Getting conversation context for conversation {} of tenant {}", conversationId, tenantId);
 
-        // Cache-first read
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         return conversation.getContext(3);  // Last 3 turns by default
     }
@@ -364,14 +336,7 @@ public class ConversationApplicationService {
     public Result<ConversationSlot> validateSlots(UUID tenantId, UUID conversationId) {
         logger.debug("Validating slots for conversation {} of tenant {}", conversationId, tenantId);
 
-        // Load conversation
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         Intent currentIntent = conversation.getCurrentIntent();
         ConversationSlot accumulatedSlots = conversation.getAccumulatedSlots();
@@ -404,13 +369,7 @@ public class ConversationApplicationService {
                 conversationId, tenantId);
 
         // 1. Load conversation (cache-first)
-        Optional<Conversation> cached = cache.get(tenantId, conversationId);
-        Conversation conversation = cached.orElseGet(() -> {
-            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
-            return repository.findByIdAndTenantId(conversationId, tenantId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Conversation " + conversationId + " not found for tenant " + tenantId));
-        });
+        Conversation conversation = loadConversation(tenantId, conversationId);
 
         // 2. Analyze utterance with NLU
         Result<NLUResult> nluResult = nlu.analyze(
@@ -541,6 +500,15 @@ public class ConversationApplicationService {
 
         logger.info("Processed utterance with orchestration for conversation {}", conversationId);
         return Result.success(response);
+    }
+
+    private Conversation loadConversation(UUID tenantId, UUID conversationId) {
+        return cache.get(tenantId, conversationId).orElseGet(() -> {
+            logger.debug("Cache miss, loading conversation {} from repository", conversationId);
+            return repository.findByIdAndTenantId(conversationId, tenantId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Conversation " + conversationId + " not found for tenant " + tenantId));
+        });
     }
 
     private void updateCacheAfterSave(UUID tenantId, Conversation conversation) {
