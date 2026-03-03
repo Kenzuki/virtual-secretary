@@ -65,7 +65,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
     private Conversation(UUID id, UUID tenantId, CallerId callerId) {
         super(id);
         this.tenantId = tenantId;
-        this.callerId = callerId.phoneNumber();
+        this.callerId = callerId.identifier();
         this.state = ConversationState.GREETING;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = this.createdAt;
@@ -89,7 +89,7 @@ public class Conversation extends JpaAggregateRoot<UUID> {
 
         UUID conversationId = UUID.randomUUID();
         Conversation conversation = new Conversation(conversationId, tenantId, callerId);
-        conversation.registerEvent(new ConversationStarted(conversationId, tenantId, callerId.phoneNumber()));
+        conversation.registerEvent(new ConversationStarted(conversationId, tenantId, callerId.identifier()));
         return conversation;
     }
 
