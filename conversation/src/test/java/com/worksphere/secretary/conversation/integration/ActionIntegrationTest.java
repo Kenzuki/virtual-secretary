@@ -29,7 +29,9 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService.KnowledgeSearchResult;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
+import com.worksphere.secretary.tenant.application.TenantService;
 import com.worksphere.secretary.tenant.domain.ServiceDefinition;
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -93,10 +95,17 @@ class ActionIntegrationTest {
         BlindIndexService mockBlindIndexService = mock(BlindIndexService.class);
         when(mockBlindIndexService.compute(any())).thenAnswer(inv -> inv.getArgument(0));
 
+        // Tenant service stub
+        TenantService mockTenantService = mock(TenantService.class);
+        TenantConfiguration mockTenant = mock(TenantConfiguration.class);
+        when(mockTenant.getTimezone()).thenReturn(java.time.ZoneId.of("Europe/Warsaw"));
+        lenient().when(mockTenantService.findById(any())).thenReturn(Optional.of(mockTenant));
+
         // Create actions
         checkAvailabilityAction = new CheckAvailabilityAction(
                 mockCalendarIntegration,
-                serviceRepository
+                serviceRepository,
+                mockTenantService
         );
 
         createBookingAction = new CreateBookingAction(

@@ -12,6 +12,7 @@ import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationS
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
+import com.worksphere.secretary.tenant.application.TenantService;
 import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,10 +67,11 @@ public class ActionConfiguration {
     @Bean
     public CheckAvailabilityAction checkAvailabilityAction(
             CalendarIntegration calendarIntegration,
-            ServiceRepository serviceRepository
+            ServiceRepository serviceRepository,
+            TenantService tenantService
     ) {
         logger.info("Initializing CheckAvailabilityAction");
-        return new CheckAvailabilityAction(calendarIntegration, serviceRepository);
+        return new CheckAvailabilityAction(calendarIntegration, serviceRepository, tenantService);
     }
 
     /**

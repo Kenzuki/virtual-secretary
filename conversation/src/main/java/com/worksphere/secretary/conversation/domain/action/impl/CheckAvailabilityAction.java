@@ -7,7 +7,9 @@ import com.worksphere.secretary.conversation.domain.model.ConversationSlot;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.integration.domain.calendar.AvailabilityResult;
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
+import com.worksphere.secretary.tenant.application.TenantService;
 import com.worksphere.secretary.tenant.domain.ServiceDefinition;
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,10 +44,12 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
 
     private final CalendarIntegration calendarIntegration;
     private final ServiceRepository serviceRepository;
+    private final TenantService tenantService;
 
     public CheckAvailabilityAction(
             CalendarIntegration calendarIntegration,
-            ServiceRepository serviceRepository
+            ServiceRepository serviceRepository,
+            TenantService tenantService
     ) {
         this.calendarIntegration = Objects.requireNonNull(
             calendarIntegration,
@@ -54,6 +58,10 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
         this.serviceRepository = Objects.requireNonNull(
             serviceRepository,
             "ServiceRepository cannot be null"
+        );
+        this.tenantService = Objects.requireNonNull(
+            tenantService,
+            "TenantService cannot be null"
         );
     }
 
@@ -74,18 +82,22 @@ public class CheckAvailabilityAction implements Action<AvailabilityResult> {
                 return ActionResult.failure("Please provide a date and time to check availability");
             }
 
+            ZoneId tenantZone = tenantService.findById(context.tenantId())
+                .map(TenantConfiguration::getTimezone)
+                .orElse(ZoneId.systemDefault());
+
             // Get service duration if specified, otherwise use default
             int durationMinutes = extractDuration(context.slots(), context.tenantId().value());
 
             // Create the requested TimeSlot
             com.worksphere.secretary.integration.domain.calendar.TimeSlot requestedSlot =
                 new com.worksphere.secretary.integration.domain.calendar.TimeSlot(
-                    requestedDateTime.atZone(ZoneId.systemDefault()).toInstant(),
-                    requestedDateTime.plusMinutes(durationMinutes).atZone(ZoneId.systemDefault()).toInstant()
+                    requestedDateTime.atZone(tenantZone).toInstant(),
+                    requestedDateTime.plusMinutes(durationMinutes).atZone(tenantZone).toInstant()
                 );
 
             // Convert to Instant for calendar integration
-            Instant startTime = requestedDateTime.atZone(ZoneId.systemDefault()).toInstant();
+            Instant startTime = requestedDateTime.atZone(tenantZone).toInstant();
             Instant endTime = startTime.plus(durationMinutes, ChronoUnit.MINUTES);
 
             logger.debug("Checking availability for {} to {} (duration: {} min)",

@@ -8,7 +8,9 @@ import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.integration.domain.calendar.AvailabilityResult;
 import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
 import com.worksphere.secretary.integration.domain.calendar.TimeSlot;
+import com.worksphere.secretary.tenant.application.TenantService;
 import com.worksphere.secretary.tenant.domain.ServiceDefinition;
+import com.worksphere.secretary.tenant.domain.TenantConfiguration;
 import com.worksphere.secretary.tenant.infrastructure.persistence.ServiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,15 +36,22 @@ class CheckAvailabilityActionTest {
     @Mock
     private ServiceRepository serviceRepository;
 
+    @Mock
+    private TenantService tenantService;
+
     private CheckAvailabilityAction action;
     private TenantId tenantId;
     private Conversation conversation;
 
     @BeforeEach
     void setUp() {
-        action = new CheckAvailabilityAction(calendarIntegration, serviceRepository);
+        action = new CheckAvailabilityAction(calendarIntegration, serviceRepository, tenantService);
         tenantId = new TenantId(UUID.randomUUID());
         conversation = Conversation.start(tenantId.value(), CallerId.of("+1234567890"));
+
+        TenantConfiguration mockTenant = mock(TenantConfiguration.class);
+        lenient().when(mockTenant.getTimezone()).thenReturn(ZoneId.of("Europe/Warsaw"));
+        lenient().when(tenantService.findById(tenantId)).thenReturn(Optional.of(mockTenant));
     }
 
     @Test
@@ -70,7 +79,7 @@ class CheckAvailabilityActionTest {
         ));
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.INFO_QUERY), slots);
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(60, ChronoUnit.MINUTES);
 
         TimeSlot requestedSlot = new TimeSlot(startInstant, endInstant);
@@ -103,7 +112,7 @@ class CheckAvailabilityActionTest {
         ));
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.INFO_QUERY), slots);
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(60, ChronoUnit.MINUTES);
 
         TimeSlot busySlot = new TimeSlot(startInstant, endInstant);
@@ -141,7 +150,7 @@ class CheckAvailabilityActionTest {
         when(serviceRepository.findByTenantIdAndName(tenantId.value(), "Haircut"))
             .thenReturn(Optional.of(service));
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(30, ChronoUnit.MINUTES);
 
         TimeSlot requestedSlot = new TimeSlot(startInstant, endInstant);
@@ -175,7 +184,7 @@ class CheckAvailabilityActionTest {
         when(serviceRepository.findByTenantIdAndName(tenantId.value(), "UnknownService"))
             .thenReturn(Optional.empty());
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(60, ChronoUnit.MINUTES);
 
         TimeSlot requestedSlot = new TimeSlot(startInstant, endInstant);
@@ -205,7 +214,7 @@ class CheckAvailabilityActionTest {
         ));
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.INFO_QUERY), slots);
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(60, ChronoUnit.MINUTES);
 
         TimeSlot requestedSlot = new TimeSlot(startInstant, endInstant);
@@ -271,7 +280,7 @@ class CheckAvailabilityActionTest {
         ));
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.INFO_QUERY), slots);
 
-        Instant startInstant = requestedTime.atZone(ZoneId.systemDefault()).toInstant();
+        Instant startInstant = requestedTime.atZone(ZoneId.of("Europe/Warsaw")).toInstant();
         Instant endInstant = startInstant.plus(60, ChronoUnit.MINUTES);
 
         TimeSlot freeSlot = new TimeSlot(startInstant, endInstant);
