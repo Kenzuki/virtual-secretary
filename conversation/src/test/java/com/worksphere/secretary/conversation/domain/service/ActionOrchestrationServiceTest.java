@@ -13,6 +13,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -238,6 +240,23 @@ class ActionOrchestrationServiceTest {
         assertNotNull(context.slots());
         assertTrue(context.hasSlot("service"));
         assertTrue(context.hasSlot("date"));
+    }
+
+    @Test
+    void shouldThrowWhenActionHasNoMapping() throws Exception {
+        // CONTINUE_SLOT_FILLING is a valid enum value but has no name mapping and does not
+        // pass requiresActionExecution(), so it can only reach mapConversationActionToActionName
+        // if the guard in executeActionIfNeeded is bypassed.  We test the method directly via
+        // reflection to ensure the default branch throws rather than returning null.
+        Method method = ActionOrchestrationService.class
+            .getDeclaredMethod("mapConversationActionToActionName", ConversationAction.class);
+        method.setAccessible(true);
+
+        InvocationTargetException ex = assertThrows(InvocationTargetException.class,
+            () -> method.invoke(service, ConversationAction.CONTINUE_SLOT_FILLING));
+
+        assertInstanceOf(IllegalStateException.class, ex.getCause());
+        assertTrue(ex.getCause().getMessage().contains("CONTINUE_SLOT_FILLING"));
     }
 
     @Test

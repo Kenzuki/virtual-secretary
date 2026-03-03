@@ -96,10 +96,6 @@ public class ActionOrchestrationService {
 
         // Map conversation action to action name
         String actionName = mapConversationActionToActionName(conversationAction);
-        if (actionName == null) {
-            logger.warn("No action mapping found for conversation action: {}", conversationAction);
-            return Result.failure("No action mapping for: " + conversationAction);
-        }
 
         // Build action context
         Intent intent = conversation.getCurrentIntent();
@@ -152,7 +148,8 @@ public class ActionOrchestrationService {
      * - ESCALATE → "TRANSFER_HUMAN"
      *
      * @param action the conversation action
-     * @return the action name, or null if no mapping exists
+     * @return the action name
+     * @throws IllegalStateException if the action passed {@link #requiresActionExecution} but has no registered mapping
      */
     private String mapConversationActionToActionName(ConversationAction action) {
         return switch (action) {
@@ -161,7 +158,8 @@ public class ActionOrchestrationService {
             case EXECUTE_CANCEL -> "CANCEL_BOOKING";
             case PROVIDE_INFORMATION -> "LOOKUP_FAQ";
             case ESCALATE -> "TRANSFER_HUMAN";
-            default -> null;
+            default -> throw new IllegalStateException(
+                "No action name mapping for action that passed requiresActionExecution(): " + action);
         };
     }
 }
