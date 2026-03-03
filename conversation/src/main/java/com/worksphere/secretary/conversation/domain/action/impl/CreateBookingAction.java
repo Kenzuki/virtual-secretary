@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.UUID;
+import org.springframework.dao.DataAccessException;
 
 /**
  * Action for creating a new booking/appointment.
@@ -214,9 +215,16 @@ public class CreateBookingAction implements Action<Appointment> {
 
             return ActionResult.success(appointment, metadata);
 
-        } catch (Exception e) {
-            logger.error("Failed to create booking: {}", e.getMessage(), e);
-            return ActionResult.failure("I encountered an error while creating your booking: " + e.getMessage());
+        } catch (IllegalStateException e) {
+            // Thrown by BlindIndexService.compute() on encryption failure
+            logger.error("Failed to create booking due to infrastructure failure: {}", e.getMessage(), e);
+            return ActionResult.failure("I'm unable to complete your booking right now. Please try again or ask to speak with a representative.");
+        } catch (DataAccessException e) {
+            logger.error("Failed to create booking due to database error: {}", e.getMessage(), e);
+            return ActionResult.failure("I'm unable to complete your booking right now. Please try again or ask to speak with a representative.");
+        } catch (RuntimeException e) {
+            logger.error("Unexpected error creating booking: {}", e.getMessage(), e);
+            return ActionResult.failure("I'm unable to complete your booking right now. Please try again or ask to speak with a representative.");
         }
     }
 

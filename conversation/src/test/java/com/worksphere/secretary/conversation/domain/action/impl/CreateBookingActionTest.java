@@ -566,7 +566,7 @@ class CreateBookingActionTest {
 
         // Then
         assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorMessage().orElse("")).contains("encountered an error");
+        assertThat(result.getErrorMessage().orElse("")).contains("unable to complete your booking");
     }
 
     @Test
