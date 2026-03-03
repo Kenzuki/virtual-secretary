@@ -38,6 +38,7 @@ import java.util.UUID;
 public class ConversationApplicationService {
 
     private static final Logger logger = LoggerFactory.getLogger(ConversationApplicationService.class);
+    private static final String AGGREGATE_TYPE = "Conversation";
 
     private final ConversationRepository repository;
     private final RedisConversationCache cache;
@@ -92,13 +93,7 @@ public class ConversationApplicationService {
         updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
-        List<DomainEvent> events = conversation.getDomainEvents();
-        if (!events.isEmpty()) {
-            eventStore.storeAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
-            outboxPublisher.publishAll(events, "Conversation", conversation.getId().toString(), tenantId.toString());
-            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversation.getId());
-            conversation.clearDomainEvents();
-        }
+        publishDomainEvents(conversation, tenantId);
 
         logger.info("Started conversation {} for tenant {}", conversation.getId(), tenantId);
         return conversation;
@@ -134,13 +129,7 @@ public class ConversationApplicationService {
         updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
-        List<DomainEvent> events = conversation.getDomainEvents();
-        if (!events.isEmpty()) {
-            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
-            conversation.clearDomainEvents();
-        }
+        publishDomainEvents(conversation, tenantId);
 
         logger.info("Transitioned conversation {} to state {}", conversationId, newState);
         return Result.success(conversation);
@@ -254,13 +243,7 @@ public class ConversationApplicationService {
         updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
-        List<DomainEvent> events = conversation.getDomainEvents();
-        if (!events.isEmpty()) {
-            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
-            conversation.clearDomainEvents();
-        }
+        publishDomainEvents(conversation, tenantId);
 
         logger.info("Processed user utterance for conversation {}", conversationId);
         return Result.success(conversation);
@@ -297,13 +280,7 @@ public class ConversationApplicationService {
         updateCacheAfterSave(tenantId, conversation);
 
         // Store and publish domain events
-        List<DomainEvent> events = conversation.getDomainEvents();
-        if (!events.isEmpty()) {
-            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
-            conversation.clearDomainEvents();
-        }
+        publishDomainEvents(conversation, tenantId);
 
         logger.info("Added assistant response to conversation {}", conversationId);
         return Result.success(conversation);
@@ -469,13 +446,7 @@ public class ConversationApplicationService {
         updateCacheAfterSave(tenantId, conversation);
 
         // 9. Store and publish domain events
-        List<DomainEvent> events = conversation.getDomainEvents();
-        if (!events.isEmpty()) {
-            eventStore.storeAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            outboxPublisher.publishAll(events, "Conversation", conversationId.toString(), tenantId.toString());
-            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversationId);
-            conversation.clearDomainEvents();
-        }
+        publishDomainEvents(conversation, tenantId);
 
         // 10. Calculate completion percentage
         double completionPercentage = 0.0;
@@ -500,6 +471,18 @@ public class ConversationApplicationService {
 
         logger.info("Processed utterance with orchestration for conversation {}", conversationId);
         return Result.success(response);
+    }
+
+    private void publishDomainEvents(Conversation conversation, UUID tenantId) {
+        List<DomainEvent> events = conversation.getDomainEvents();
+        if (!events.isEmpty()) {
+            String aggregateId = conversation.getId().toString();
+            String tenantIdStr = tenantId.toString();
+            eventStore.storeAll(events, AGGREGATE_TYPE, aggregateId, tenantIdStr);
+            outboxPublisher.publishAll(events, AGGREGATE_TYPE, aggregateId, tenantIdStr);
+            logger.debug("Stored and published {} domain events for conversation {}", events.size(), conversation.getId());
+            conversation.clearDomainEvents();
+        }
     }
 
     private Conversation loadConversation(UUID tenantId, UUID conversationId) {
