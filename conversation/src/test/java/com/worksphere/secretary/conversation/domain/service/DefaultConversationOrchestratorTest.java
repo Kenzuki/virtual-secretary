@@ -123,7 +123,7 @@ class DefaultConversationOrchestratorTest {
     }
 
     @Test
-    @DisplayName("Should provide information on GREETING intent")
+    @DisplayName("Should return WAIT action on GREETING intent")
     void testProcessUtterance_GreetingIntent_ProvidesInformation() {
         // Given
         Conversation conversation = Conversation.start(UUID.randomUUID(), CallerId.of("+1234567890"));
@@ -144,7 +144,7 @@ class DefaultConversationOrchestratorTest {
         // Then
         assertThat(result.isSuccess()).isTrue();
         OrchestrationResult orchResult = result.getValue().orElseThrow();
-        assertThat(orchResult.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
+        assertThat(orchResult.action()).isEqualTo(ConversationAction.WAIT);
         assertThat(orchResult.responseText()).contains("Hello");
     }
 

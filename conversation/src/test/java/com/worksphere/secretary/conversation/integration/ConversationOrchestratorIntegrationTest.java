@@ -69,7 +69,7 @@ class ConversationOrchestratorIntegrationTest {
 
         assertThat(orchResult1.isSuccess()).isTrue();
         OrchestrationResult result1 = orchResult1.getValue().orElseThrow();
-        assertThat(result1.action()).isEqualTo(ConversationAction.PROVIDE_INFORMATION);
+        assertThat(result1.action()).isEqualTo(ConversationAction.WAIT);
         assertThat(result1.responseText()).contains("Dzień dobry");
 
         // Step 2: User expresses booking intent
@@ -212,7 +212,7 @@ class ConversationOrchestratorIntegrationTest {
 
         assertThat(greetingOrch.isSuccess()).isTrue();
         assertThat(greetingOrch.getValue().orElseThrow().action())
-            .isEqualTo(ConversationAction.PROVIDE_INFORMATION);
+            .isEqualTo(ConversationAction.WAIT);
 
         // Goodbye
         Result<NLUResult> goodbyeNlu = nlu.analyze("Goodbye", conversation.getContext(3), tenantId);
