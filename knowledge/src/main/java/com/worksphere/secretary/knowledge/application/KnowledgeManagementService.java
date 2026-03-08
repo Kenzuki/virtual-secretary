@@ -14,8 +14,10 @@ import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.infrastructure.openai.TenantEmbeddingRateLimiter;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
+import com.worksphere.secretary.domain.exception.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -97,9 +99,11 @@ public class KnowledgeManagementService {
                     entry.getId(), tenantId, entry.hasEmbedding(), request.question());
 
             return Result.success(entry);
-        } catch (Exception e) {
-            log.error("Failed to create knowledge entry for tenant {}: {}",
-                    tenantId, e.getMessage());
+        } catch (ValidationException e) {
+            log.warn("Validation failed creating knowledge entry for tenant {}: {}", tenantId, e.getMessage());
+            return Result.failure("Validation error: " + e.getMessage());
+        } catch (DataAccessException e) {
+            log.error("Failed to create knowledge entry for tenant {}: {}", tenantId, e.getMessage());
             return Result.failure("Failed to create knowledge entry: " + e.getMessage());
         }
     }
@@ -173,7 +177,10 @@ public class KnowledgeManagementService {
                     entryId, tenantId, contentChanged, entry.hasEmbedding());
 
             return Result.success(entry);
-        } catch (Exception e) {
+        } catch (ValidationException e) {
+            log.warn("Validation failed updating knowledge entry {}: {}", entryId, e.getMessage());
+            return Result.failure("Validation error: " + e.getMessage());
+        } catch (DataAccessException e) {
             log.error("Failed to update knowledge entry {}: {}", entryId, e.getMessage());
             return Result.failure("Failed to update knowledge entry: " + e.getMessage());
         }
