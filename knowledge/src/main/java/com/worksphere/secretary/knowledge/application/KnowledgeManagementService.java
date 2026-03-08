@@ -24,8 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -335,6 +337,7 @@ public class KnowledgeManagementService {
         }
 
         // Phase 2: Batch generate embeddings
+        Set<Integer> embeddingFailedIndices = new HashSet<>();
         if (!textsForEmbedding.isEmpty() && isRateLimited(tenantId, textsForEmbedding.size())) {
             log.warn("Rate limit exceeded for tenant {}: skipping all {} embeddings in bulk import. " +
                      "Entries will be saved without embeddings (text search only).",
@@ -369,6 +372,7 @@ public class KnowledgeManagementService {
                     } else {
                         String errorMessage = singleResult.getError().orElse("Unknown error");
                         log.warn("Individual embedding failed for entry at index {}: {}", validIndices.get(i), errorMessage);
+                        embeddingFailedIndices.add(i);
                         errors.add(new BulkImportResponse.ImportError(
                                 validIndices.get(i),
                                 entries.get(i).getQuestion(),
@@ -379,8 +383,9 @@ public class KnowledgeManagementService {
             }
         }
 
-        // Phase 3: Save all entries
+        // Phase 3: Save all entries (skip those with embedding failures)
         for (int i = 0; i < entries.size(); i++) {
+            if (embeddingFailedIndices.contains(i)) continue;
             try {
                 knowledgeRepository.save(entries.get(i));
                 successCount++;
