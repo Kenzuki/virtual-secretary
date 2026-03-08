@@ -3,7 +3,6 @@ package com.worksphere.secretary.knowledge.domain;
 import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.exception.ValidationException;
 import jakarta.persistence.*;
-import org.hibernate.annotations.Array;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -42,7 +41,6 @@ public class KnowledgeEntry extends JpaAggregateRoot<UUID> {
      */
     @Column(name = "embedding")
     @JdbcTypeCode(SqlTypes.VECTOR)
-    @Array(length = 1536)
     private float[] embeddingVector;
 
     /**
