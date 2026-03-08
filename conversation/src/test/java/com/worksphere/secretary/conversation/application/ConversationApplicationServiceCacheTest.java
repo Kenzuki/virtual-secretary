@@ -3,6 +3,7 @@ package com.worksphere.secretary.conversation.application;
 import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventStore;
 import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
+import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.*;
 import com.worksphere.secretary.conversation.domain.service.nlu.NLUResult;
@@ -54,7 +55,8 @@ class ConversationApplicationServiceCacheTest {
         service = new ConversationApplicationService(
                 repository, cache, slotValidator, orchestrator, nlu,
                 slotFillingEngine, actionOrchestrationService, eventStore, outboxPublisher,
-                Clock.systemDefaultZone(), ConversationMessageProperties.withDefaults()
+                Clock.systemDefaultZone(), ConversationMessageProperties.withDefaults(),
+                new ConversationProperties()
         );
         tenantId = UUID.randomUUID();
         callerId = CallerId.of("+48123456789");

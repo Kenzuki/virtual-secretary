@@ -5,7 +5,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Configuration properties for conversation orchestration.
- * Controls confidence thresholds used in routing decisions.
+ * Controls confidence thresholds used in routing decisions and the number of
+ * recent turns included in conversation context passed to NLU and slot-filling.
  */
 @Component
 @ConfigurationProperties(prefix = "conversation.confidence")
@@ -16,6 +17,9 @@ public class ConversationProperties {
 
     /** Confidence below which clarification is requested. Default: 0.5 */
     private double lowThreshold = 0.5;
+
+    /** Number of recent turns included in conversation context. Default: 3 */
+    private int recentTurnsCount = 3;
 
     public double getVeryLowThreshold() { return veryLowThreshold; }
 
@@ -31,5 +35,13 @@ public class ConversationProperties {
         if (lowThreshold <= veryLowThreshold || lowThreshold > 1.0)
             throw new IllegalArgumentException("lowThreshold must be > veryLowThreshold and <= 1.0");
         this.lowThreshold = lowThreshold;
+    }
+
+    public int getRecentTurnsCount() { return recentTurnsCount; }
+
+    public void setRecentTurnsCount(int recentTurnsCount) {
+        if (recentTurnsCount <= 0)
+            throw new IllegalArgumentException("recentTurnsCount must be > 0");
+        this.recentTurnsCount = recentTurnsCount;
     }
 }

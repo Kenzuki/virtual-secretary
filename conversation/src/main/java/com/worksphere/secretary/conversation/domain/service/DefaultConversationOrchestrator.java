@@ -82,7 +82,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
                 ClarificationPrompt prompt = clarificationStrategy.generateSlotClarification(
                     firstSlot,
                     intent,
-                    conversation.getContext(3)
+                    conversation.getContext(properties.getRecentTurnsCount())
                 );
                 return Result.success(OrchestrationResult.clarification(prompt));
             }
@@ -190,7 +190,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         // Determine next slot to request
         String nextSlot = slotFillingEngine.determineNextSlotToRequest(
             missingSlots,
-            conversation.getContext(3)
+            conversation.getContext(properties.getRecentTurnsCount())
         );
 
         if (nextSlot == null) {
@@ -206,7 +206,7 @@ public class DefaultConversationOrchestrator implements ConversationOrchestrator
         ClarificationPrompt prompt = clarificationStrategy.generateSlotClarification(
             nextSlot,
             intent,
-            conversation.getContext(3)
+            conversation.getContext(properties.getRecentTurnsCount())
         );
 
         return Result.success(OrchestrationResult.proceed(

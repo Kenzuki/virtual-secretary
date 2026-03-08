@@ -4,6 +4,7 @@ import com.worksphere.secretary.booking.infrastructure.eventstore.DomainEventSto
 import com.worksphere.secretary.booking.infrastructure.outbox.OutboxPublisher;
 import com.worksphere.secretary.conversation.application.dto.ConversationResponse;
 import com.worksphere.secretary.conversation.config.ConversationMessageProperties;
+import com.worksphere.secretary.conversation.config.ConversationProperties;
 import com.worksphere.secretary.conversation.domain.model.*;
 import com.worksphere.secretary.conversation.domain.service.ActionExecutionResult;
 import com.worksphere.secretary.conversation.domain.service.ActionOrchestrationService;
@@ -53,6 +54,7 @@ public class ConversationApplicationService {
     private final OutboxPublisher outboxPublisher;
     private final Clock clock;
     private final ConversationMessageProperties messages;
+    private final ConversationProperties properties;
 
     public ConversationApplicationService(
             ConversationRepository repository,
@@ -65,7 +67,8 @@ public class ConversationApplicationService {
             DomainEventStore eventStore,
             OutboxPublisher outboxPublisher,
             Clock clock,
-            ConversationMessageProperties messages
+            ConversationMessageProperties messages,
+            ConversationProperties properties
     ) {
         this.repository = repository;
         this.cache = cache;
@@ -78,6 +81,7 @@ public class ConversationApplicationService {
         this.outboxPublisher = outboxPublisher;
         this.clock = clock;
         this.messages = messages;
+        this.properties = properties;
     }
 
     /**
@@ -307,7 +311,7 @@ public class ConversationApplicationService {
 
         Conversation conversation = loadConversation(tenantId, conversationId);
 
-        return conversation.getContext(3);  // Last 3 turns by default
+        return conversation.getContext(properties.getRecentTurnsCount());
     }
 
     /**
@@ -359,7 +363,7 @@ public class ConversationApplicationService {
         // 2. Analyze utterance with NLU
         Result<NLUResult> nluResult = nlu.analyze(
                 transcript,
-                conversation.getContext(3),
+                conversation.getContext(properties.getRecentTurnsCount()),
                 TenantId.of(tenantId)
         );
 
