@@ -196,7 +196,7 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(embeddingService, never()).generateEmbedding(anyString());
+        verify(embeddingService, never()).generateEmbedding(anyString(), any(EmbeddingType.class));
         verify(knowledgeRepository).save(entry);
     }
 
@@ -233,7 +233,7 @@ class KnowledgeManagementServiceTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(embeddingService, never()).generateEmbedding(anyString());
+        verify(embeddingService, never()).generateEmbedding(anyString(), any(EmbeddingType.class));
         verify(knowledgeRepository).save(entry);
     }
 
@@ -422,8 +422,8 @@ class KnowledgeManagementServiceTest {
         // Then
         assertThat(response.successCount()).isEqualTo(0);
         assertThat(response.failureCount()).isEqualTo(0);
-        verify(embeddingService, never()).generateEmbedding(anyString());
-        verify(embeddingService, never()).generateEmbeddings(any(String[].class));
+        verify(embeddingService, never()).generateEmbedding(anyString(), any(EmbeddingType.class));
+        verify(embeddingService, never()).generateEmbeddings(any(String[].class), any(EmbeddingType.class));
         verify(knowledgeRepository, never()).save(any(KnowledgeEntry.class));
     }
 

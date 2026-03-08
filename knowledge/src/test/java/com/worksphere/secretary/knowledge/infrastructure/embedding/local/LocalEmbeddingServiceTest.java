@@ -54,7 +54,7 @@ class LocalEmbeddingServiceTest {
         when(mockClient.generateEmbedding(text)).thenReturn(mockVector);
 
         // When
-        Result<Embedding> result = service.generateEmbedding(text);
+        Result<Embedding> result = service.generateEmbedding(text, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isTrue();
@@ -69,7 +69,7 @@ class LocalEmbeddingServiceTest {
     @Test
     void shouldReturnFailure_WhenTextIsBlank() {
         // When
-        Result<Embedding> result = service.generateEmbedding("");
+        Result<Embedding> result = service.generateEmbedding("", EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isFalse();
@@ -85,7 +85,7 @@ class LocalEmbeddingServiceTest {
                 .thenThrow(new RestClientException("Ollama service unavailable"));
 
         // When
-        Result<Embedding> result = service.generateEmbedding(text);
+        Result<Embedding> result = service.generateEmbedding(text, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isFalse();
@@ -102,7 +102,7 @@ class LocalEmbeddingServiceTest {
         when(mockClient.generateEmbedding(text)).thenReturn(wrongSizeVector);
 
         // When
-        Result<Embedding> result = service.generateEmbedding(text);
+        Result<Embedding> result = service.generateEmbedding(text, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isFalse();
@@ -127,7 +127,7 @@ class LocalEmbeddingServiceTest {
                 .thenReturn(Arrays.asList(vector1, vector2));
 
         // When
-        Result<Embedding[]> result = service.generateEmbeddings(texts);
+        Result<Embedding[]> result = service.generateEmbeddings(texts, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isTrue();
@@ -147,7 +147,7 @@ class LocalEmbeddingServiceTest {
         String[] texts = {"What is the refund policy?", "", "How to cancel?"};
 
         // When
-        Result<Embedding[]> result = service.generateEmbeddings(texts);
+        Result<Embedding[]> result = service.generateEmbeddings(texts, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isFalse();
@@ -163,7 +163,7 @@ class LocalEmbeddingServiceTest {
                 .thenThrow(new RestClientException("Network error"));
 
         // When
-        Result<Embedding[]> result = service.generateEmbeddings(texts);
+        Result<Embedding[]> result = service.generateEmbeddings(texts, EmbeddingType.DOCUMENT);
 
         // Then
         assertThat(result.isSuccess()).isFalse();

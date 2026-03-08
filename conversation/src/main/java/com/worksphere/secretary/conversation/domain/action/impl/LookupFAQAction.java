@@ -9,6 +9,7 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import org.slf4j.Logger;
@@ -206,7 +207,7 @@ public class LookupFAQAction implements Action<String> {
     ) {
         try {
             // Generate embedding for the query
-            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(userQuery);
+            Result<Embedding> embeddingResult = embeddingService.generateEmbedding(userQuery, EmbeddingType.QUERY);
 
             if (embeddingResult.isFailure()) {
                 logger.warn("Failed to generate embedding for query: {}",

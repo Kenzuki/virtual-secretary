@@ -8,6 +8,7 @@ import com.worksphere.secretary.domain.common.TenantId;
 import com.worksphere.secretary.domain.core.Result;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +82,7 @@ class LookupFAQActionTest {
         KnowledgeSearchService.KnowledgeSearchResult searchResult =
             new KnowledgeSearchService.KnowledgeSearchResult(mockEntry, 0.85);
 
-        when(embeddingService.generateEmbedding("When are you open?"))
+        when(embeddingService.generateEmbedding("When are you open?", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenReturn(List.of(searchResult));
@@ -100,7 +101,7 @@ class LookupFAQActionTest {
         assertThat(result.getMetadata("entryId")).isEqualTo(entryId);
         assertThat(result.getMetadata("resultsCount")).isEqualTo(1);
 
-        verify(embeddingService).generateEmbedding("When are you open?");
+        verify(embeddingService).generateEmbedding("When are you open?", EmbeddingType.QUERY);
         verify(knowledgeSearchService).semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble());
         verifyNoMoreInteractions(knowledgeSearchService); // Should not fallback to text search
     }
@@ -118,7 +119,7 @@ class LookupFAQActionTest {
         when(mockEntry.getAnswer()).thenReturn("Call us at 555-1234");
         when(mockEntry.getCategory()).thenReturn(com.worksphere.secretary.knowledge.domain.KnowledgeCategory.of("contact"));
 
-        when(embeddingService.generateEmbedding("What's your phone number?"))
+        when(embeddingService.generateEmbedding("What's your phone number?", EmbeddingType.QUERY))
             .thenReturn(Result.failure("OpenAI API unavailable"));
         when(knowledgeSearchService.textSearch(eq(tenantId), eq("What's your phone number?"), anyInt()))
             .thenReturn(List.of(mockEntry));
@@ -134,7 +135,7 @@ class LookupFAQActionTest {
         assertThat(result.hasMetadata("similarityScore")).isFalse(); // Text search doesn't have similarity
         assertThat(result.getMetadata("question")).isEqualTo("How can I contact you?");
 
-        verify(embeddingService).generateEmbedding("What's your phone number?");
+        verify(embeddingService).generateEmbedding("What's your phone number?", EmbeddingType.QUERY);
         verify(knowledgeSearchService).textSearch(eq(tenantId), eq("What's your phone number?"), anyInt());
     }
 
@@ -155,7 +156,7 @@ class LookupFAQActionTest {
         when(mockEntry.getAnswer()).thenReturn("Yes, walk-ins are welcome");
         when(mockEntry.getCategory()).thenReturn(com.worksphere.secretary.knowledge.domain.KnowledgeCategory.of("policy"));
 
-        when(embeddingService.generateEmbedding("Do you accept walk-ins?"))
+        when(embeddingService.generateEmbedding("Do you accept walk-ins?", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenReturn(List.of()); // Empty list - no semantic results
@@ -171,7 +172,7 @@ class LookupFAQActionTest {
         assertThat(result.getData().get()).isEqualTo("Yes, walk-ins are welcome");
         assertThat(result.getMetadata("searchMethod")).isEqualTo("text");
 
-        verify(embeddingService).generateEmbedding("Do you accept walk-ins?");
+        verify(embeddingService).generateEmbedding("Do you accept walk-ins?", EmbeddingType.QUERY);
         verify(knowledgeSearchService).semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble());
         verify(knowledgeSearchService).textSearch(eq(tenantId), eq("Do you accept walk-ins?"), anyInt());
     }
@@ -187,7 +188,7 @@ class LookupFAQActionTest {
         Arrays.fill(embeddingVector, 0.1f);
         Embedding queryEmbedding = Embedding.of(embeddingVector);
 
-        when(embeddingService.generateEmbedding("Do you sell cars?"))
+        when(embeddingService.generateEmbedding("Do you sell cars?", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenReturn(List.of()); // No semantic results
@@ -202,7 +203,7 @@ class LookupFAQActionTest {
         assertThat(result.getErrorMessage().orElse("")).contains("Nie udało mi się znaleźć odpowiedzi");
         assertThat(result.getErrorMessage().orElse("")).contains("porozmawiać z kimś");
 
-        verify(embeddingService).generateEmbedding("Do you sell cars?");
+        verify(embeddingService).generateEmbedding("Do you sell cars?", EmbeddingType.QUERY);
         verify(knowledgeSearchService).semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble());
         verify(knowledgeSearchService).textSearch(eq(tenantId), eq("Do you sell cars?"), anyInt());
     }
@@ -245,7 +246,7 @@ class LookupFAQActionTest {
         KnowledgeSearchService.KnowledgeSearchResult searchResult =
             new KnowledgeSearchService.KnowledgeSearchResult(mockEntry, 0.75);
 
-        when(embeddingService.generateEmbedding("What are your hours?"))
+        when(embeddingService.generateEmbedding("What are your hours?", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenReturn(List.of(searchResult));
@@ -255,7 +256,7 @@ class LookupFAQActionTest {
 
         // Then
         assertThat(result.isSuccess()).isTrue();
-        verify(embeddingService).generateEmbedding("What are your hours?"); // Last user turn, not "Hi there"
+        verify(embeddingService).generateEmbedding("What are your hours?", EmbeddingType.QUERY); // Last user turn, not "Hi there"
     }
 
     @Test
@@ -275,7 +276,7 @@ class LookupFAQActionTest {
         when(mockEntry.getAnswer()).thenReturn("We're open 9 AM - 5 PM");
         when(mockEntry.getCategory()).thenReturn(com.worksphere.secretary.knowledge.domain.KnowledgeCategory.of("hours"));
 
-        when(embeddingService.generateEmbedding("When are you open?"))
+        when(embeddingService.generateEmbedding("When are you open?", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenThrow(new ResourceAccessException("Network timeout during semantic search"));
@@ -299,7 +300,7 @@ class LookupFAQActionTest {
         ConversationSlot slots = ConversationSlot.empty();
         ActionContext context = new ActionContext(tenantId, conversation, Intent.of(IntentType.INFO_QUERY), slots);
 
-        when(embeddingService.generateEmbedding("When are you open?"))
+        when(embeddingService.generateEmbedding("When are you open?", EmbeddingType.QUERY))
             .thenThrow(new RuntimeException("Service unavailable"));
 
         // When
@@ -359,7 +360,7 @@ class LookupFAQActionTest {
         KnowledgeSearchService.KnowledgeSearchResult result2 =
             new KnowledgeSearchService.KnowledgeSearchResult(entry2, 0.75);
 
-        when(embeddingService.generateEmbedding("booking policy"))
+        when(embeddingService.generateEmbedding("booking policy", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), anyDouble()))
             .thenReturn(List.of(result1, result2));
@@ -385,7 +386,7 @@ class LookupFAQActionTest {
         Arrays.fill(embeddingVector, 0.1f);
         Embedding queryEmbedding = Embedding.of(embeddingVector);
 
-        when(embeddingService.generateEmbedding("random query"))
+        when(embeddingService.generateEmbedding("random query", EmbeddingType.QUERY))
             .thenReturn(Result.success(queryEmbedding));
         when(knowledgeSearchService.semanticSearch(eq(tenantId), eq(queryEmbedding), anyInt(), eq(0.6)))
             .thenReturn(List.of());

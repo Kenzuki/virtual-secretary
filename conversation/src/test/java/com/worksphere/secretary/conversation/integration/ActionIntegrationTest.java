@@ -26,6 +26,7 @@ import com.worksphere.secretary.integration.domain.calendar.CalendarIntegration;
 import com.worksphere.secretary.integration.domain.calendar.TimeSlot;
 import com.worksphere.secretary.knowledge.domain.Embedding;
 import com.worksphere.secretary.knowledge.domain.EmbeddingService;
+import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
 import com.worksphere.secretary.knowledge.domain.KnowledgeSearchService.KnowledgeSearchResult;
@@ -452,7 +453,7 @@ class ActionIntegrationTest {
         for (int i = 0; i < 1536; i++) {
             queryEmbedding[i] = 0.1f;
         }
-        when(mockEmbeddingService.generateEmbedding(any(String.class)))
+        when(mockEmbeddingService.generateEmbedding(any(String.class), any(EmbeddingType.class)))
                 .thenReturn(Result.success(Embedding.of(queryEmbedding)));
 
         // Knowledge search returns semantic results
@@ -484,7 +485,7 @@ class ActionIntegrationTest {
                 .containsKey("similarityScore");
 
         // Verify semantic search was used
-        verify(mockEmbeddingService).generateEmbedding("When are you open?");
+        verify(mockEmbeddingService).generateEmbedding("When are you open?", EmbeddingType.QUERY);
         verify(mockKnowledgeSearchService).semanticSearch(
                 eq(TenantId.of(tenantId)),
                 any(Embedding.class),
@@ -497,7 +498,7 @@ class ActionIntegrationTest {
     @DisplayName("LookupFAQ: falls back to text search when embedding fails")
     void testLookupFAQ_FallbackToTextSearch() {
         // Given: Embedding service fails
-        when(mockEmbeddingService.generateEmbedding(any(String.class)))
+        when(mockEmbeddingService.generateEmbedding(any(String.class), any(EmbeddingType.class)))
                 .thenReturn(Result.failure("OpenAI API unavailable"));
 
         // Text search returns results
@@ -527,7 +528,7 @@ class ActionIntegrationTest {
                 .containsEntry("searchMethod", "text");
 
         // Verify fallback path
-        verify(mockEmbeddingService).generateEmbedding("Where are you located?");
+        verify(mockEmbeddingService).generateEmbedding("Where are you located?", EmbeddingType.QUERY);
         verify(mockKnowledgeSearchService).textSearch(
                 eq(TenantId.of(tenantId)),
                 eq("Where are you located?"),
@@ -543,7 +544,7 @@ class ActionIntegrationTest {
         for (int i = 0; i < 1536; i++) {
             embedding[i] = 0.1f;
         }
-        when(mockEmbeddingService.generateEmbedding(any(String.class)))
+        when(mockEmbeddingService.generateEmbedding(any(String.class), any(EmbeddingType.class)))
                 .thenReturn(Result.success(Embedding.of(embedding)));
 
         // Semantic search returns empty list (no results above threshold)
@@ -599,7 +600,7 @@ class ActionIntegrationTest {
         for (int i = 0; i < 1536; i++) {
             embedding[i] = 0.1f;
         }
-        when(mockEmbeddingService.generateEmbedding(any()))
+        when(mockEmbeddingService.generateEmbedding(any(), any(EmbeddingType.class)))
                 .thenReturn(Result.success(Embedding.of(embedding)));
         when(mockKnowledgeSearchService.semanticSearch(
                 any(TenantId.class),
