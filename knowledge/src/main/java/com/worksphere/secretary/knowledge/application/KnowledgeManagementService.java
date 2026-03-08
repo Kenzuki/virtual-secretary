@@ -228,10 +228,7 @@ public class KnowledgeManagementService {
      */
     @Transactional(readOnly = true)
     public List<KnowledgeEntry> getActiveKnowledgeEntries(TenantId tenantId) {
-        return knowledgeRepository.findAll().stream()
-                .filter(entry -> entry.getTenantId().value().equals(tenantId.value()))
-                .filter(KnowledgeEntry::isActive)
-                .toList();
+        return knowledgeRepository.findByTenantIdAndIsActiveTrue(tenantId.value());
     }
 
     /**

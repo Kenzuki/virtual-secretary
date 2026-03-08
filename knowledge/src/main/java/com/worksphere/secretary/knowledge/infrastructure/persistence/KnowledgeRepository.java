@@ -118,6 +118,8 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, UUID>
      */
     List<KnowledgeEntry> findByTenantIdAndCategoryAndIsActiveTrue(UUID tenantId, String category);
 
+    List<KnowledgeEntry> findByTenantIdAndIsActiveTrue(UUID tenantId);
+
     /**
      * Find all entries for a tenant with pagination (Spring Data method).
      *
