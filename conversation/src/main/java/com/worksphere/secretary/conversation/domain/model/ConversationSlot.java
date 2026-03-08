@@ -2,6 +2,9 @@ package com.worksphere.secretary.conversation.domain.model;
 
 import com.worksphere.secretary.domain.core.ValueObject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -17,6 +20,8 @@ import java.util.Optional;
  * Immutable wrapper around a Map with typed accessors.
  */
 public final class ConversationSlot implements ValueObject {
+
+    private static final Logger logger = LoggerFactory.getLogger(ConversationSlot.class);
 
     // Standard slot keys
     public static final String CUSTOMER_NAME = "customer_name";
@@ -192,6 +197,7 @@ public final class ConversationSlot implements ValueObject {
         try {
             return Optional.of(LocalDateTime.parse(isoString, DateTimeFormatter.ISO_DATE_TIME));
         } catch (DateTimeParseException e) {
+            logger.warn("Failed to parse datetime_iso slot value '{}': {}", isoString, e.getMessage());
             return Optional.empty();
         }
     }
