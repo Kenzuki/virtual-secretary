@@ -172,6 +172,7 @@ ai:
 
     # Context Management
     context:
+      model: ${CLAUDE_MODEL:claude-3-5-sonnet-20241022}
       max-input-tokens: 191808      # 200k context window - 8k output buffer
       safety-margin: 0.8             # Use 80% of available tokens before truncation
       enable-truncation: true        # Enable automatic context truncation

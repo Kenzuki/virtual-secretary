@@ -35,6 +35,12 @@ public class ContextManagementProperties {
      */
     private boolean enableTracking = true;
 
+    /**
+     * Claude model name used for token usage tracking.
+     * Default: claude-3-5-sonnet-20241022.
+     */
+    private String model = "claude-3-5-sonnet-20241022";
+
     public int getMaxInputTokens() {
         return maxInputTokens;
     }
@@ -71,6 +77,14 @@ public class ContextManagementProperties {
 
     public void setEnableTracking(boolean enableTracking) {
         this.enableTracking = enableTracking;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public void setModel(String model) {
+        this.model = model;
     }
 
     /**

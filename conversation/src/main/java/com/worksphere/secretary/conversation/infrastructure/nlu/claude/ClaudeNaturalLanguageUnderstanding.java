@@ -33,7 +33,6 @@ import java.util.List;
 public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnderstanding {
 
     private static final Logger logger = LoggerFactory.getLogger(ClaudeNaturalLanguageUnderstanding.class);
-    private static final String MODEL_NAME = "claude-3-5-sonnet-20241022";
 
     private final ChatModel chatModel;
     private final ClaudePromptBuilder promptBuilder;
@@ -108,7 +107,7 @@ public class ClaudeNaturalLanguageUnderstanding implements NaturalLanguageUnders
             // 6. Extract and record actual token usage
             if (properties.isEnableTracking()) {
                 TokenUsage usage = tokenCounter.extractUsage(response);
-                tokenUsageService.recordUsage(tenantId, conversationId, usage, MODEL_NAME);
+                tokenUsageService.recordUsage(tenantId, conversationId, usage, properties.getModel());
 
                 logger.info("Token usage - prompt: {}, completion: {}, total: {}",
                         usage.promptTokens(),
