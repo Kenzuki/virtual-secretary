@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -93,6 +94,7 @@ public class OpenAICircuitBreaker {
         private final AtomicReference<State> state = new AtomicReference<>(State.CLOSED);
         private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
         private final AtomicReference<Instant> openedAt = new AtomicReference<>();
+        private final AtomicBoolean halfOpenProbeInFlight = new AtomicBoolean(false);
 
         CircuitState(int failureThreshold, long recoveryTimeoutMs) {
             this.failureThreshold = failureThreshold;
@@ -109,17 +111,19 @@ public class OpenAICircuitBreaker {
             if (currentState == State.OPEN) {
                 Instant opened = openedAt.get();
                 if (opened != null && Instant.now().isAfter(opened.plusMillis(recoveryTimeoutMs))) {
-                    // Transition to HALF_OPEN
                     if (state.compareAndSet(State.OPEN, State.HALF_OPEN)) {
+                        halfOpenProbeInFlight.set(true);
                         logger.info("OpenAI circuit breaker transitioning from OPEN to HALF_OPEN");
+                        return true; // this caller won the transition and is the probe
                     }
-                    return true;
+                    // Another thread already transitioned to HALF_OPEN; fall through
+                } else {
+                    return false; // Still in OPEN state
                 }
-                return false; // Still in OPEN state
             }
 
-            // HALF_OPEN: allow one request to test recovery
-            return true;
+            // HALF_OPEN: allow only one probe at a time
+            return halfOpenProbeInFlight.compareAndSet(false, true);
         }
 
         void recordSuccess() {
@@ -130,6 +134,7 @@ public class OpenAICircuitBreaker {
                 if (state.compareAndSet(State.HALF_OPEN, State.CLOSED)) {
                     consecutiveFailures.set(0);
                     openedAt.set(null);
+                    halfOpenProbeInFlight.set(false);
                     logger.info("OpenAI circuit breaker recovered: HALF_OPEN → CLOSED");
                 }
             } else if (currentState == State.CLOSED) {
@@ -147,6 +152,7 @@ public class OpenAICircuitBreaker {
                 // Failed during recovery, reopen the circuit
                 if (state.compareAndSet(State.HALF_OPEN, State.OPEN)) {
                     openedAt.set(Instant.now());
+                    halfOpenProbeInFlight.set(false);
                     logger.warn("OpenAI circuit breaker recovery failed: HALF_OPEN → OPEN");
                 }
             } else if (currentState == State.CLOSED && failures >= failureThreshold) {

@@ -99,6 +99,26 @@ class OpenAICircuitBreakerTest {
     }
 
     @Test
+    void testHalfOpen_OnlyOneProbeAllowed() throws InterruptedException {
+        OpenAICircuitBreaker fastRecovery = new OpenAICircuitBreaker(3, 50);
+
+        for (int i = 0; i < 3; i++) {
+            fastRecovery.recordFailure(OpenAICircuitBreaker.OperationType.EMBED);
+        }
+        Thread.sleep(100);
+
+        // First call transitions OPEN → HALF_OPEN and is the probe
+        boolean first = fastRecovery.allowRequest(OpenAICircuitBreaker.OperationType.EMBED);
+        // Second call in HALF_OPEN must be rejected (probe already in flight)
+        boolean second = fastRecovery.allowRequest(OpenAICircuitBreaker.OperationType.EMBED);
+
+        assertThat(first).isTrue();
+        assertThat(second).isFalse();
+        assertThat(fastRecovery.getState(OpenAICircuitBreaker.OperationType.EMBED))
+                .isEqualTo(OpenAICircuitBreaker.State.HALF_OPEN);
+    }
+
+    @Test
     void testHalfOpenFailure_ReOpensCircuit() {
         OpenAICircuitBreaker fastRecovery = new OpenAICircuitBreaker(3, 50);
 
