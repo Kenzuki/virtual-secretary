@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
 
     private static final Logger logger = LoggerFactory.getLogger(KnowledgeSearchServiceImpl.class);
+    private static final int SIMILAR_ENTRIES_FETCH_LIMIT = 10;
 
     private final KnowledgeRepository repository;
 
@@ -175,7 +176,7 @@ public class KnowledgeSearchServiceImpl implements KnowledgeSearchService {
         List<KnowledgeSearchResult> results = semanticSearch(
             tenantId,
             entry.getEmbedding(),
-            10, // Get more results to account for filtering
+            SIMILAR_ENTRIES_FETCH_LIMIT, // Get more results to account for filtering
             similarityThreshold
         );
 
