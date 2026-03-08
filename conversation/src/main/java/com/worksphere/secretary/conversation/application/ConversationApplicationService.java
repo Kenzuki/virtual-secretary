@@ -534,10 +534,8 @@ public class ConversationApplicationService {
 
         return switch (execResult.actionName()) {
             case "CREATE_BOOKING" -> {
-                Object appointmentId = metadata.get("appointmentId");
                 Object scheduledAt = metadata.get("scheduledAt");
                 yield baseResponse + " " + messages.bookingConfirmedMessage() +
-                    (appointmentId != null ? " (ID: " + appointmentId + ")" : "") +
                     (scheduledAt != null ? " (" + scheduledAt + ")" : "") + ".";
             }
             case "LOOKUP_FAQ" ->
