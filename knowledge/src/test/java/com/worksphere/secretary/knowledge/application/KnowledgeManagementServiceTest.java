@@ -12,7 +12,7 @@ import com.worksphere.secretary.knowledge.domain.EmbeddingService;
 import com.worksphere.secretary.knowledge.domain.EmbeddingType;
 import com.worksphere.secretary.knowledge.domain.KnowledgeCategory;
 import com.worksphere.secretary.knowledge.domain.KnowledgeEntry;
-import com.worksphere.secretary.knowledge.infrastructure.openai.TenantEmbeddingRateLimiter;
+import com.worksphere.secretary.knowledge.infrastructure.embedding.TenantEmbeddingRateLimiter;
 import com.worksphere.secretary.knowledge.infrastructure.persistence.KnowledgeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

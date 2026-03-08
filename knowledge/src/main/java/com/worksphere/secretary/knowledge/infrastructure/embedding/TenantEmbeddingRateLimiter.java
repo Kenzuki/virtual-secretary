@@ -1,7 +1,8 @@
-package com.worksphere.secretary.knowledge.infrastructure.openai;
+package com.worksphere.secretary.knowledge.infrastructure.embedding;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.worksphere.secretary.knowledge.infrastructure.openai.OpenAIProperties;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import org.slf4j.Logger;
@@ -14,7 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Per-tenant rate limiter for OpenAI embedding requests.
+ * Per-tenant rate limiter for embedding requests.
  * Protects against cost abuse and ensures fairness between tenants.
  * Only active when the OpenAI embedding provider is configured.
  *

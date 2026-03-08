@@ -1,5 +1,6 @@
-package com.worksphere.secretary.knowledge.infrastructure.openai;
+package com.worksphere.secretary.knowledge.infrastructure.embedding;
 
+import com.worksphere.secretary.knowledge.infrastructure.openai.OpenAIProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
