@@ -250,7 +250,7 @@ class KnowledgeSearchServiceImplTest {
     void shouldFindSimilarEntries_ExcludingOriginal() {
         // Given: entry with embedding
         KnowledgeEntry originalEntry = createEntry(tenantId, "Original question?", "Original answer");
-        originalEntry.setEmbedding(createTestEmbedding());
+        originalEntry.setEmbedding(createTestEmbedding(), "test-model");
 
         KnowledgeEntry similar1 = createEntry(tenantId, "Similar question 1?", "Similar answer 1");
         KnowledgeEntry similar2 = createEntry(tenantId, "Similar question 2?", "Similar answer 2");

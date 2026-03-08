@@ -280,7 +280,7 @@ class KnowledgeManagementServiceTest {
             "Old answer",
             KnowledgeCategory.of("general")
         );
-        entry.setEmbedding(createTestEmbedding());
+        entry.setEmbedding(createTestEmbedding(), "test-model");
 
         UpdateKnowledgeEntryRequest request = new UpdateKnowledgeEntryRequest(
             "New question?",

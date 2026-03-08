@@ -123,7 +123,7 @@ class KnowledgeEntryTest {
         Embedding embedding = Embedding.of(vector);
 
         // When
-        entry.setEmbedding(embedding);
+        entry.setEmbedding(embedding, "test-model");
 
         // Then
         assertTrue(entry.hasEmbedding());
@@ -160,8 +160,8 @@ class KnowledgeEntryTest {
         Arrays.fill(vector, 1.0f);
         Embedding embedding = Embedding.of(vector);
 
-        entry1.setEmbedding(embedding);
-        entry2.setEmbedding(embedding);
+        entry1.setEmbedding(embedding, "test-model");
+        entry2.setEmbedding(embedding, "test-model");
 
         // When
         double similarity = entry1.calculateSimilarity(entry2);

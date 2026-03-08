@@ -111,11 +111,6 @@ public class KnowledgeEntry extends JpaAggregateRoot<UUID> {
         this.updatedAt = Instant.now();
     }
 
-    public void setEmbedding(Embedding embedding) {
-        this.embeddingVector = embedding.toArray();
-        this.updatedAt = Instant.now();
-    }
-
     public void setEmbedding(Embedding embedding, String modelName) {
         this.embeddingVector = embedding.toArray();
         this.embeddingModel = modelName;

@@ -94,11 +94,11 @@ class KnowledgeRepositoryIntegrationTest {
         float[] dissimilarVector = createNormalizedVector(0.0f, 1.0f, 0.0f);
 
         KnowledgeEntry similar = createEntry(tenantId, "Similar question?", "Similar answer");
-        similar.setEmbedding(Embedding.ofUnsafe(similarVector));
+        similar.setEmbedding(Embedding.ofUnsafe(similarVector), "test-model");
         repository.save(similar);
 
         KnowledgeEntry dissimilar = createEntry(tenantId, "Different question?", "Different answer");
-        dissimilar.setEmbedding(Embedding.ofUnsafe(dissimilarVector));
+        dissimilar.setEmbedding(Embedding.ofUnsafe(dissimilarVector), "test-model");
         repository.save(dissimilar);
 
         // When: searching by semantic similarity
@@ -131,7 +131,7 @@ class KnowledgeRepositoryIntegrationTest {
         float[] vector = createNormalizedVector(1.0f, 0.0f, 0.0f);
 
         KnowledgeEntry entry = createEntry(tenantId, "Test question?", "Test answer");
-        entry.setEmbedding(Embedding.ofUnsafe(vector));
+        entry.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         repository.save(entry);
 
         // When: searching with identical vector
@@ -164,13 +164,13 @@ class KnowledgeRepositoryIntegrationTest {
         // Very similar (small distance)
         float[] verySimilar = createNormalizedVector(0.95f, 0.05f, 0.0f);
         KnowledgeEntry entry1 = createEntry(tenantId, "Very similar?", "Answer 1");
-        entry1.setEmbedding(Embedding.ofUnsafe(verySimilar));
+        entry1.setEmbedding(Embedding.ofUnsafe(verySimilar), "test-model");
         repository.save(entry1);
 
         // Dissimilar (large distance)
         float[] dissimilar = createNormalizedVector(0.0f, 0.0f, 1.0f);
         KnowledgeEntry entry2 = createEntry(tenantId, "Very different?", "Answer 2");
-        entry2.setEmbedding(Embedding.ofUnsafe(dissimilar));
+        entry2.setEmbedding(Embedding.ofUnsafe(dissimilar), "test-model");
         repository.save(entry2);
 
         // When: searching with restrictive maxDistance (only very similar)
@@ -196,11 +196,11 @@ class KnowledgeRepositoryIntegrationTest {
         float[] vector = createNormalizedVector(1.0f, 0.0f, 0.0f);
 
         KnowledgeEntry entryA = createEntry(tenantA, "Tenant A question?", "Answer A");
-        entryA.setEmbedding(Embedding.ofUnsafe(vector));
+        entryA.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         repository.save(entryA);
 
         KnowledgeEntry entryB = createEntry(tenantB, "Tenant B question?", "Answer B");
-        entryB.setEmbedding(Embedding.ofUnsafe(vector));
+        entryB.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         repository.save(entryB);
 
         // When: searching within tenant A
@@ -225,7 +225,7 @@ class KnowledgeRepositoryIntegrationTest {
         float[] vector = createNormalizedVector(1.0f, 0.0f, 0.0f);
 
         KnowledgeEntry withEmbedding = createEntry(tenantId, "Has embedding?", "Answer 1");
-        withEmbedding.setEmbedding(Embedding.ofUnsafe(vector));
+        withEmbedding.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         repository.save(withEmbedding);
 
         KnowledgeEntry withoutEmbedding = createEntry(tenantId, "No embedding?", "Answer 2");
@@ -327,11 +327,11 @@ class KnowledgeRepositoryIntegrationTest {
         float[] vector = createNormalizedVector(1.0f, 0.0f, 0.0f);
 
         KnowledgeEntry active = createEntry(tenantId, "Active entry?", "Active answer");
-        active.setEmbedding(Embedding.ofUnsafe(vector));
+        active.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         repository.save(active);
 
         KnowledgeEntry inactive = createEntry(tenantId, "Inactive entry?", "Inactive answer");
-        inactive.setEmbedding(Embedding.ofUnsafe(vector));
+        inactive.setEmbedding(Embedding.ofUnsafe(vector), "test-model");
         inactive.deactivate();
         repository.save(inactive);
 
